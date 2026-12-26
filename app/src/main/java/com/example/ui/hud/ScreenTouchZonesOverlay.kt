@@ -30,10 +30,18 @@ import kotlin.math.hypot
 
 private enum class TouchZoneKind { LEFT, RIGHT, BRAKE, DRIFT }
 
-private fun classifyTouchZone(u: Float, v: Float): TouchZoneKind {
+private fun classifyTouchZone(
+    u: Float,
+    v: Float,
+    showBrake: Boolean,
+    showDrift: Boolean
+): TouchZoneKind {
     if (u < 0.34f) return TouchZoneKind.LEFT
     if (u > 0.66f) return TouchZoneKind.RIGHT
-    return if (v < 0.48f) TouchZoneKind.BRAKE else TouchZoneKind.DRIFT
+    if (showBrake && showDrift) return if (v < 0.48f) TouchZoneKind.BRAKE else TouchZoneKind.DRIFT
+    if (showBrake) return TouchZoneKind.BRAKE
+    if (showDrift) return TouchZoneKind.DRIFT
+    return if (u < 0.5f) TouchZoneKind.LEFT else TouchZoneKind.RIGHT
 }
 
 @Composable
@@ -43,6 +51,8 @@ fun ScreenTouchZonesOverlay(
     slots: List<PowerUpSlotUi> = emptyList(),
     touchState: TouchControlState,
     testTagPrefix: String = "touch_zones",
+    showBrakeControl: Boolean = true,
+    showDriftControl: Boolean = true,
     onTapNormalized: ((normX: Float, normY: Float) -> Boolean)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -117,13 +127,13 @@ fun ScreenTouchZonesOverlay(
                                     change.consume()
                                     continue
                                 }
-                                activePointers[change.id] = classifyTouchZone(nx, ny)
+                                activePointers[change.id] = classifyTouchZone(nx, ny, showBrakeControl, showDriftControl)
                                 change.consume()
                             } else if (change.pressed) {
                                 if (!bagCapturedIds.contains(change.id)) {
                                     val nx = (change.position.x / w).coerceIn(0f, 1f)
                                     val ny = (change.position.y / h).coerceIn(0f, 1f)
-                                    activePointers[change.id] = classifyTouchZone(nx, ny)
+                                    activePointers[change.id] = classifyTouchZone(nx, ny, showBrakeControl, showDriftControl)
                                     change.consume()
                                 }
                             } else {
@@ -191,53 +201,57 @@ fun ScreenTouchZonesOverlay(
         }
 
         // Top Center Brake chip
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = if (compact) 28.dp else 54.dp)
-                .background(
-                    CombatColors.DeepSpace.copy(alpha = if (brakeOn) 0.58f else 0.26f),
-                    RoundedCornerShape(6.dp)
+        if (showBrakeControl) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = if (compact) 28.dp else 54.dp)
+                    .background(
+                        CombatColors.DeepSpace.copy(alpha = if (brakeOn) 0.58f else 0.26f),
+                        RoundedCornerShape(6.dp)
+                    )
+                    .border(
+                        1.dp,
+                        Color.White.copy(alpha = if (brakeOn) 0.65f else 0.14f),
+                        RoundedCornerShape(6.dp)
+                    )
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
+            ) {
+                Text(
+                    text = "FREAR",
+                    color = Color.White.copy(alpha = if (brakeOn) 1f else 0.45f),
+                    fontSize = if (compact) 8.sp else 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelSmall
                 )
-                .border(
-                    1.dp,
-                    Color.White.copy(alpha = if (brakeOn) 0.65f else 0.14f),
-                    RoundedCornerShape(6.dp)
-                )
-                .padding(horizontal = 8.dp, vertical = 2.dp)
-        ) {
-            Text(
-                text = "FREAR",
-                color = Color.White.copy(alpha = if (brakeOn) 1f else 0.45f),
-                fontSize = if (compact) 8.sp else 10.sp,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.labelSmall
-            )
+            }
         }
 
         // Bottom Center Drift chip
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = if (compact) 6.dp else 14.dp)
-                .background(
-                    CombatColors.DeepSpace.copy(alpha = if (driftOn) 0.58f else 0.26f),
-                    RoundedCornerShape(6.dp)
+        if (showDriftControl) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = if (compact) 6.dp else 14.dp)
+                    .background(
+                        CombatColors.DeepSpace.copy(alpha = if (driftOn) 0.58f else 0.26f),
+                        RoundedCornerShape(6.dp)
+                    )
+                    .border(
+                        1.dp,
+                        Color.White.copy(alpha = if (driftOn) 0.65f else 0.14f),
+                        RoundedCornerShape(6.dp)
+                    )
+                    .padding(horizontal = 10.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = "DRIFT",
+                    color = Color.White.copy(alpha = if (driftOn) 1f else 0.45f),
+                    fontSize = if (compact) 8.sp else 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelSmall
                 )
-                .border(
-                    1.dp,
-                    Color.White.copy(alpha = if (driftOn) 0.65f else 0.14f),
-                    RoundedCornerShape(6.dp)
-                )
-                .padding(horizontal = 10.dp, vertical = 3.dp)
-        ) {
-            Text(
-                text = "DRIFT",
-                color = Color.White.copy(alpha = if (driftOn) 1f else 0.45f),
-                fontSize = if (compact) 8.sp else 10.sp,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.labelSmall
-            )
+            }
         }
     }
 }

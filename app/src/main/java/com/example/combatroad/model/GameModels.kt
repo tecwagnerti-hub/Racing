@@ -147,12 +147,49 @@ enum class PowerUpType(val id: String) {
 
 enum class SurfaceType { ASPHALT, CURB, SHOULDER }
 
-enum class TouchControlMode(val id: String, val label: String) {
-    TOUCH("touch", "Toque na Tela"),
-    JOYSTICK("joystick", "Analógico Virtual");
+enum class TouchControlMode(val id: String, val label: String, val subtitle: String = "") {
+    TOUCH("touch", "Toque na Tela", "Botões laterais e painel de power-up à direita"),
+    JOYSTICK("joystick", "Analógico Virtual", "Alavanca virtual à esquerda e botões completos à direita"),
+    TILT("tilt", "Sensor de Movimento", "Incline o celular para virar com botões configuráveis");
 
-    fun next(): TouchControlMode = if (this == TOUCH) JOYSTICK else TOUCH
+    fun next(): TouchControlMode {
+        val all = entries
+        return all[(ordinal + 1) % all.size]
+    }
+
+    companion object {
+        fun fromId(id: String): TouchControlMode = entries.firstOrNull { it.id == id } ?: TOUCH
+    }
 }
+
+enum class ControlsSideLayout(val id: String, val label: String) {
+    SPLIT("split", "Dividido"),
+    RIGHT("right", "Direita"),
+    LEFT("left", "Esquerda");
+
+    fun next(): ControlsSideLayout {
+        val all = entries
+        return all[(ordinal + 1) % all.size]
+    }
+
+    companion object {
+        fun fromId(id: String): ControlsSideLayout = entries.firstOrNull { it.id == id } ?: SPLIT
+    }
+}
+
+@Immutable
+data class ControlSettings(
+    val touchMode: TouchControlMode = TouchControlMode.TOUCH,
+    val autoAccelerate: Boolean = true,
+    val rearviewEnabled: Boolean = true,
+    val tiltSensitivity: Float = 1.15f,
+    val tiltDeadzone: Float = 0.05f,
+    val tiltInvert: Boolean = false,
+    val showPowerUpControls: Boolean = true,
+    val showBrakeControl: Boolean = true,
+    val showDriftControl: Boolean = true,
+    val tiltLayout: ControlsSideLayout = ControlsSideLayout.SPLIT
+)
 
 enum class MenuMusicTrack(val key: String, val label: String, val subtitle: String) {
     MARIOISH("project2-marioish", "Project 2 (Menu)", "Arcade · OpenGameArt"),
@@ -212,7 +249,9 @@ data class AudioSettings(
     val musicVolume: Float = 0.88f,
     val sfxVolume: Float = 0.96f,
     val musicMuted: Boolean = false,
-    val sfxMuted: Boolean = false
+    val sfxMuted: Boolean = false,
+    val vibrationEnabled: Boolean = true,
+    val vibrationStrength: Float = 1.0f
 )
 
 enum class AntiAliasingMode(val id: String, val label: String, val msaaSamples: Int, val usesFxaa: Boolean) {

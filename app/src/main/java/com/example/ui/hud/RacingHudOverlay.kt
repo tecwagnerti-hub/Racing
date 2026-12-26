@@ -52,6 +52,8 @@ fun RacingHudOverlay(
     onCycleSlot: () -> Unit,
     onCycleCamera: () -> Unit,
     onTogglePause: () -> Unit,
+    controlSettings: ControlSettings = ControlSettings(),
+    onCalibrateHaptic: () -> Unit = {},
     isUsingGamepad: Boolean = false,
     modifier: Modifier = Modifier
 ) {
@@ -92,27 +94,49 @@ fun RacingHudOverlay(
             }
         }
 
-        // 1. Touch / Virtual Controls Layer (auto-hidden while using gamepad/joystick; restored on screen touch)
+        // 1. Touch / Virtual / Tilt Controls Layer (auto-hidden while using gamepad/joystick; restored on screen touch)
         if (hud.phase == GamePhase.PLAYING && !isUsingGamepad) {
-            if (touchMode == TouchControlMode.TOUCH) {
-                ScreenTouchZonesOverlay(
-                    compact = isNarrow,
-                    slots = hud.slots,
-                    touchState = touchState,
-                    testTagPrefix = "racing_touch_zones",
-                    onTapNormalized = onTapBlurBag
-                )
-            } else {
-                VirtualControlsOverlay(
-                    slots = hud.slots,
-                    activeSlot = hud.activeSlot,
-                    autoAccelerate = autoAccelerate,
-                    controlsLocked = hud.countdown > 0,
-                    touchState = touchState,
-                    onFirePowerUp = onFirePowerUp,
-                    onDropPowerUp = onDropPowerUp,
-                    onCycleSlot = onCycleSlot
-                )
+            when (touchMode) {
+                TouchControlMode.TOUCH -> {
+                    ScreenTouchZonesOverlay(
+                        compact = isNarrow,
+                        slots = hud.slots,
+                        touchState = touchState,
+                        testTagPrefix = "racing_touch_zones",
+                        showBrakeControl = controlSettings.showBrakeControl,
+                        showDriftControl = controlSettings.showDriftControl,
+                        onTapNormalized = onTapBlurBag
+                    )
+                }
+                TouchControlMode.JOYSTICK -> {
+                    VirtualControlsOverlay(
+                        slots = hud.slots,
+                        activeSlot = hud.activeSlot,
+                        autoAccelerate = autoAccelerate,
+                        controlsLocked = hud.countdown > 0,
+                        touchState = touchState,
+                        onFirePowerUp = onFirePowerUp,
+                        onDropPowerUp = onDropPowerUp,
+                        onCycleSlot = onCycleSlot,
+                        showPowerUpControls = controlSettings.showPowerUpControls,
+                        showBrakeControl = controlSettings.showBrakeControl,
+                        showDriftControl = controlSettings.showDriftControl
+                    )
+                }
+                TouchControlMode.TILT -> {
+                    TiltControlsOverlay(
+                        slots = hud.slots,
+                        activeSlot = hud.activeSlot,
+                        autoAccelerate = autoAccelerate,
+                        controlsLocked = hud.countdown > 0,
+                        controlSettings = controlSettings,
+                        touchState = touchState,
+                        onFirePowerUp = onFirePowerUp,
+                        onDropPowerUp = onDropPowerUp,
+                        onCycleSlot = onCycleSlot,
+                        onCalibrateHaptic = onCalibrateHaptic
+                    )
+                }
             }
         }
 
@@ -122,7 +146,7 @@ fun RacingHudOverlay(
         }
 
         // 2. Projected 3D Blur Bag Badges + Right-Side Power-Up Panel (Touch mode only while not on gamepad)
-        if (touchMode == TouchControlMode.TOUCH && hud.phase == GamePhase.PLAYING && !isUsingGamepad) {
+        if (touchMode == TouchControlMode.TOUCH && hud.phase == GamePhase.PLAYING && !isUsingGamepad && controlSettings.showPowerUpControls) {
             BlurBagOverlayTargets(
                 slots = hud.slots,
                 activeSlot = hud.activeSlot,
@@ -398,13 +422,17 @@ fun RacingHudOverlay(
             }
         }
 
-        // 9. Power-Up Inventory Rack (Bottom-Center in Joystick Mode or when touch slots clicked)
-        if (touchMode == TouchControlMode.JOYSTICK && hud.phase == GamePhase.PLAYING) {
+        // 9. Power-Up Inventory Rack (Bottom-Center in Joystick Mode or above Tilt Gauge in Tilt Mode)
+        if ((touchMode == TouchControlMode.JOYSTICK || touchMode == TouchControlMode.TILT) &&
+            hud.phase == GamePhase.PLAYING &&
+            controlSettings.showPowerUpControls
+        ) {
+            val rackBottomPad = if (touchMode == TouchControlMode.TILT) 64.dp else 14.dp
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(bottom = 14.dp)
+                    .padding(bottom = rackBottomPad)
                     .background(CombatColors.DeepSpace.copy(alpha = 0.86f), RoundedCornerShape(14.dp))
                     .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(14.dp))
                     .padding(horizontal = 8.dp, vertical = 6.dp),

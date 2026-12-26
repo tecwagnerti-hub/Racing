@@ -76,7 +76,8 @@ class CombatRoadEngine(
     val audio: AudioSynthesizer,
     private val onHudUpdate: (HudSnapshot) -> Unit,
     private val onTrackChanged: (TrackSpec, BuiltTrack) -> Unit,
-    private val onRecordResult: (RaceResultEntry?, Float, String, String, CareerMedal, Boolean, CareerMissionSnapshot?) -> Unit
+    private val onRecordResult: (RaceResultEntry?, Float, String, String, CareerMedal, Boolean, CareerMissionSnapshot?) -> Unit,
+    val haptics: VibrationFeedbackManager? = null
 ) {
 
     var phase: GamePhase = GamePhase.TITLE
@@ -138,6 +139,8 @@ class CombatRoadEngine(
     private var lastAudioThrottle: Float = 0f
     private var lastAudioBrake: Float = 0f
     private var lastAudioInDirt: Boolean = false
+    private var lastHapticsInGravel: Boolean = false
+    private var lastHapticsInMud: Boolean = false
     private var lastAudioCarId: String? = null
     private var nextLanFeedSeq: Long = 1L
     private val pendingLanFeedEvents = mutableListOf<LanFeedEvent>()
@@ -955,6 +958,7 @@ class CombatRoadEngine(
                 audio.updateEngine(false, 0f, false)
                 audio.updateDriftAudio(false, false, 0f, 0f, false, false, false)
                 audio.updatePoliceSiren(999f, false)
+                haptics?.cancel()
                 hudDirty = true
             } else if (phase == GamePhase.PAUSED) {
                 phase = GamePhase.PLAYING
@@ -972,6 +976,7 @@ class CombatRoadEngine(
                     audio.updateEngine(false, 0f, false)
                     audio.updateDriftAudio(false, false, 0f, 0f, false, false, false)
                     audio.updatePoliceSiren(999f, false)
+                    haptics?.cancel()
                     hudDirty = true
                 }
             } else {
@@ -1699,8 +1704,14 @@ class CombatRoadEngine(
                         )
                         if (isAttacker && (fe.kind == "WRECK" || fe.kind == "HIT")) {
                             audio.playWeaponHitConfirm(fe.kind == "WRECK")
+                            val weaponType = PowerUpType.entries.firstOrNull { it.name.equals(iconKind, ignoreCase = true) } ?: PowerUpType.SHUNT
+                            if (fe.kind == "WRECK") haptics?.onPlayerKnockoutRival() else haptics?.onWeaponHitConfirmed(weaponType)
+                        } else if (isVictim && (fe.kind == "WRECK" || fe.kind == "HIT")) {
+                            val weaponType = PowerUpType.entries.firstOrNull { it.name.equals(iconKind, ignoreCase = true) } ?: PowerUpType.SHUNT
+                            haptics?.onPowerUpHitReceived(weaponType, fe.kind == "WRECK")
                         } else if (fe.kind == "BLOCK") {
                             audio.playShieldBlock()
+                            if (isVictim) haptics?.onShieldDeflected()
                         }
                         importantChange = true
                     }
@@ -1916,6 +1927,7 @@ class CombatRoadEngine(
                     if (racer.isPlayer) {
                         triggerCameraShake(racer.playerIndex, 0.54f)
                         awardPlayerPopup(racer.playerIndex, "NITRO FREIO!", 40, "emerald", iconKind = PowerUpType.NITRO.name)
+                        if (isLocalPrimaryRacer(racer)) haptics?.onNitroFired()
                     }
                     for (other in racers) {
                         if (other.id == racer.id || other.wreckTimer > 0f) continue
@@ -1963,7 +1975,10 @@ class CombatRoadEngine(
                     shockwaves.add(ShockwaveData(ex, racer.y + 0.35f, ez, 0.24f, 0.24f, 4.8f, 0.72f, 1.0f, 0.92f))
                     spawnBurstParticles(ex, racer.y + 0.55f, ez, 28, 0.16f, 0.95f, 0.42f)
                     spawnBurstParticles(ex, racer.y + 0.55f, ez, 12, 0.75f, 1.0f, 0.95f)
-                    if (racer.isPlayer) triggerCameraShake(racer.playerIndex, 0.36f)
+                    if (racer.isPlayer) {
+                        triggerCameraShake(racer.playerIndex, 0.36f)
+                        if (isLocalPrimaryRacer(racer)) haptics?.onNitroFired()
+                    }
                 }
             }
             PowerUpType.SHIELD -> {
@@ -2242,6 +2257,11 @@ class CombatRoadEngine(
             if (attackerIsLocal) {
                 audio.playWeaponHitConfirm(wrecked)
                 triggerCameraShake(attacker.playerIndex, if (wrecked) 0.55f else 0.25f)
+                if (wrecked) {
+                    haptics?.onPlayerKnockoutRival()
+                } else {
+                    haptics?.onWeaponHitConfirmed(weapon)
+                }
             }
             if (raceMode == RaceMode.SPLIT) {
                 val label = if (wrecked) "NOCAUTE!" else "${wName.uppercase()}!"
@@ -2319,7 +2339,10 @@ class CombatRoadEngine(
             shockwaves.add(ShockwaveData(victim.x, victim.y + 0.12f, victim.z, 0.62f, 0.62f, 14.0f, 1.0f, 0.42f, 0.08f))
             shockwaves.add(ShockwaveData(victim.x, victim.y + 0.06f, victim.z, 0.82f, 0.82f, 19.0f, 0.92f, 0.14f, 0.06f))
             if (attackerIsLocal || victimIsLocal) {
-                if (victimIsLocal) triggerCameraShake(victim.playerIndex, 0.86f)
+                if (victimIsLocal) {
+                    triggerCameraShake(victim.playerIndex, 0.86f)
+                    haptics?.onPlayerWrecked()
+                }
                 if (attackerIsLocal) triggerCameraShake(attacker.playerIndex, 0.72f)
                 if (raceMode != RaceMode.LAN) hitstopTimer = max(hitstopTimer, 0.048f)
                 // Strictly player-relevant Blur callout: never show AI vs AI or remote vs remote
@@ -2362,7 +2385,10 @@ class CombatRoadEngine(
             }
             spawnBurstParticles(victim.x, victim.y + 0.9f, victim.z, 22, 1f, 0.72f, 0.22f)
             shockwaves.add(ShockwaveData(victim.x, victim.y + 0.15f, victim.z, 0.34f, 0.34f, 7.2f, 1.0f, 0.62f, 0.18f))
-            if (victimIsLocal) triggerCameraShake(victim.playerIndex, 0.44f)
+            if (victimIsLocal) {
+                triggerCameraShake(victim.playerIndex, 0.44f)
+                haptics?.onPowerUpHitReceived(weapon, false)
+            }
             if (attackerIsLocal || victimIsLocal) {
                 val hitTone = when {
                     victimIsLocal -> "taken"
@@ -2404,6 +2430,7 @@ class CombatRoadEngine(
         val wName = Catalog.POWERUP_META[weapon]?.name ?: weapon.name
         if (defenderIsLocal) {
             defender.fanScore += 50
+            haptics?.onShieldDeflected()
             addFeed(
                 text = "ESCUDO BLOQUEOU!",
                 badge = wName.uppercase(),
@@ -2718,8 +2745,9 @@ class CombatRoadEngine(
                 }
                 val boostingNow = localR.boostTimer > 0f
                 val speedNormLan = (localR.speed / 58f).coerceIn(0f, 1.35f)
-                val inGravelLan = (currentTrackSpec.gravelZones.isNotEmpty() && TrackMath.isProgressInZones(localR.progress, currentTrackSpec.gravelZones)) ||
-                    (currentTrackSpec.mudZones.isNotEmpty() && TrackMath.isProgressInZones(localR.progress, currentTrackSpec.mudZones))
+                val inGravelZoneLan = currentTrackSpec.gravelZones.isNotEmpty() && TrackMath.isProgressInZones(localR.progress, currentTrackSpec.gravelZones)
+                val inMudZoneLan = currentTrackSpec.mudZones.isNotEmpty() && TrackMath.isProgressInZones(localR.progress, currentTrackSpec.mudZones)
+                val inGravelLan = inGravelZoneLan || inMudZoneLan
                 audio.updateEngine(
                     active = activeAudio,
                     rpmNorm = localR.rpmRatio,
@@ -2741,6 +2769,17 @@ class CombatRoadEngine(
                     brakingNorm = lanBrk,
                     inGravel = inGravelLan
                 )
+                if (phase == GamePhase.PLAYING && countdownTimer <= 0f && localR.wreckTimer <= 0f && localR.airHeight < 0.25f) {
+                    haptics?.updateTerrainRumble(
+                        surfaceType = localR.surfaceType,
+                        onCurb = localR.onCurb,
+                        inGravel = inGravelZoneLan,
+                        inMud = inMudZoneLan,
+                        trackTheme = currentTrackSpec.theme,
+                        speedNorm = speedNormLan,
+                        dt = dt
+                    )
+                }
                 if (phase == GamePhase.PLAYING && countdownTimer <= 0f && localR.wreckTimer <= 0f) {
                     if (localR.gear != clientPrevGear) {
                         audio.playGearShift(localR.gear > clientPrevGear, boostingNow, hardBraking = lanBrk > 0.35f)
@@ -2754,10 +2793,13 @@ class CombatRoadEngine(
                         clientPrevDriftTime = 0f
                     }
                     if (clientPrevAirHeight > 0.40f && localR.airHeight <= 0.08f) {
-                        audio.playLandingThump((clientPrevAirHeight / 2.2f).coerceIn(0.45f, 1.15f))
+                        val landInt = (clientPrevAirHeight / 2.2f).coerceIn(0.45f, 1.15f)
+                        audio.playLandingThump(landInt)
+                        haptics?.onLanding(landInt)
                     }
                     if (boostingNow && !clientPrevBoosting) {
                         audio.playPowerUpUse(PowerUpType.NITRO)
+                        haptics?.onNitroFired()
                     }
                     var gotPickup = false
                     for (s in 0 until 3) {
@@ -2769,7 +2811,10 @@ class CombatRoadEngine(
                         clientPrevSlots[s] = curT
                         clientPrevCharges[s] = curC
                     }
-                    if (gotPickup) audio.playPickup()
+                    if (gotPickup) {
+                        audio.playPickup()
+                        haptics?.onPickupCollected()
+                    }
                 } else {
                     for (s in 0 until 3) {
                         clientPrevSlots[s] = localR.slots[s]
@@ -2986,6 +3031,8 @@ class CombatRoadEngine(
             val inGravelZone = currentTrackSpec.gravelZones.isNotEmpty() && TrackMath.isProgressInZones(r.progress, currentTrackSpec.gravelZones)
             if (isLocalPrimaryRacer(r)) {
                 lastAudioInDirt = inMudZone || inGravelZone || r.surfaceType == SurfaceType.SHOULDER
+                lastHapticsInGravel = inGravelZone
+                lastHapticsInMud = inMudZone
             }
             val clearance = VehiclePhysics.getGroundClearance(r.carSpec.bodyStyle)
             val surfaceGrip = when {
@@ -3075,7 +3122,9 @@ class CombatRoadEngine(
                     audio.playDriftRelease(prevDriftTime)
                 }
                 if (prevAirHeight > 0.38f && r.airHeight <= 0.05f) {
-                    audio.playLandingThump((prevAirHeight / 2.2f).coerceIn(0.45f, 1.15f))
+                    val landInt = (prevAirHeight / 2.2f).coerceIn(0.45f, 1.15f)
+                    audio.playLandingThump(landInt)
+                    haptics?.onLanding(landInt)
                 }
             }
             // Fiery sparks whenever touching/grazing solid bridge or gantry columns!
@@ -3124,6 +3173,7 @@ class CombatRoadEngine(
                     if (isLocalPrimaryRacer(r)) {
                         audio.playWallScrape(if (obs.kind == RoadsideObstacleKind.ROCK) 0.75f else 0.55f)
                         triggerCameraShake(r.playerIndex, if (obs.kind == RoadsideObstacleKind.ROCK) 0.16f else 0.10f)
+                        haptics?.onRoadsideObstacleKnocked(obs.kind)
                     } else {
                         val (g, p) = spatialGainAndPan(obs.x, obs.z, 18f)
                         if (g > 0.02f) audio.playWallScrape(if (obs.kind == RoadsideObstacleKind.ROCK) 0.7f else 0.5f, p, g)
@@ -3158,6 +3208,7 @@ class CombatRoadEngine(
                     if (isLocalPrimaryRacer(r)) {
                         audio.playWallScrape(0.45f)
                         triggerCameraShake(r.playerIndex, 0.08f)
+                        haptics?.onChevronSignKnocked()
                     } else {
                         val (g, p) = spatialGainAndPan(cs.x, cs.z, 18f)
                         if (g > 0.02f) audio.playWallScrape(0.45f, p, g)
@@ -3169,12 +3220,15 @@ class CombatRoadEngine(
                 if (res.pillarGrazing && res.pillarImpact > 0.3f && res.wallImpact < 4.2f) {
                     audio.playWallScrape((res.pillarImpact / 6.5f).coerceIn(0.45f, 1.0f))
                     triggerCameraShake(r.playerIndex, 0.08f)
+                    haptics?.onWallImpact(res.pillarImpact, isPillar = true, isGraze = true)
                 } else if (maxWallOrPillar > 4.2f) {
                     val heavyHit = (!res.pillarGrazing && res.pillarImpact > 11f) || res.wallImpact > 14f
                     audio.playImpact(heavy = heavyHit, intensity = (maxWallOrPillar / 13f).coerceIn(0.5f, 1.35f))
                     triggerCameraShake(r.playerIndex, if (heavyHit) 0.30f else 0.16f)
+                    haptics?.onWallImpact(maxWallOrPillar, isPillar = res.pillarImpact > res.wallImpact, isGraze = false)
                 } else if (res.wallImpact > 1.8f) {
                     audio.playWallScrape((res.wallImpact / 4.5f).coerceIn(0.4f, 1.0f))
+                    haptics?.onWallImpact(res.wallImpact, isPillar = false, isGraze = true)
                 }
             } else {
                 val maxWallOrPillar = max(res.wallImpact, res.pillarImpact)
@@ -3246,6 +3300,7 @@ class CombatRoadEngine(
                         if (r.isPlayer) {
                             if (isLocalPrimaryRacer(r)) {
                                 audio.playDriftBoost(2)
+                                haptics?.onBoostPad()
                             } else {
                                 val (g, p) = spatialGainAndPan(r.x, r.z, 18f)
                                 if (g > 0.02f) audio.playDriftBoost(2, g, p)
@@ -3267,6 +3322,7 @@ class CombatRoadEngine(
                             p.respawnTimer = if (powerUpRespawnRandom) 10f + Random.nextFloat() * 5f else 12f
                             if (isLocalPrimaryRacer(r)) {
                                 audio.playPickup()
+                                haptics?.onPickupCollected()
                                 hudDirty = true
                             } else {
                                 val (g, pan) = spatialGainAndPan(p.x, p.z, 16f)
@@ -3324,6 +3380,9 @@ class CombatRoadEngine(
                     }
                     if (res.impactSpeed > 2.8f) {
                         val localInvolved = isLocalPrimaryRacer(racers[i]) || isLocalPrimaryRacer(racers[j])
+                        if (localInvolved) {
+                            haptics?.onCarCollision(res.impactSpeed, res.impactSpeed > 14f)
+                        }
                         if (racers[i].isPlayer || racers[j].isPlayer) {
                             val shakeAmt = (res.impactSpeed / 22f).coerceIn(0.14f, 0.58f)
                             if (racers[i].isPlayer) triggerCameraShake(racers[i].playerIndex, shakeAmt)
@@ -3376,6 +3435,7 @@ class CombatRoadEngine(
                                     heavy = cres.relSpeed > 11f || cres.trafficWrecked,
                                     intensity = (cres.relSpeed / 11f).coerceIn(0.65f, 1.4f)
                                 )
+                                haptics?.onTrafficCollision(cres.relSpeed, cres.trafficWrecked)
                             } else {
                                 val (g, p) = spatialGainAndPan(cres.contactX, cres.contactZ, 24f)
                                 if (g > 0.02f) {
@@ -3451,6 +3511,17 @@ class CombatRoadEngine(
                 brakingNorm = lastAudioBrake,
                 inGravel = lastAudioInDirt
             )
+            if (phase == GamePhase.PLAYING && countdownTimer <= 0f && p0.wreckTimer <= 0f && p0.airHeight < 0.25f) {
+                haptics?.updateTerrainRumble(
+                    surfaceType = p0.surfaceType,
+                    onCurb = p0.onCurb,
+                    inGravel = lastHapticsInGravel,
+                    inMud = lastHapticsInMud,
+                    trackTheme = currentTrackSpec.theme,
+                    speedNorm = speedNormP0,
+                    dt = dt
+                )
+            }
             // Spatial Doppler fly-by when a nearby rival car roars past at high speed!
             if (phase == GamePhase.PLAYING && countdownTimer <= 0f && p0.wreckTimer <= 0f) {
                 for (other in racers) {
@@ -3660,6 +3731,7 @@ class CombatRoadEngine(
                             if (r.isPlayer) {
                                 if (isLocalPrimaryRacer(r)) {
                                     audio.playImpact(heavy = true)
+                                    haptics?.onAnimalImpact()
                                 } else {
                                     val (g, p) = spatialGainAndPan(a.x, a.z, 22f)
                                     if (g > 0.02f) audio.playImpact(heavy = true, pan = p, volScale = g)
@@ -4276,6 +4348,7 @@ class CombatRoadEngine(
         audio.updateEngine(false, 0f, false)
         audio.updateDriftAudio(false, false, 0f, 0f, false, false, false)
         audio.updatePoliceSiren(999f, false)
+        haptics?.cancel()
 
         // Ensure everyone has a finish time estimate
         for (r in racers) {

@@ -88,6 +88,7 @@ fun OptionsMenuOverlay(
     touchMode: TouchControlMode,
     autoAccelerate: Boolean,
     rearviewEnabled: Boolean,
+    controlSettings: ControlSettings = ControlSettings(),
     career: CareerRecords,
     codesUnlocked: Boolean,
     cheatNotice: String?,
@@ -107,8 +108,19 @@ fun OptionsMenuOverlay(
     onPreviewPickup: () -> Unit,
     onPreviewCollision: (String) -> Unit,
     onCycleTouchMode: () -> Unit,
+    onSelectTouchMode: (TouchControlMode) -> Unit = { onCycleTouchMode() },
     onToggleAutoAccelerate: () -> Unit,
     onToggleRearview: () -> Unit,
+    onSetTiltSensitivity: (Float) -> Unit = {},
+    onSetTiltDeadzone: (Float) -> Unit = {},
+    onToggleTiltInvert: () -> Unit = {},
+    onSelectTiltLayout: (ControlsSideLayout) -> Unit = {},
+    onToggleShowPowerUpControls: () -> Unit = {},
+    onToggleShowBrakeControl: () -> Unit = {},
+    onToggleShowDriftControl: () -> Unit = {},
+    onToggleVibration: () -> Unit = {},
+    onSetVibrationStrength: (Float) -> Unit = {},
+    onPreviewVibration: () -> Unit = {},
     onCreditsCompleted: () -> Unit,
     onApplyCheatCode: (String) -> Boolean,
     onClearDataKeepProgress: () -> String,
@@ -202,9 +214,22 @@ fun OptionsMenuOverlay(
                             touchMode = touchMode,
                             autoAccelerate = autoAccelerate,
                             rearviewEnabled = rearviewEnabled,
+                            controlSettings = controlSettings,
+                            audioSettings = audioSettings,
                             onCycleTouchMode = onCycleTouchMode,
+                            onSelectTouchMode = onSelectTouchMode,
                             onToggleAutoAccelerate = onToggleAutoAccelerate,
                             onToggleRearview = onToggleRearview,
+                            onSetTiltSensitivity = onSetTiltSensitivity,
+                            onSetTiltDeadzone = onSetTiltDeadzone,
+                            onToggleTiltInvert = onToggleTiltInvert,
+                            onSelectTiltLayout = onSelectTiltLayout,
+                            onToggleShowPowerUpControls = onToggleShowPowerUpControls,
+                            onToggleShowBrakeControl = onToggleShowBrakeControl,
+                            onToggleShowDriftControl = onToggleShowDriftControl,
+                            onToggleVibration = onToggleVibration,
+                            onSetVibrationStrength = onSetVibrationStrength,
+                            onPreviewVibration = onPreviewVibration,
                             onClearDataKeepProgress = onClearDataKeepProgress
                         )
                         OptionsTab.RECORDS -> RecordsOptionsPane(career = career)
@@ -1325,9 +1350,22 @@ private fun ControlsOptionsPane(
     touchMode: TouchControlMode,
     autoAccelerate: Boolean,
     rearviewEnabled: Boolean,
+    controlSettings: ControlSettings,
+    audioSettings: AudioSettings,
     onCycleTouchMode: () -> Unit,
+    onSelectTouchMode: (TouchControlMode) -> Unit,
     onToggleAutoAccelerate: () -> Unit,
     onToggleRearview: () -> Unit,
+    onSetTiltSensitivity: (Float) -> Unit,
+    onSetTiltDeadzone: (Float) -> Unit,
+    onToggleTiltInvert: () -> Unit,
+    onSelectTiltLayout: (ControlsSideLayout) -> Unit,
+    onToggleShowPowerUpControls: () -> Unit,
+    onToggleShowBrakeControl: () -> Unit,
+    onToggleShowDriftControl: () -> Unit,
+    onToggleVibration: () -> Unit,
+    onSetVibrationStrength: (Float) -> Unit,
+    onPreviewVibration: () -> Unit,
     onClearDataKeepProgress: () -> String
 ) {
     var showConfirmReset by remember { mutableStateOf(false) }
@@ -1339,58 +1377,232 @@ private fun ControlsOptionsPane(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        PaneHeader("CONTROLES", "Personalize o estilo de direção na tela")
+        PaneHeader("CONTROLES", "Direção virtual, sensor de movimento, botões na tela e vibração")
 
-        var touchModeFocused by remember { mutableStateOf(false) }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = 52.dp)
-                .onFocusChanged { touchModeFocused = it.isFocused }
-                .onPreviewKeyEvent { ev ->
-                    if (ev.type == KeyEventType.KeyDown &&
-                        (ev.key == Key.DirectionLeft || ev.key == Key.DirectionRight)
-                    ) {
-                        onCycleTouchMode()
-                        true
-                    } else false
+        Text(
+            text = "MODO DE DIREÇÃO",
+            color = CombatColors.CyanNeon,
+            fontFamily = OrbitronFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 10.sp
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            TouchControlMode.entries.forEach { mode ->
+                val selected = touchMode == mode
+                val icon = when (mode) {
+                    TouchControlMode.TOUCH -> Icons.Filled.TouchApp
+                    TouchControlMode.JOYSTICK -> Icons.Filled.SportsEsports
+                    TouchControlMode.TILT -> Icons.Filled.ScreenRotation
                 }
-                .clip(RoundedCornerShape(10.dp))
-                .background(if (touchModeFocused) CombatColors.CyanNeon.copy(alpha = 0.2f) else Color(0xFF121822))
-                .border(
-                    width = if (touchModeFocused) 2.5.dp else 1.dp,
-                    color = if (touchModeFocused) Color.White else CombatColors.CyanNeon.copy(alpha = 0.35f),
-                    shape = RoundedCornerShape(10.dp)
-                )
-                .clickable(onClick = onCycleTouchMode)
-                .padding(horizontal = 14.dp, vertical = 10.dp)
-                .testTag("options_touch_mode_row"),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(
-                    text = "MODO DE DIREÇÃO",
-                    color = Color.White,
-                    fontFamily = RajdhaniFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp
-                )
-                Text(
-                    text = "Toque usa botões laterais e painel de power-up à direita",
-                    color = CombatColors.SlateMuted,
-                    fontFamily = InterFamily,
-                    fontSize = 10.5.sp
-                )
+                var cardFocused by remember { mutableStateOf(false) }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 56.dp)
+                        .onFocusChanged { cardFocused = it.isFocused }
+                        .onPreviewKeyEvent { ev ->
+                            if (ev.type == KeyEventType.KeyDown &&
+                                (ev.key == Key.DirectionLeft || ev.key == Key.DirectionRight)
+                            ) {
+                                onCycleTouchMode()
+                                true
+                            } else false
+                        }
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(
+                            when {
+                                cardFocused -> CombatColors.CyanNeon.copy(alpha = 0.24f)
+                                selected -> CombatColors.CyanNeon.copy(alpha = 0.14f)
+                                else -> Color(0xFF121822)
+                            }
+                        )
+                        .border(
+                            width = if (cardFocused || selected) 2.dp else 1.dp,
+                            color = when {
+                                cardFocused -> Color.White
+                                selected -> CombatColors.CyanNeon
+                                else -> Color.White.copy(alpha = 0.12f)
+                            },
+                            shape = RoundedCornerShape(10.dp)
+                        )
+                        .clickable { onSelectTouchMode(mode) }
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                        .testTag("options_touch_mode_${mode.id}"),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .background(
+                                if (selected) CombatColors.CyanNeon.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.06f),
+                                RoundedCornerShape(8.dp)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = mode.label,
+                            tint = if (selected) CombatColors.CyanNeon else CombatColors.SlateText,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = mode.label.uppercase(),
+                            color = if (selected) Color.White else CombatColors.SlateText,
+                            fontFamily = RajdhaniFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
+                        if (mode.subtitle.isNotBlank()) {
+                            Text(
+                                text = mode.subtitle,
+                                color = CombatColors.SlateMuted,
+                                fontFamily = InterFamily,
+                                fontSize = 10.5.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    if (selected) {
+                        Icon(
+                            imageVector = Icons.Filled.CheckCircle,
+                            contentDescription = "Selecionado",
+                            tint = CombatColors.CyanNeon,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
             }
-            Text(
-                text = touchMode.label.uppercase(),
-                color = CombatColors.CyanNeon,
-                fontFamily = OrbitronFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 9.5.sp
-            )
         }
+
+        if (touchMode == TouchControlMode.TILT) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF0E1624), RoundedCornerShape(12.dp))
+                    .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "SENSOR DE MOVIMENTO",
+                    color = CombatColors.CyanNeon,
+                    fontFamily = OrbitronFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 10.sp
+                )
+                OptionSliderRow(
+                    label = "Sensibilidade",
+                    valueText = String.format(java.util.Locale.US, "%.1fx", controlSettings.tiltSensitivity),
+                    value = controlSettings.tiltSensitivity,
+                    valueRange = 0.5f..2.2f,
+                    step = 0.1f,
+                    accent = CombatColors.CyanNeon,
+                    tag = "options_tilt_sens_slider",
+                    onValueChange = onSetTiltSensitivity
+                )
+                OptionSliderRow(
+                    label = "Zona morta",
+                    valueText = "${(controlSettings.tiltDeadzone * 100f).roundToInt()}%",
+                    value = controlSettings.tiltDeadzone,
+                    valueRange = 0f..0.18f,
+                    step = 0.01f,
+                    accent = CombatColors.AmberGold,
+                    tag = "options_tilt_deadzone_slider",
+                    onValueChange = onSetTiltDeadzone
+                )
+                OptionToggleRow(
+                    label = "Inverter direção",
+                    checked = controlSettings.tiltInvert,
+                    onToggle = onToggleTiltInvert,
+                    tag = "options_tilt_invert_toggle"
+                )
+                Text(
+                    text = "Posição dos botões na tela",
+                    color = CombatColors.SlateText,
+                    fontFamily = RajdhaniFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.5.sp
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ControlsSideLayout.entries.forEach { layout ->
+                        val active = controlSettings.tiltLayout == layout
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (active) CombatColors.CyanNeon.copy(alpha = 0.22f) else Color(0xFF121822))
+                                .border(
+                                    width = if (active) 2.dp else 1.dp,
+                                    color = if (active) CombatColors.CyanNeon else Color.White.copy(alpha = 0.12f),
+                                    shape = RoundedCornerShape(8.dp)
+                                )
+                                .clickable { onSelectTiltLayout(layout) }
+                                .padding(horizontal = 6.dp, vertical = 8.dp)
+                                .testTag("options_tilt_layout_${layout.id}"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = layout.label,
+                                color = if (active) Color.White else CombatColors.SlateText,
+                                fontFamily = RajdhaniFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+
+        Text(
+            text = "BOTÕES NA TELA",
+            color = CombatColors.AmberGold,
+            fontFamily = OrbitronFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 10.sp
+        )
+
+        OptionToggleRow(
+            label = "Controles de Power-Ups",
+            checked = controlSettings.showPowerUpControls,
+            onToggle = onToggleShowPowerUpControls,
+            tag = "options_show_powerups_toggle"
+        )
+        OptionToggleRow(
+            label = "Botão de Freio",
+            checked = controlSettings.showBrakeControl,
+            onToggle = onToggleShowBrakeControl,
+            tag = "options_show_brake_toggle"
+        )
+        OptionToggleRow(
+            label = "Botão de Drift",
+            checked = controlSettings.showDriftControl,
+            onToggle = onToggleShowDriftControl,
+            tag = "options_show_drift_toggle"
+        )
+
+        HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+
+        Text(
+            text = "ASSISTÊNCIAS",
+            color = CombatColors.EmeraldGo,
+            fontFamily = OrbitronFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 10.sp
+        )
 
         OptionToggleRow(
             label = "Aceleração automática",
@@ -1405,6 +1617,72 @@ private fun ControlsOptionsPane(
             onToggle = onToggleRearview,
             tag = "options_rearview_toggle"
         )
+
+        HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+
+        Text(
+            text = "VIBRAÇÃO (CELULAR E JOYSTICK)",
+            color = CombatColors.AmberGold,
+            fontFamily = OrbitronFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 10.sp
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF0E1624), RoundedCornerShape(12.dp))
+                .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OptionToggleRow(
+                label = "Feedback vibratório",
+                checked = audioSettings.vibrationEnabled,
+                onToggle = onToggleVibration,
+                tag = "options_vibration_toggle"
+            )
+            OptionSliderRow(
+                label = "Intensidade",
+                valueText = if (audioSettings.vibrationEnabled) {
+                    "${(audioSettings.vibrationStrength * 100f).roundToInt()}%"
+                } else {
+                    "OFF"
+                },
+                value = if (audioSettings.vibrationEnabled) audioSettings.vibrationStrength else 0f,
+                valueRange = 0f..1f,
+                step = 0.05f,
+                accent = CombatColors.AmberGold,
+                tag = "options_vibration_slider",
+                onValueChange = onSetVibrationStrength
+            )
+            Button(
+                onClick = onPreviewVibration,
+                enabled = audioSettings.vibrationEnabled,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CombatColors.AmberGold.copy(alpha = 0.2f),
+                    contentColor = CombatColors.AmberGold
+                ),
+                border = androidx.compose.foundation.BorderStroke(1.dp, CombatColors.AmberGold.copy(alpha = 0.55f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("options_vibration_test_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Vibration,
+                    contentDescription = "Testar vibração",
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "TESTAR VIBRAÇÃO",
+                    fontFamily = RajdhaniFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp
+                )
+            }
+        }
 
         HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
 
@@ -1544,6 +1822,78 @@ private fun OptionToggleRow(
                 checkedThumbColor = Color(0xFF06080C),
                 checkedTrackColor = CombatColors.AmberGold
             )
+        )
+    }
+}
+
+@Composable
+private fun OptionSliderRow(
+    label: String,
+    valueText: String,
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    step: Float,
+    accent: Color,
+    tag: String,
+    onValueChange: (Float) -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                color = Color.White,
+                fontFamily = RajdhaniFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 13.5.sp
+            )
+            Text(
+                text = valueText,
+                color = accent,
+                fontFamily = OrbitronFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 10.sp
+            )
+        }
+        Slider(
+            value = value.coerceIn(valueRange.start, valueRange.endInclusive),
+            onValueChange = onValueChange,
+            valueRange = valueRange,
+            colors = SliderDefaults.colors(
+                thumbColor = if (focused) Color.White else accent,
+                activeTrackColor = accent
+            ),
+            modifier = Modifier
+                .onFocusChanged { focused = it.isFocused }
+                .onPreviewKeyEvent { ev ->
+                    if (ev.type == KeyEventType.KeyDown) {
+                        when (ev.key) {
+                            Key.DirectionLeft -> {
+                                onValueChange((value - step).coerceIn(valueRange.start, valueRange.endInclusive))
+                                true
+                            }
+                            Key.DirectionRight -> {
+                                onValueChange((value + step).coerceIn(valueRange.start, valueRange.endInclusive))
+                                true
+                            }
+                            else -> false
+                        }
+                    } else false
+                }
+                .border(
+                    width = if (focused) 2.dp else 0.dp,
+                    color = if (focused) accent else Color.Transparent,
+                    shape = RoundedCornerShape(8.dp)
+                )
+                .padding(horizontal = 4.dp)
+                .testTag(tag)
         )
     }
 }

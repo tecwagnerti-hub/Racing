@@ -83,6 +83,7 @@ data class CombatRoadUiState(
     val cheatNotice: String? = null,
     val graphicsSettings: GraphicsSettings = GraphicsSettings(),
     val audioSettings: AudioSettings = AudioSettings(),
+    val controlSettings: ControlSettings = ControlSettings(),
     val maxSupportedMsaa: Int = 0,
     val showGraphicsModal: Boolean = false,
     val codesMenuUnlocked: Boolean = false,
@@ -93,13 +94,19 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     private val storage = CareerStorage(application.applicationContext)
     val audio = AudioSynthesizer(application.applicationContext)
+    val haptics = VibrationFeedbackManager(application.applicationContext)
     private val initialAudioSettings = storage.loadAudioSettings()
+    private val initialControlSettings = storage.loadControlSettings()
 
     private val _uiState = MutableStateFlow(
         CombatRoadUiState(
             careerRecords = storage.load(),
             graphicsSettings = storage.loadGraphicsSettings(application.applicationContext),
             audioSettings = initialAudioSettings,
+            controlSettings = initialControlSettings,
+            touchMode = initialControlSettings.touchMode,
+            autoAccelerate = initialControlSettings.autoAccelerate,
+            rearviewEnabled = initialControlSettings.rearviewEnabled,
             muted = initialAudioSettings.sfxMuted,
             musicMuted = initialAudioSettings.musicMuted,
             musicVolume = initialAudioSettings.musicVolume,
@@ -136,6 +143,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
+    }
+
+    fun onGamepadDeviceSeen(deviceId: Int) {
+        haptics.setActiveGamepadDeviceId(deviceId)
     }
 
     private val rendererRef = AtomicReference<CombatRoadRenderer?>(null)
@@ -345,7 +356,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         },
         onRecordResult = { p0Entry, bestLap, trackId, carName, medal, missionDone, missionSnap ->
             handleRaceCompleted(p0Entry, bestLap, trackId, carName, medal, missionDone, missionSnap)
-        }
+        },
+        haptics = haptics
     )
 
     init {
@@ -353,8 +365,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         storage.cleanTempCache(application.applicationContext)
         engine.clearLanRuntimeState()
         engine.resetTouchInputsInPlace(resetAutoAccel = false)
+        for (i in 0 until 4) {
+            engine.touchStates[i].autoAccelerate = initialControlSettings.autoAccelerate
+            engine.splitTouchButtons[i].autoAccelerate = initialControlSettings.autoAccelerate
+        }
         // Stage 1: load only lightweight menu essentials — zero music and zero track mesh generation
         audio.applyAudioSettings(initialAudioSettings)
+        haptics.vibrationEnabled = initialAudioSettings.vibrationEnabled
+        haptics.vibrationStrength = initialAudioSettings.vibrationStrength
         audio.setMusicSuspended(true)
         syncShowcaseToSelectedCar()
     }
@@ -442,6 +460,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onHostPause() {
         audio.pause()
+        haptics.cancel()
         if (_uiState.value.raceMode != RaceMode.LAN && _hudSnapshot.value.phase == GamePhase.PLAYING) {
             engine.togglePause()
         }
@@ -698,7 +717,17 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun cycleTouchMode() {
         _uiState.update { st ->
             val next = st.touchMode.next()
-            st.copy(touchMode = next)
+            val nextCtrl = st.controlSettings.copy(touchMode = next)
+            storage.saveControlSettings(nextCtrl)
+            st.copy(touchMode = next, controlSettings = nextCtrl)
+        }
+    }
+
+    fun selectTouchMode(mode: TouchControlMode) {
+        _uiState.update { st ->
+            val nextCtrl = st.controlSettings.copy(touchMode = mode)
+            storage.saveControlSettings(nextCtrl)
+            st.copy(touchMode = mode, controlSettings = nextCtrl)
         }
     }
 
@@ -710,12 +739,108 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 engine.touchStates[i].autoAccelerate = next
                 engine.splitTouchButtons[i].autoAccelerate = next
             }
-            st.copy(autoAccelerate = next)
+            val nextCtrl = st.controlSettings.copy(autoAccelerate = next)
+            storage.saveControlSettings(nextCtrl)
+            st.copy(autoAccelerate = next, controlSettings = nextCtrl)
         }
     }
 
     fun toggleRearview() {
-        _uiState.update { it.copy(rearviewEnabled = !it.rearviewEnabled) }
+        _uiState.update { st ->
+            val next = !st.rearviewEnabled
+            val nextCtrl = st.controlSettings.copy(rearviewEnabled = next)
+            storage.saveControlSettings(nextCtrl)
+            st.copy(rearviewEnabled = next, controlSettings = nextCtrl)
+        }
+    }
+
+    fun setTiltSensitivity(sensitivity: Float) {
+        val clamped = sensitivity.coerceIn(0.5f, 2.2f)
+        _uiState.update { st ->
+            val nextCtrl = st.controlSettings.copy(tiltSensitivity = clamped)
+            storage.saveControlSettings(nextCtrl)
+            st.copy(controlSettings = nextCtrl)
+        }
+    }
+
+    fun setTiltDeadzone(deadzone: Float) {
+        val clamped = deadzone.coerceIn(0f, 0.18f)
+        _uiState.update { st ->
+            val nextCtrl = st.controlSettings.copy(tiltDeadzone = clamped)
+            storage.saveControlSettings(nextCtrl)
+            st.copy(controlSettings = nextCtrl)
+        }
+    }
+
+    fun toggleTiltInvert() {
+        _uiState.update { st ->
+            val nextCtrl = st.controlSettings.copy(tiltInvert = !st.controlSettings.tiltInvert)
+            storage.saveControlSettings(nextCtrl)
+            st.copy(controlSettings = nextCtrl)
+        }
+    }
+
+    fun selectTiltLayout(layout: ControlsSideLayout) {
+        _uiState.update { st ->
+            val nextCtrl = st.controlSettings.copy(tiltLayout = layout)
+            storage.saveControlSettings(nextCtrl)
+            st.copy(controlSettings = nextCtrl)
+        }
+    }
+
+    fun toggleShowPowerUpControls() {
+        _uiState.update { st ->
+            val nextCtrl = st.controlSettings.copy(showPowerUpControls = !st.controlSettings.showPowerUpControls)
+            storage.saveControlSettings(nextCtrl)
+            st.copy(controlSettings = nextCtrl)
+        }
+    }
+
+    fun toggleShowBrakeControl() {
+        _uiState.update { st ->
+            val nextCtrl = st.controlSettings.copy(showBrakeControl = !st.controlSettings.showBrakeControl)
+            storage.saveControlSettings(nextCtrl)
+            st.copy(controlSettings = nextCtrl)
+        }
+    }
+
+    fun toggleShowDriftControl() {
+        _uiState.update { st ->
+            val nextCtrl = st.controlSettings.copy(showDriftControl = !st.controlSettings.showDriftControl)
+            storage.saveControlSettings(nextCtrl)
+            st.copy(controlSettings = nextCtrl)
+        }
+    }
+
+    fun toggleVibration() {
+        _uiState.update { st ->
+            val next = !st.audioSettings.vibrationEnabled
+            val nextAudio = st.audioSettings.copy(vibrationEnabled = next)
+            haptics.vibrationEnabled = next
+            if (!next) haptics.cancel() else haptics.previewHapticPulse(nextAudio.vibrationStrength)
+            storage.saveAudioSettings(nextAudio)
+            st.copy(audioSettings = nextAudio)
+        }
+    }
+
+    fun setVibrationStrength(strength: Float) {
+        val clamped = strength.coerceIn(0f, 1.0f)
+        haptics.vibrationStrength = clamped
+        val autoEnable = clamped > 0.01f
+        _uiState.update { st ->
+            val nextEnabled = if (autoEnable) true else st.audioSettings.vibrationEnabled
+            haptics.vibrationEnabled = nextEnabled
+            val nextAudio = st.audioSettings.copy(
+                vibrationStrength = clamped,
+                vibrationEnabled = nextEnabled
+            )
+            storage.saveAudioSettings(nextAudio)
+            st.copy(audioSettings = nextAudio)
+        }
+    }
+
+    fun previewVibration() {
+        haptics.previewHapticPulse(_uiState.value.audioSettings.vibrationStrength)
     }
 
     fun clearDataKeepingProgress(): String {
@@ -726,6 +851,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         pendingMeshesDeferred = null
         lanManager.abandonReconnect()
         hardwareKeys.clear()
+        haptics.cancel()
         engine.cheatInfiniteNitro = false
         engine.cheatGodMode = false
         engine.cheatOneHitKo = false
@@ -735,8 +861,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
         val preservedRecords = storage.clearSettingsAndCacheKeepProgress(getApplication())
         val defaultAudio = AudioSettings()
+        val defaultControl = ControlSettings()
         val defaultGfx = storage.loadGraphicsSettings(getApplication())
         audio.applyAudioSettings(defaultAudio)
+        haptics.vibrationEnabled = defaultAudio.vibrationEnabled
+        haptics.vibrationStrength = defaultAudio.vibrationStrength
         audio.setMuted(false)
         audio.setMusicMuted(false)
         audio.setMenuMusicTrack(defaultAudio.menuMusic, previewNow = true)
@@ -749,6 +878,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 careerRecords = preservedRecords,
                 graphicsSettings = defaultGfx,
                 audioSettings = defaultAudio,
+                controlSettings = defaultControl,
                 touchMode = TouchControlMode.TOUCH,
                 autoAccelerate = true,
                 rearviewEnabled = true,
@@ -2651,6 +2781,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         lanSyncJob?.cancel()
         lanManager.stopAllSockets()
         onlineManager.stopAll()
+        haptics.cancel()
         audio.dispose()
     }
 }

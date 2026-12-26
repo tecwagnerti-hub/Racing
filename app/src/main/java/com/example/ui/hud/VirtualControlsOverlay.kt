@@ -53,6 +53,9 @@ fun VirtualControlsOverlay(
     onFirePowerUp: (backward: Boolean?) -> Unit,
     onDropPowerUp: () -> Unit,
     onCycleSlot: () -> Unit,
+    showPowerUpControls: Boolean = true,
+    showBrakeControl: Boolean = true,
+    showDriftControl: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     var steerVal by remember { mutableFloatStateOf(0f) } // +1 = left, -1 = right
@@ -124,101 +127,103 @@ fun VirtualControlsOverlay(
                 )
 
                 // Dropar power-up na pista
-                ActionIconButton(
-                    icon = Icons.Filled.ArrowDownward,
-                    label = "DROP",
-                    enabled = !controlsLocked && activePowerUp != null,
-                    accent = activeColor,
-                    tag = "virtual_drop_powerup",
-                    onClick = { if (!controlsLocked && activePowerUp != null) onDropPowerUp() }
-                )
+                if (showPowerUpControls) {
+                    ActionIconButton(
+                        icon = Icons.Filled.ArrowDownward,
+                        label = "DROP",
+                        enabled = !controlsLocked && activePowerUp != null,
+                        accent = activeColor,
+                        tag = "virtual_drop_powerup",
+                        onClick = { if (!controlsLocked && activePowerUp != null) onDropPowerUp() }
+                    )
 
-                // Selecionar / trocar power-up
-                ActionIconButton(
-                    icon = Icons.Filled.SwapHoriz,
-                    label = "TROCAR",
-                    enabled = !controlsLocked && hasAnyPowerUp,
-                    accent = Color.White,
-                    tag = "virtual_swap_slot",
-                    onClick = { if (!controlsLocked && hasAnyPowerUp) onCycleSlot() }
-                )
+                    // Selecionar / trocar power-up
+                    ActionIconButton(
+                        icon = Icons.Filled.SwapHoriz,
+                        label = "TROCAR",
+                        enabled = !controlsLocked && hasAnyPowerUp,
+                        accent = Color.White,
+                        tag = "virtual_swap_slot",
+                        onClick = { if (!controlsLocked && hasAnyPowerUp) onCycleSlot() }
+                    )
 
-                // Usar power-up (primary glowing tile matching active power-up color)
-                Box(
-                    modifier = Modifier
-                        .size(width = 68.dp, height = 60.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(
-                            if (activePowerUp != null) activeColor.copy(alpha = 0.28f)
-                            else CombatColors.DeepSpace.copy(alpha = 0.72f)
-                        )
-                        .border(
-                            width = if (activePowerUp != null) 2.dp else 1.dp,
-                            color = if (activePowerUp != null) activeColor else Color.White.copy(alpha = 0.20f),
-                            shape = RoundedCornerShape(14.dp)
-                        )
-                        .testTag("virtual_fire")
-                        .pointerInput(controlsLocked, activePowerUp, lookBackPressed) {
-                            detectTapGestures {
-                                if (!controlsLocked && activePowerUp != null) {
-                                    onFirePowerUp(if (lookBackPressed) true else null)
+                    // Usar power-up (primary glowing tile matching active power-up color)
+                    Box(
+                        modifier = Modifier
+                            .size(width = 68.dp, height = 60.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                if (activePowerUp != null) activeColor.copy(alpha = 0.28f)
+                                else CombatColors.DeepSpace.copy(alpha = 0.72f)
+                            )
+                            .border(
+                                width = if (activePowerUp != null) 2.dp else 1.dp,
+                                color = if (activePowerUp != null) activeColor else Color.White.copy(alpha = 0.20f),
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                            .testTag("virtual_fire")
+                            .pointerInput(controlsLocked, activePowerUp, lookBackPressed) {
+                                detectTapGestures {
+                                    if (!controlsLocked && activePowerUp != null) {
+                                        onFirePowerUp(if (lookBackPressed) true else null)
+                                    }
                                 }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (activePowerUp != null) {
+                            PowerUpGlyph(type = activePowerUp, size = 42.dp)
+                            if (activeMeta?.canFireBackward == true && (lookBackPressed || activeMeta.defaultBackward)) {
+                                Text(
+                                    text = "TRÁS",
+                                    color = CombatColors.DeepSpace,
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier
+                                        .align(Alignment.TopStart)
+                                        .padding(2.dp)
+                                        .background(if (lookBackPressed) CombatColors.CyanNeon else activeColor, RoundedCornerShape(4.dp))
+                                        .padding(horizontal = 3.dp)
+                                )
                             }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (activePowerUp != null) {
-                        PowerUpGlyph(type = activePowerUp, size = 42.dp)
-                        if (activeMeta?.canFireBackward == true && (lookBackPressed || activeMeta.defaultBackward)) {
-                            Text(
-                                text = "TRÁS",
-                                color = CombatColors.DeepSpace,
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier
-                                    .align(Alignment.TopStart)
-                                    .padding(2.dp)
-                                    .background(if (lookBackPressed) CombatColors.CyanNeon else activeColor, RoundedCornerShape(4.dp))
-                                    .padding(horizontal = 3.dp)
+                            val charges = activeSlotUi.charges
+                            if (charges > 1 || activePowerUp == PowerUpType.BOLT) {
+                                Text(
+                                    text = "x$charges",
+                                    color = CombatColors.DeepSpace,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(2.dp)
+                                        .background(activeColor, RoundedCornerShape(4.dp))
+                                        .padding(horizontal = 3.dp)
+                                )
+                            }
+                            if (activeSlotUi.expireTimer > 0f) {
+                                Text(
+                                    text = "${ceil(activeSlotUi.expireTimer).toInt()}s",
+                                    color = CombatColors.DeepSpace,
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(2.dp)
+                                        .background(Color.White.copy(alpha = 0.9f), RoundedCornerShape(4.dp))
+                                        .padding(horizontal = 3.dp)
+                                )
+                            }
+                        } else {
+                            Icon(
+                                imageVector = Icons.Filled.Bolt,
+                                contentDescription = "Usar Power-Up",
+                                tint = CombatColors.SlateMuted.copy(alpha = 0.65f),
+                                modifier = Modifier.size(22.dp)
                             )
                         }
-                        val charges = activeSlotUi.charges
-                        if (charges > 1 || activePowerUp == PowerUpType.BOLT) {
-                            Text(
-                                text = "x$charges",
-                                color = CombatColors.DeepSpace,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .padding(2.dp)
-                                    .background(activeColor, RoundedCornerShape(4.dp))
-                                    .padding(horizontal = 3.dp)
-                            )
-                        }
-                        if (activeSlotUi.expireTimer > 0f) {
-                            Text(
-                                text = "${ceil(activeSlotUi.expireTimer).toInt()}s",
-                                color = CombatColors.DeepSpace,
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(2.dp)
-                                    .background(Color.White.copy(alpha = 0.9f), RoundedCornerShape(4.dp))
-                                    .padding(horizontal = 3.dp)
-                            )
-                        }
-                    } else {
-                        Icon(
-                            imageVector = Icons.Filled.Bolt,
-                            contentDescription = "Usar Power-Up",
-                            tint = CombatColors.SlateMuted.copy(alpha = 0.65f),
-                            modifier = Modifier.size(22.dp)
-                        )
                     }
                 }
             }
@@ -228,36 +233,40 @@ fun VirtualControlsOverlay(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                HoldControlButton(
-                    label = "DRIFT",
-                    active = driftPressed,
-                    activeBg = CombatColors.AmberGold,
-                    activeText = CombatColors.DeepSpace,
-                    idleBorder = CombatColors.AmberGold.copy(alpha = 0.55f),
-                    idleText = CombatColors.AmberLight,
-                    widthDp = 66,
-                    heightDp = 52,
-                    tag = "virtual_drift",
-                    onPressedChange = { p ->
-                        driftPressed = p
-                        touchState.drift = p
-                    }
-                )
-                HoldControlButton(
-                    label = "FREIO",
-                    active = brakePressed,
-                    activeBg = CombatColors.RoseAlert,
-                    activeText = Color.White,
-                    idleBorder = CombatColors.RoseAlert.copy(alpha = 0.58f),
-                    idleText = Color(0xFFFDA4AF),
-                    widthDp = 74,
-                    heightDp = 56,
-                    tag = "virtual_brake",
-                    onPressedChange = { p ->
-                        brakePressed = p
-                        touchState.brake = p
-                    }
-                )
+                if (showDriftControl) {
+                    HoldControlButton(
+                        label = "DRIFT",
+                        active = driftPressed,
+                        activeBg = CombatColors.AmberGold,
+                        activeText = CombatColors.DeepSpace,
+                        idleBorder = CombatColors.AmberGold.copy(alpha = 0.55f),
+                        idleText = CombatColors.AmberLight,
+                        widthDp = 66,
+                        heightDp = 52,
+                        tag = "virtual_drift",
+                        onPressedChange = { p ->
+                            driftPressed = p
+                            touchState.drift = p
+                        }
+                    )
+                }
+                if (showBrakeControl) {
+                    HoldControlButton(
+                        label = "FREIO",
+                        active = brakePressed,
+                        activeBg = CombatColors.RoseAlert,
+                        activeText = Color.White,
+                        idleBorder = CombatColors.RoseAlert.copy(alpha = 0.58f),
+                        idleText = Color(0xFFFDA4AF),
+                        widthDp = 74,
+                        heightDp = 56,
+                        tag = "virtual_brake",
+                        onPressedChange = { p ->
+                            brakePressed = p
+                            touchState.brake = p
+                        }
+                    )
+                }
                 HoldControlButton(
                     label = if (autoAccelerate) "AUTO" else "ACEL",
                     active = gasPressed || autoAccelerate,

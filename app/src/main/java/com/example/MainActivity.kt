@@ -165,6 +165,7 @@ class MainActivity : ComponentActivity() {
         if (event.action == KeyEvent.ACTION_DOWN) {
             if (isGamepadKey) {
                 viewModel.setUsingGamepad(true)
+                if (event.deviceId > 0) viewModel.onGamepadDeviceSeen(event.deviceId)
             }
             if (isDpad) {
                 val now = SystemClock.elapsedRealtime()
@@ -241,6 +242,7 @@ class MainActivity : ComponentActivity() {
                 abs(rightX) > 0.15f || abs(rightY) > 0.15f || abs(hatX) > 0.35f || abs(hatY) > 0.35f
             if (hasMeaningfulAxis) {
                 viewModel.setUsingGamepad(true)
+                if (event.deviceId > 0) viewModel.onGamepadDeviceSeen(event.deviceId)
             }
             viewModel.onGamepadAxis(steer, rt, lt, rightX, rightY, hatX, hatY, moveY)
             return true
@@ -454,6 +456,7 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                                 touchMode = uiState.touchMode,
                                 autoAccelerate = uiState.autoAccelerate,
                                 rearviewEnabled = uiState.rearviewEnabled,
+                                controlSettings = uiState.controlSettings,
                                 career = uiState.careerRecords,
                                 codesUnlocked = uiState.codesMenuUnlocked,
                                 cheatNotice = uiState.cheatNotice,
@@ -475,8 +478,19 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                                 onPreviewPickup = { viewModel.audio.playPickup() },
                                 onPreviewCollision = { viewModel.previewCollisionSfx(it) },
                                 onCycleTouchMode = { viewModel.cycleTouchMode() },
+                                onSelectTouchMode = { viewModel.selectTouchMode(it) },
                                 onToggleAutoAccelerate = { viewModel.toggleAutoAccelerate() },
                                 onToggleRearview = { viewModel.toggleRearview() },
+                                onSetTiltSensitivity = { viewModel.setTiltSensitivity(it) },
+                                onSetTiltDeadzone = { viewModel.setTiltDeadzone(it) },
+                                onToggleTiltInvert = { viewModel.toggleTiltInvert() },
+                                onSelectTiltLayout = { viewModel.selectTiltLayout(it) },
+                                onToggleShowPowerUpControls = { viewModel.toggleShowPowerUpControls() },
+                                onToggleShowBrakeControl = { viewModel.toggleShowBrakeControl() },
+                                onToggleShowDriftControl = { viewModel.toggleShowDriftControl() },
+                                onToggleVibration = { viewModel.toggleVibration() },
+                                onSetVibrationStrength = { viewModel.setVibrationStrength(it) },
+                                onPreviewVibration = { viewModel.previewVibration() },
                                 onCreditsCompleted = { viewModel.unlockCodesMenu() },
                                 onApplyCheatCode = { code -> viewModel.applyCheatCode(code) },
                                 onClearDataKeepProgress = { viewModel.clearDataKeepingProgress() },
@@ -623,8 +637,10 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                         touchMode = uiState.touchMode,
                         autoAccelerate = uiState.autoAccelerate,
                         rearviewEnabled = uiState.rearviewEnabled,
+                        controlSettings = uiState.controlSettings,
                         touchState = viewModel.engine.touchStates[0],
                         isUsingGamepad = isUsingGamepad,
+                        onCalibrateHaptic = { viewModel.previewVibration() },
                         onUpdateMirrorRect = { rect -> viewModel.engine.mirrorRectPx = rect },
                         onTapBlurBag = { nx, ny ->
                             val hit = hud.slots.any { s ->
@@ -681,6 +697,7 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                         touchMode = uiState.touchMode,
                         autoAccelerate = uiState.autoAccelerate,
                         rearviewEnabled = uiState.rearviewEnabled,
+                        vibrationEnabled = uiState.audioSettings.vibrationEnabled,
                         isSplitScreen = hud.isSplitScreen,
                         powerUpSfxPack = uiState.audioSettings.powerUpSfxPack,
                         collisionSfxPack = uiState.audioSettings.collisionSfxPack,
@@ -698,6 +715,7 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                         onCycleTouchMode = { viewModel.cycleTouchMode() },
                         onToggleAutoAccelerate = { viewModel.toggleAutoAccelerate() },
                         onToggleRearview = { viewModel.toggleRearview() },
+                        onToggleVibration = { viewModel.toggleVibration() },
                         graphicsSummary = "${uiState.graphicsSettings.quality.label} · ${uiState.graphicsSettings.antiAliasing.label}",
                         onOpenGraphics = { viewModel.setGraphicsModalVisible(true) },
                         onResume = {

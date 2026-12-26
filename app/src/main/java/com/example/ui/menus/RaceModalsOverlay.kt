@@ -57,6 +57,7 @@ fun PauseModalOverlay(
     touchMode: TouchControlMode,
     autoAccelerate: Boolean,
     rearviewEnabled: Boolean,
+    vibrationEnabled: Boolean = true,
     isSplitScreen: Boolean,
     graphicsSummary: String = "Alto · FXAA",
     powerUpSfxPack: PowerUpSfxPack = PowerUpSfxPack.CINEMA,
@@ -71,6 +72,7 @@ fun PauseModalOverlay(
     onCycleTouchMode: () -> Unit,
     onToggleAutoAccelerate: () -> Unit,
     onToggleRearview: () -> Unit,
+    onToggleVibration: () -> Unit = {},
     onOpenGraphics: () -> Unit = {},
     onResume: () -> Unit,
     onRestart: () -> Unit,
@@ -181,7 +183,11 @@ fun PauseModalOverlay(
                     onClick = onCycleCamera
                 )
                 PauseSettingTile(
-                    icon = if (touchMode == TouchControlMode.TOUCH) Icons.Filled.TouchApp else Icons.Filled.SportsEsports,
+                    icon = when (touchMode) {
+                        TouchControlMode.TOUCH -> Icons.Filled.TouchApp
+                        TouchControlMode.JOYSTICK -> Icons.Filled.SportsEsports
+                        TouchControlMode.TILT -> Icons.Filled.ScreenRotation
+                    },
                     label = "Controle",
                     value = touchMode.label,
                     active = true,
@@ -200,6 +206,17 @@ fun PauseModalOverlay(
                     accent = CombatColors.EmeraldGo,
                     modifier = Modifier.weight(1f),
                     onClick = onToggleAutoAccelerate
+                )
+                PauseSettingTile(
+                    icon = Icons.Filled.Vibration,
+                    label = "Vibração",
+                    value = if (vibrationEnabled) "On" else "Off",
+                    active = vibrationEnabled,
+                    accent = CombatColors.AmberGold,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("pause_vibration_toggle"),
+                    onClick = onToggleVibration
                 )
                 if (!isSplitScreen) {
                     PauseSettingTile(

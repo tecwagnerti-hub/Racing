@@ -296,7 +296,9 @@ class CareerStorage(context: Context) {
         musicVolume = prefs.getFloat(KEY_AUDIO_MUSIC_VOL, 0.88f).coerceIn(0f, 1.2f),
         sfxVolume = prefs.getFloat(KEY_AUDIO_SFX_VOL, 0.96f).coerceIn(0f, 1.2f),
         musicMuted = prefs.getBoolean(KEY_AUDIO_MUSIC_MUTED, false),
-        sfxMuted = prefs.getBoolean(KEY_AUDIO_SFX_MUTED, false)
+        sfxMuted = prefs.getBoolean(KEY_AUDIO_SFX_MUTED, false),
+        vibrationEnabled = prefs.getBoolean(KEY_VIBRATION_ENABLED, true),
+        vibrationStrength = prefs.getFloat(KEY_VIBRATION_STRENGTH, 1.0f).coerceIn(0f, 1.0f)
     )
 
     fun saveAudioSettings(settings: AudioSettings) {
@@ -308,6 +310,36 @@ class CareerStorage(context: Context) {
             .putFloat(KEY_AUDIO_SFX_VOL, settings.sfxVolume.coerceIn(0f, 1.2f))
             .putBoolean(KEY_AUDIO_MUSIC_MUTED, settings.musicMuted)
             .putBoolean(KEY_AUDIO_SFX_MUTED, settings.sfxMuted)
+            .putBoolean(KEY_VIBRATION_ENABLED, settings.vibrationEnabled)
+            .putFloat(KEY_VIBRATION_STRENGTH, settings.vibrationStrength.coerceIn(0f, 1.0f))
+            .apply()
+    }
+
+    fun loadControlSettings(): ControlSettings = ControlSettings(
+        touchMode = TouchControlMode.fromId(prefs.getString(KEY_CTRL_TOUCH_MODE, null) ?: TouchControlMode.TOUCH.id),
+        autoAccelerate = prefs.getBoolean(KEY_CTRL_AUTO_ACCEL, true),
+        rearviewEnabled = prefs.getBoolean(KEY_CTRL_REARVIEW, true),
+        tiltSensitivity = prefs.getFloat(KEY_CTRL_TILT_SENS, 1.15f).coerceIn(0.5f, 2.2f),
+        tiltDeadzone = prefs.getFloat(KEY_CTRL_TILT_DEADZONE, 0.05f).coerceIn(0f, 0.18f),
+        tiltInvert = prefs.getBoolean(KEY_CTRL_TILT_INVERT, false),
+        showPowerUpControls = prefs.getBoolean(KEY_CTRL_SHOW_POWERUPS, true),
+        showBrakeControl = prefs.getBoolean(KEY_CTRL_SHOW_BRAKE, true),
+        showDriftControl = prefs.getBoolean(KEY_CTRL_SHOW_DRIFT, true),
+        tiltLayout = ControlsSideLayout.fromId(prefs.getString(KEY_CTRL_TILT_LAYOUT, null) ?: ControlsSideLayout.SPLIT.id)
+    )
+
+    fun saveControlSettings(settings: ControlSettings) {
+        prefs.edit()
+            .putString(KEY_CTRL_TOUCH_MODE, settings.touchMode.id)
+            .putBoolean(KEY_CTRL_AUTO_ACCEL, settings.autoAccelerate)
+            .putBoolean(KEY_CTRL_REARVIEW, settings.rearviewEnabled)
+            .putFloat(KEY_CTRL_TILT_SENS, settings.tiltSensitivity.coerceIn(0.5f, 2.2f))
+            .putFloat(KEY_CTRL_TILT_DEADZONE, settings.tiltDeadzone.coerceIn(0f, 0.18f))
+            .putBoolean(KEY_CTRL_TILT_INVERT, settings.tiltInvert)
+            .putBoolean(KEY_CTRL_SHOW_POWERUPS, settings.showPowerUpControls)
+            .putBoolean(KEY_CTRL_SHOW_BRAKE, settings.showBrakeControl)
+            .putBoolean(KEY_CTRL_SHOW_DRIFT, settings.showDriftControl)
+            .putString(KEY_CTRL_TILT_LAYOUT, settings.tiltLayout.id)
             .apply()
     }
 
@@ -366,5 +398,17 @@ class CareerStorage(context: Context) {
         private const val KEY_AUDIO_SFX_VOL = "audio_sfx_vol_v1"
         private const val KEY_AUDIO_MUSIC_MUTED = "audio_music_muted_v1"
         private const val KEY_AUDIO_SFX_MUTED = "audio_sfx_muted_v1"
+        private const val KEY_VIBRATION_ENABLED = "audio_vibration_enabled_v1"
+        private const val KEY_VIBRATION_STRENGTH = "audio_vibration_strength_v1"
+        private const val KEY_CTRL_TOUCH_MODE = "ctrl_touch_mode_v1"
+        private const val KEY_CTRL_AUTO_ACCEL = "ctrl_auto_accel_v1"
+        private const val KEY_CTRL_REARVIEW = "ctrl_rearview_v1"
+        private const val KEY_CTRL_TILT_SENS = "ctrl_tilt_sens_v1"
+        private const val KEY_CTRL_TILT_DEADZONE = "ctrl_tilt_deadzone_v1"
+        private const val KEY_CTRL_TILT_INVERT = "ctrl_tilt_invert_v1"
+        private const val KEY_CTRL_SHOW_POWERUPS = "ctrl_show_powerups_v1"
+        private const val KEY_CTRL_SHOW_BRAKE = "ctrl_show_brake_v1"
+        private const val KEY_CTRL_SHOW_DRIFT = "ctrl_show_drift_v1"
+        private const val KEY_CTRL_TILT_LAYOUT = "ctrl_tilt_layout_v1"
     }
 }
