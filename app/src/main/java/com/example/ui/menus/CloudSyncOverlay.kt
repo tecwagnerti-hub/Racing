@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,7 +46,7 @@ import com.example.combatroad.firebase.CloudSyncRepository
 import com.example.combatroad.firebase.CloudSyncViewModel
 import com.example.combatroad.firebase.CloudTrackRecord
 import com.example.combatroad.firebase.CloudUiState
-import com.example.combatroad.firebase.isFirebaseAvailable
+import com.example.combatroad.firebase.firebaseUnavailableReason
 import com.example.combatroad.firebase.onGoogleSignInClicked
 import com.example.combatroad.firebase.safeFirebaseAuth
 import com.example.combatroad.firebase.signOutGoogle
@@ -69,7 +70,8 @@ fun CloudSyncOverlay(
     BackHandler(onBack = onBack)
 
     val context = LocalContext.current
-    val firebaseAvailable = remember(context) { isFirebaseAvailable(context) }
+    val unavailableReason = remember(context) { firebaseUnavailableReason(context) }
+    val firebaseAvailable = unavailableReason == null
     val firebaseAuth = remember(context) { safeFirebaseAuth(context) }
     var currentUser by remember { mutableStateOf(firebaseAuth?.currentUser) }
     DisposableEffect(firebaseAuth) {
@@ -84,7 +86,7 @@ fun CloudSyncOverlay(
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(
@@ -97,9 +99,15 @@ fun CloudSyncOverlay(
                 )
             )
             .safeDrawingPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .padding(
+                horizontal = 12.dp,
+                vertical = 8.dp
+            )
             .testTag("cloud_sync_overlay")
     ) {
+        val isShortHeight = maxHeight < 460.dp
+        val isNarrow = maxWidth < 460.dp
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -120,16 +128,17 @@ fun CloudSyncOverlay(
                     ),
                     shape = RoundedCornerShape(20.dp)
                 )
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = if (isNarrow) 12.dp else 14.dp, vertical = if (isShortHeight) 10.dp else 14.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isShortHeight) 8.dp else 12.dp)
         ) {
-            // Header
+            // Responsive Header (prevents title from crushing the OFFLINE/CONECTADO badge)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -147,22 +156,30 @@ fun CloudSyncOverlay(
                             tint = CombatColors.CyanNeon
                         )
                     }
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "FIREBASE · NUVEM & CONTA GOOGLE",
+                            text = if (isNarrow) "FIREBASE · CONTA GOOGLE" else "FIREBASE · NUVEM & CONTA GOOGLE",
                             color = CombatColors.CyanNeon,
                             fontFamily = OrbitronFamily,
-                            fontSize = 8.5.sp,
-                            letterSpacing = 0.8.sp
+                            fontSize = if (isNarrow) 7.5.sp else 8.5.sp,
+                            letterSpacing = 0.6.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "SALVAMENTO NA NUVEM",
+                            text = if (isNarrow) "NUVEM" else "SALVAMENTO NA NUVEM",
                             color = Color.White,
                             fontFamily = RajdhaniFamily,
                             fontWeight = FontWeight.Bold,
                             fontStyle = FontStyle.Italic,
-                            fontSize = 22.sp,
-                            letterSpacing = 1.1.sp
+                            fontSize = when {
+                                isNarrow -> 20.sp
+                                isShortHeight -> 19.sp
+                                else -> 22.sp
+                            },
+                            letterSpacing = 1.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -170,6 +187,7 @@ fun CloudSyncOverlay(
                 val signedIn = currentUser != null
                 Row(
                     modifier = Modifier
+                        .wrapContentWidth(unbounded = true)
                         .background(
                             if (signedIn) CombatColors.EmeraldGo.copy(alpha = 0.18f) else CombatColors.SlateMuted.copy(alpha = 0.16f),
                             RoundedCornerShape(10.dp)
@@ -181,20 +199,22 @@ fun CloudSyncOverlay(
                         )
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Icon(
                         imageVector = if (signedIn) Icons.Filled.CloudDone else Icons.Filled.CloudOff,
-                        contentDescription = null,
+                        contentDescription = if (signedIn) "Conectado" else "Offline",
                         tint = if (signedIn) CombatColors.EmeraldGo else CombatColors.SlateMuted,
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = if (signedIn) "CONECTADO" else "OFFLINE",
+                        text = if (signedIn) "ONLINE" else "OFFLINE",
                         color = if (signedIn) CombatColors.EmeraldGo else CombatColors.SlateText,
                         fontFamily = OrbitronFamily,
                         fontSize = 8.5.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
@@ -204,6 +224,7 @@ fun CloudSyncOverlay(
             if (user == null) {
                 CloudAuthGate(
                     firebaseAvailable = firebaseAvailable,
+                    unavailableReason = unavailableReason,
                     onAuthSuccess = { currentUser = firebaseAuth?.currentUser },
                     modifier = Modifier.weight(1f)
                 )
@@ -232,6 +253,7 @@ fun CloudSyncOverlay(
 @Composable
 private fun CloudAuthGate(
     firebaseAvailable: Boolean,
+    unavailableReason: String?,
     onAuthSuccess: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -241,110 +263,41 @@ private fun CloudAuthGate(
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(Color(0xAA0D1320), RoundedCornerShape(16.dp))
-            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Box(
-            modifier = Modifier
-                .size(64.dp)
-                .background(CombatColors.CyanNeon.copy(alpha = 0.16f), CircleShape)
-                .border(1.5.dp, CombatColors.CyanNeon.copy(alpha = 0.6f), CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Cloud,
-                contentDescription = null,
-                tint = CombatColors.CyanNeon,
-                modifier = Modifier.size(34.dp)
-            )
-        }
-
-        Spacer(Modifier.height(14.dp))
-
-        Text(
-            text = "ENTRE COM SUA CONTA GOOGLE",
-            color = Color.White,
-            fontFamily = RajdhaniFamily,
-            fontWeight = FontWeight.Bold,
-            fontStyle = FontStyle.Italic,
-            fontSize = 20.sp,
-            letterSpacing = 0.9.sp
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = "Salve seus pontos de carreira, carros desbloqueados, medalhas e melhores voltas na nuvem com segurança.",
-            color = CombatColors.SlateMuted,
-            fontFamily = InterFamily,
-            fontSize = 12.sp,
-            modifier = Modifier.widthIn(max = 460.dp)
-        )
-
-        if (!firebaseAvailable) {
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = "Modo offline: este build foi compilado sem configuração do Firebase (google-services.json).",
-                color = CombatColors.AmberLight,
-                fontFamily = InterFamily,
-                fontSize = 11.sp,
-                modifier = Modifier
-                    .background(CombatColors.AmberGold.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
-                    .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
-            )
-        }
-
-        errorMessage?.let { msg ->
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = msg,
-                color = CombatColors.RoseAlert,
-                fontFamily = InterFamily,
-                fontSize = 11.sp,
-                modifier = Modifier
-                    .background(CombatColors.RoseAlert.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
-                    .border(1.dp, CombatColors.RoseAlert.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
-            )
-        }
-
-        Spacer(Modifier.height(18.dp))
-
-        Button(
-            onClick = {
-                isLoading = true
-                errorMessage = null
-                onGoogleSignInClicked(
-                    context = context,
-                    credentialManager = credentialManager,
-                    onAuthSuccess = {
-                        isLoading = false
-                        onAuthSuccess()
-                    },
-                    onAuthError = { msg ->
-                        isLoading = false
-                        errorMessage = msg
-                    },
-                    scope = scope,
-                    onAuthCancelled = {
-                        isLoading = false
-                    }
-                )
+    val startSignIn = {
+        isLoading = true
+        errorMessage = null
+        onGoogleSignInClicked(
+            context = context,
+            credentialManager = credentialManager,
+            onAuthSuccess = {
+                isLoading = false
+                onAuthSuccess()
             },
+            onAuthError = { msg ->
+                isLoading = false
+                errorMessage = msg
+            },
+            scope = scope,
+            onAuthCancelled = {
+                isLoading = false
+            }
+        )
+    }
+
+    val signInButton: @Composable (Modifier) -> Unit = { btnMod ->
+        Button(
+            onClick = startSignIn,
             enabled = firebaseAvailable && !isLoading,
             colors = ButtonDefaults.buttonColors(
                 containerColor = CombatColors.CyanNeon,
-                contentColor = CombatColors.DeepSpace
+                contentColor = CombatColors.DeepSpace,
+                disabledContainerColor = Color(0xFF263140),
+                disabledContentColor = CombatColors.SlateMuted
             ),
             shape = RoundedCornerShape(12.dp),
-            modifier = Modifier
-                .height(48.dp)
-                .widthIn(min = 240.dp)
+            modifier = btnMod
+                .requiredHeightIn(min = 48.dp)
+                .widthIn(min = 220.dp)
                 .testTag("google_sign_in_button")
         ) {
             if (isLoading) {
@@ -358,7 +311,8 @@ private fun CloudAuthGate(
                     text = "CONECTANDO...",
                     fontFamily = RajdhaniFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp
+                    fontSize = 15.sp,
+                    maxLines = 1
                 )
             } else {
                 Icon(Icons.Filled.Person, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -367,8 +321,185 @@ private fun CloudAuthGate(
                     text = "Sign in with Google",
                     fontFamily = RajdhaniFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
+                    fontSize = 16.sp,
+                    maxLines = 1
                 )
+            }
+        }
+    }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(Color(0xAA0D1320), RoundedCornerShape(16.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
+    ) {
+        val isShortLandscape = maxWidth > maxHeight && maxHeight < 420.dp
+
+        if (isShortLandscape) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(20.dp)
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(50.dp)
+                            .background(CombatColors.CyanNeon.copy(alpha = 0.16f), CircleShape)
+                            .border(1.5.dp, CombatColors.CyanNeon.copy(alpha = 0.6f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Cloud,
+                            contentDescription = null,
+                            tint = CombatColors.CyanNeon,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                    Text(
+                        text = "ENTRE COM SUA CONTA GOOGLE",
+                        color = Color.White,
+                        fontFamily = RajdhaniFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontStyle = FontStyle.Italic,
+                        fontSize = 18.sp,
+                        letterSpacing = 0.8.sp,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = "Salve seus pontos de carreira, carros desbloqueados, medalhas e recordes na nuvem.",
+                        color = CombatColors.SlateMuted,
+                        fontFamily = InterFamily,
+                        fontSize = 11.5.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    unavailableReason?.let { reason ->
+                        Text(
+                            text = reason,
+                            color = CombatColors.AmberLight,
+                            fontFamily = InterFamily,
+                            fontSize = 10.5.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(CombatColors.AmberGold.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
+                                .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                    errorMessage?.let { msg ->
+                        Text(
+                            text = msg,
+                            color = CombatColors.RoseAlert,
+                            fontFamily = InterFamily,
+                            fontSize = 10.5.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(CombatColors.RoseAlert.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
+                                .border(1.dp, CombatColors.RoseAlert.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                    signInButton(Modifier.fillMaxWidth().height(48.dp))
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .background(CombatColors.CyanNeon.copy(alpha = 0.16f), CircleShape)
+                        .border(1.5.dp, CombatColors.CyanNeon.copy(alpha = 0.6f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Cloud,
+                        contentDescription = null,
+                        tint = CombatColors.CyanNeon,
+                        modifier = Modifier.size(34.dp)
+                    )
+                }
+
+                Spacer(Modifier.height(14.dp))
+
+                Text(
+                    text = "ENTRE COM SUA CONTA GOOGLE",
+                    color = Color.White,
+                    fontFamily = RajdhaniFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontStyle = FontStyle.Italic,
+                    fontSize = 20.sp,
+                    letterSpacing = 0.9.sp,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Salve seus pontos de carreira, carros desbloqueados, medalhas e melhores voltas na nuvem com segurança.",
+                    color = CombatColors.SlateMuted,
+                    fontFamily = InterFamily,
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.widthIn(max = 460.dp)
+                )
+
+                unavailableReason?.let { reason ->
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = reason,
+                        color = CombatColors.AmberLight,
+                        fontFamily = InterFamily,
+                        fontSize = 11.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .widthIn(max = 460.dp)
+                            .background(CombatColors.AmberGold.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
+                            .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
+
+                errorMessage?.let { msg ->
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = msg,
+                        color = CombatColors.RoseAlert,
+                        fontFamily = InterFamily,
+                        fontSize = 11.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .widthIn(max = 460.dp)
+                            .background(CombatColors.RoseAlert.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
+                            .border(1.dp, CombatColors.RoseAlert.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
+
+                Spacer(Modifier.height(18.dp))
+
+                signInButton(Modifier.height(48.dp))
             }
         }
     }
@@ -414,6 +545,7 @@ private fun CloudSyncDashboard(
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val isCompact = maxWidth < 640.dp || maxHeight > maxWidth
+        val isShortDashboard = maxHeight < 360.dp
 
         val accountCard: @Composable (Modifier) -> Unit = { cardMod ->
             Column(
@@ -516,7 +648,7 @@ private fun CloudSyncDashboard(
                     )
                 }
 
-                if (!isCompact) {
+                if (!isCompact && !isShortDashboard) {
                     Spacer(Modifier.weight(1f))
                 }
 
@@ -673,7 +805,12 @@ private fun CloudSyncDashboard(
                 modifier = Modifier.fillMaxSize(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                accountCard(Modifier.weight(0.95f).fillMaxHeight())
+                accountCard(
+                    Modifier
+                        .weight(0.95f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState())
+                )
                 recordsCard(Modifier.weight(1.1f).fillMaxHeight())
             }
         }

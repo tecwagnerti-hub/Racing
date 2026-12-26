@@ -33,10 +33,26 @@ tailrec fun Context?.findActivity(): Activity? = when (this) {
     else -> null
 }
 
-fun isFirebaseAvailable(context: Context): Boolean =
-    BuildConfig.HAS_GOOGLE_SERVICES && runCatching {
-        FirebaseApp.getApps(context.applicationContext).isNotEmpty()
+fun firebaseUnavailableReason(context: Context): String? {
+    if (!BuildConfig.HAS_GOOGLE_SERVICES) {
+        return "Modo offline: este APK foi compilado sem app/google-services.json. No GitHub, envie o arquivo app/google-services.json ou configure o secret GOOGLE_SERVICES_JSON."
+    }
+    val appCtx = context.applicationContext ?: context
+    val initialized = runCatching {
+        FirebaseApp.getApps(appCtx).isNotEmpty() || FirebaseApp.initializeApp(appCtx) != null
     }.getOrDefault(false)
+    if (!initialized) {
+        return "Não foi possível inicializar o Firebase neste dispositivo."
+    }
+    val clientId = runCatching { context.getString(R.string.default_web_client_id) }.getOrDefault("")
+    if (clientId.isBlank()) {
+        return "Configuração OAuth do Google ausente (default_web_client_id vazio em google-services.json)."
+    }
+    return null
+}
+
+fun isFirebaseAvailable(context: Context): Boolean =
+    firebaseUnavailableReason(context) == null
 
 fun safeFirebaseAuth(context: Context): FirebaseAuth? =
     if (!isFirebaseAvailable(context)) null else runCatching { Firebase.auth }.getOrNull()
