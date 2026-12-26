@@ -12,12 +12,16 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -375,16 +379,35 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                     transitionSpec = {
                         when {
                             initialState == MenuStep.TAP_TO_START && targetState == MenuStep.TITLE -> {
-                                (fadeIn(tween(420, easing = FastOutSlowInEasing)) +
-                                    slideInHorizontally(tween(420, easing = FastOutSlowInEasing)) { -it / 6 })
-                                    .togetherWith(fadeOut(tween(300)))
+                                (fadeIn(tween(460, easing = FastOutSlowInEasing)) +
+                                    slideInHorizontally(tween(460, easing = FastOutSlowInEasing)) { -it / 5 } +
+                                    scaleIn(tween(460, easing = FastOutSlowInEasing), initialScale = 0.96f))
+                                    .togetherWith(
+                                        fadeOut(tween(260)) + scaleOut(tween(280), targetScale = 1.04f)
+                                    )
                             }
                             initialState == MenuStep.LOADING && targetState == MenuStep.TAP_TO_START -> {
-                                (fadeIn(tween(520)) + scaleIn(tween(520), initialScale = 1.04f))
-                                    .togetherWith(fadeOut(tween(360)))
+                                (fadeIn(tween(520)) + scaleIn(tween(520), initialScale = 1.05f))
+                                    .togetherWith(fadeOut(tween(340)))
+                            }
+                            targetState == MenuStep.RACE_LOADING -> {
+                                (fadeIn(tween(320)) + scaleIn(tween(360), initialScale = 1.04f))
+                                    .togetherWith(fadeOut(tween(240)))
                             }
                             else -> {
-                                fadeIn(tween(240)).togetherWith(fadeOut(tween(180)))
+                                val backToTitle = targetState == MenuStep.TITLE && initialState != MenuStep.TAP_TO_START
+                                val backStep = backToTitle ||
+                                    (initialState == MenuStep.STEP_TRACK && targetState == MenuStep.STEP_CAR) ||
+                                    (initialState == MenuStep.SPLIT_CAR_SELECT && targetState == MenuStep.SPLIT_SETUP)
+                                val dir = if (backStep) -1 else 1
+                                (fadeIn(tween(280, easing = FastOutSlowInEasing)) +
+                                    slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { dir * it / 6 } +
+                                    scaleIn(tween(320, easing = FastOutSlowInEasing), initialScale = 0.97f))
+                                    .togetherWith(
+                                        fadeOut(tween(200)) +
+                                            slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { -dir * it / 8 } +
+                                            scaleOut(tween(220), targetScale = 0.985f)
+                                    )
                             }
                         }
                     },
@@ -656,6 +679,7 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                         onFirePowerUp = { back -> viewModel.queueLanPowerUpTrigger(back) },
                         onDropPowerUp = { viewModel.queueLanDropPowerUp() },
                         onCycleSlot = { viewModel.queueLanCyclePowerUp() },
+                        onCycleSlotDir = { dir -> viewModel.queueLanCyclePowerUp(dir) },
                         onCycleCamera = { viewModel.engine.cycleCamera(0) },
                         onTogglePause = {
                             if (uiState.raceMode == RaceMode.LAN) viewModel.requestLanPauseToggle()
@@ -686,56 +710,64 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                         onReconnect = { viewModel.attemptLanReconnect() },
                         onExitToMenu = { viewModel.abandonLanReconnectToMenu() }
                     )
-                } else if (hud.phase == GamePhase.PAUSED) {
-                    val isLan = uiState.raceMode == RaceMode.LAN
-                    PauseModalOverlay(
-                        cameraMode = hud.cameraMode,
-                        muted = uiState.muted,
-                        musicMuted = uiState.musicMuted,
-                        musicVolume = uiState.musicVolume,
-                        sfxVolume = uiState.sfxVolume,
-                        touchMode = uiState.touchMode,
-                        autoAccelerate = uiState.autoAccelerate,
-                        rearviewEnabled = uiState.rearviewEnabled,
-                        vibrationEnabled = uiState.audioSettings.vibrationEnabled,
-                        isSplitScreen = hud.isSplitScreen,
-                        powerUpSfxPack = uiState.audioSettings.powerUpSfxPack,
-                        collisionSfxPack = uiState.audioSettings.collisionSfxPack,
-                        onCycleCamera = { viewModel.engine.cycleCamera(0) },
-                        onToggleMute = { viewModel.toggleMute() },
-                        onToggleMusicMute = { viewModel.toggleMusicMute() },
-                        onMusicVolumeChange = { viewModel.setMusicVolume(it) },
-                        onSfxVolumeChange = { viewModel.setSfxVolume(it) },
-                        onCyclePowerUpPack = {
-                            viewModel.selectPowerUpSfxPack(uiState.audioSettings.powerUpSfxPack.next())
-                        },
-                        onCycleCollisionPack = {
-                            viewModel.selectCollisionSfxPack(uiState.audioSettings.collisionSfxPack.next())
-                        },
-                        onCycleTouchMode = { viewModel.cycleTouchMode() },
-                        onToggleAutoAccelerate = { viewModel.toggleAutoAccelerate() },
-                        onToggleRearview = { viewModel.toggleRearview() },
-                        onToggleVibration = { viewModel.toggleVibration() },
-                        graphicsSummary = "${uiState.graphicsSettings.quality.label} · ${uiState.graphicsSettings.antiAliasing.label}",
-                        onOpenGraphics = { viewModel.setGraphicsModalVisible(true) },
-                        onResume = {
-                            if (isLan) viewModel.requestLanPauseToggle()
-                            else viewModel.engine.togglePause()
-                        },
-                        onRestart = { viewModel.restartCurrentRace() },
-                        onBackToHub = { viewModel.returnToHub() },
-                        isLanMode = isLan,
-                        isLanHost = lanState.isHost,
-                        pausedByName = hud.pausedByName ?: lanState.pausedByName,
-                        onDisbandLanRoom = { viewModel.leaveLanRaceMidGame() },
-                        onLeaveLanRace = { viewModel.leaveLanRaceMidGame() }
-                    )
-                } else if (hud.phase == GamePhase.FINISHING) {
+                } else {
+                    AnimatedVisibility(
+                        visible = hud.phase == GamePhase.PAUSED,
+                        enter = fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                            scaleIn(spring(dampingRatio = 0.72f, stiffness = 620f), initialScale = 0.92f),
+                        exit = fadeOut(tween(150)) + scaleOut(tween(150), targetScale = 0.95f)
+                    ) {
+                        val isLan = uiState.raceMode == RaceMode.LAN
+                        PauseModalOverlay(
+                            cameraMode = hud.cameraMode,
+                            muted = uiState.muted,
+                            musicMuted = uiState.musicMuted,
+                            musicVolume = uiState.musicVolume,
+                            sfxVolume = uiState.sfxVolume,
+                            touchMode = uiState.touchMode,
+                            autoAccelerate = uiState.autoAccelerate,
+                            rearviewEnabled = uiState.rearviewEnabled,
+                            vibrationEnabled = uiState.audioSettings.vibrationEnabled,
+                            isSplitScreen = hud.isSplitScreen,
+                            powerUpSfxPack = uiState.audioSettings.powerUpSfxPack,
+                            collisionSfxPack = uiState.audioSettings.collisionSfxPack,
+                            onCycleCamera = { viewModel.engine.cycleCamera(0) },
+                            onToggleMute = { viewModel.toggleMute() },
+                            onToggleMusicMute = { viewModel.toggleMusicMute() },
+                            onMusicVolumeChange = { viewModel.setMusicVolume(it) },
+                            onSfxVolumeChange = { viewModel.setSfxVolume(it) },
+                            onCyclePowerUpPack = {
+                                viewModel.selectPowerUpSfxPack(uiState.audioSettings.powerUpSfxPack.next())
+                            },
+                            onCycleCollisionPack = {
+                                viewModel.selectCollisionSfxPack(uiState.audioSettings.collisionSfxPack.next())
+                            },
+                            onCycleTouchMode = { viewModel.cycleTouchMode() },
+                            onToggleAutoAccelerate = { viewModel.toggleAutoAccelerate() },
+                            onToggleRearview = { viewModel.toggleRearview() },
+                            onToggleVibration = { viewModel.toggleVibration() },
+                            graphicsSummary = "${uiState.graphicsSettings.quality.label} · ${uiState.graphicsSettings.antiAliasing.label}",
+                            onOpenGraphics = { viewModel.setGraphicsModalVisible(true) },
+                            onResume = {
+                                if (isLan) viewModel.requestLanPauseToggle()
+                                else viewModel.engine.togglePause()
+                            },
+                            onRestart = { viewModel.restartCurrentRace() },
+                            onBackToHub = { viewModel.returnToHub() },
+                            isLanMode = isLan,
+                            isLanHost = lanState.isHost,
+                            pausedByName = hud.pausedByName ?: lanState.pausedByName,
+                            onDisbandLanRoom = { viewModel.leaveLanRaceMidGame() },
+                            onLeaveLanRace = { viewModel.leaveLanRaceMidGame() }
+                        )
+                    }
+                    if (hud.phase == GamePhase.FINISHING) {
                     FinishCelebrationOverlay(
                         hud = hud,
                         trackName = selectedTrack.name,
                         onSkipToResults = { viewModel.engine.skipFinishCelebration() }
                     )
+                    }
                 }
             }
 

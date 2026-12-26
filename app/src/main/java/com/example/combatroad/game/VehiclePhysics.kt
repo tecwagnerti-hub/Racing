@@ -1701,19 +1701,20 @@ object VehiclePhysics {
         return false
     }
 
-    fun cycleActiveSlot(racer: RacerState) {
+    fun cycleActiveSlot(racer: RacerState, direction: Int = 1) {
         if (racer.isPolice) {
             racer.activeSlot = 0
             return
         }
+        val stepDir = if (direction < 0) -1 else 1
         for (step in 1..3) {
-            val next = (racer.activeSlot + step) % 3
+            val next = ((racer.activeSlot + stepDir * step) % 3 + 3) % 3
             if (racer.slots[next] != null) {
                 racer.activeSlot = next
                 return
             }
         }
-        racer.activeSlot = (racer.activeSlot + 1) % 3
+        racer.activeSlot = ((racer.activeSlot + stepDir) % 3 + 3) % 3
     }
 
     fun consumeActiveSlot(racer: RacerState): PowerUpType? {

@@ -2628,9 +2628,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun queueLanCyclePowerUp() {
+    fun queueLanCyclePowerUp(direction: Int = 1) {
         val localIdx = engine.localPlayerIndex
-        engine.cyclePowerUp(localIdx)
+        engine.cyclePowerUp(localIdx, direction)
         if (lanState.value.role == LanRole.CLIENT) {
             val afterSlot = engine.localLanActiveSlot.coerceIn(0, 2)
             lanManager.sendClientSlotChange(afterSlot)

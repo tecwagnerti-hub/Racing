@@ -37,7 +37,12 @@ import com.example.combatroad.game.Catalog
 import com.example.combatroad.model.PowerUpSlotUi
 import com.example.combatroad.model.PowerUpType
 import com.example.combatroad.model.TouchControlState
+import com.example.ui.theme.AaaCompactShape
+import com.example.ui.theme.AaaRacingPedal
 import com.example.ui.theme.CombatColors
+import com.example.ui.theme.OrbitronFamily
+import com.example.ui.theme.aaaCarbonGlassPanel
+import com.example.ui.theme.aaaGlowHalo
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -147,19 +152,17 @@ fun VirtualControlsOverlay(
                         onClick = { if (!controlsLocked && hasAnyPowerUp) onCycleSlot() }
                     )
 
-                    // Usar power-up (primary glowing tile matching active power-up color)
+                    // Usar power-up (primary chamfered carbon-glass trigger with reactive aura)
                     Box(
                         modifier = Modifier
-                            .size(width = 68.dp, height = 60.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(
-                                if (activePowerUp != null) activeColor.copy(alpha = 0.28f)
-                                else CombatColors.DeepSpace.copy(alpha = 0.72f)
-                            )
-                            .border(
-                                width = if (activePowerUp != null) 2.dp else 1.dp,
-                                color = if (activePowerUp != null) activeColor else Color.White.copy(alpha = 0.20f),
-                                shape = RoundedCornerShape(14.dp)
+                            .size(width = 72.dp, height = 62.dp)
+                            .aaaGlowHalo(activeColor, alpha = if (activePowerUp != null) 0.34f else 0f)
+                            .aaaCarbonGlassPanel(
+                                accent = if (activePowerUp != null) activeColor else Color.White.copy(alpha = 0.28f),
+                                shape = AaaCompactShape,
+                                baseAlpha = 0.88f,
+                                borderWidth = if (activePowerUp != null) 2.2.dp else 1.1.dp,
+                                showCornerTicks = true
                             )
                             .testTag("virtual_fire")
                             .pointerInput(controlsLocked, activePowerUp, lookBackPressed) {
@@ -228,21 +231,19 @@ fun VirtualControlsOverlay(
                 }
             }
 
-            // Bottom Driving Row: Drift | Freiar | Acelerar
+            // Bottom Driving Row: Machined Aluminum Pedals (Drift | Freiar | Acelerar)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Bottom
             ) {
                 if (showDriftControl) {
-                    HoldControlButton(
+                    HoldPedalButton(
                         label = "DRIFT",
                         active = driftPressed,
-                        activeBg = CombatColors.AmberGold,
-                        activeText = CombatColors.DeepSpace,
-                        idleBorder = CombatColors.AmberGold.copy(alpha = 0.55f),
-                        idleText = CombatColors.AmberLight,
+                        accent = CombatColors.AmberGold,
                         widthDp = 66,
-                        heightDp = 52,
+                        heightDp = 76,
+                        tiltDeg = -4f,
                         tag = "virtual_drift",
                         onPressedChange = { p ->
                             driftPressed = p
@@ -251,15 +252,13 @@ fun VirtualControlsOverlay(
                     )
                 }
                 if (showBrakeControl) {
-                    HoldControlButton(
+                    HoldPedalButton(
                         label = "FREIO",
                         active = brakePressed,
-                        activeBg = CombatColors.RoseAlert,
-                        activeText = Color.White,
-                        idleBorder = CombatColors.RoseAlert.copy(alpha = 0.58f),
-                        idleText = Color(0xFFFDA4AF),
-                        widthDp = 74,
-                        heightDp = 56,
+                        accent = CombatColors.RoseAlert,
+                        widthDp = 76,
+                        heightDp = 86,
+                        tiltDeg = 0f,
                         tag = "virtual_brake",
                         onPressedChange = { p ->
                             brakePressed = p
@@ -267,15 +266,13 @@ fun VirtualControlsOverlay(
                         }
                     )
                 }
-                HoldControlButton(
+                HoldPedalButton(
                     label = if (autoAccelerate) "AUTO" else "ACEL",
                     active = gasPressed || autoAccelerate,
-                    activeBg = CombatColors.EmeraldGo,
-                    activeText = CombatColors.DeepSpace,
-                    idleBorder = CombatColors.EmeraldGo.copy(alpha = 0.55f),
-                    idleText = Color(0xFF6EE7B7),
-                    widthDp = if (autoAccelerate) 58 else 78,
-                    heightDp = if (autoAccelerate) 52 else 58,
+                    accent = CombatColors.EmeraldGo,
+                    widthDp = if (autoAccelerate) 60 else 74,
+                    heightDp = if (autoAccelerate) 72 else 98,
+                    tiltDeg = 3f,
                     tag = "virtual_gas",
                     onPressedChange = { p ->
                         gasPressed = p
@@ -412,13 +409,23 @@ private fun VirtualAnalogStick(
                 style = Stroke(width = 2.5f)
             )
 
-            // Outer glow ring when steering
-            if (abs(steerVal) > 0.05f) {
+            // Outer glow ring & active steering sweep arc when steering
+            if (abs(steerVal) > 0.04f) {
+                val arcColor = if (abs(steerVal) > 0.78f) CombatColors.AmberGold else CombatColors.CyanNeon
                 drawCircle(
-                    color = CombatColors.CyanNeon.copy(alpha = 0.45f * abs(steerVal)),
-                    radius = baseRadius - 1.5f,
+                    color = arcColor.copy(alpha = 0.34f * abs(steerVal)),
+                    radius = baseRadius - 2f,
                     center = c,
-                    style = Stroke(width = 3f)
+                    style = Stroke(width = 6f)
+                )
+                drawArc(
+                    color = arcColor,
+                    startAngle = -90f,
+                    sweepAngle = -steerVal * 82f,
+                    useCenter = false,
+                    topLeft = Offset(c.x - baseRadius + 4f, c.y - baseRadius + 4f),
+                    size = Size((baseRadius - 4f) * 2f, (baseRadius - 4f) * 2f),
+                    style = Stroke(width = 5f, cap = StrokeCap.Round)
                 )
             }
 
@@ -516,13 +523,13 @@ private fun ActionIconButton(
 ) {
     Column(
         modifier = Modifier
-            .size(width = 52.dp, height = 52.dp)
-            .clip(RoundedCornerShape(13.dp))
-            .background(CombatColors.DeepSpace.copy(alpha = if (enabled) 0.84f else 0.48f))
-            .border(
-                width = 1.2.dp,
-                color = if (enabled) accent.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.14f),
-                shape = RoundedCornerShape(13.dp)
+            .size(width = 54.dp, height = 52.dp)
+            .aaaCarbonGlassPanel(
+                accent = if (enabled) accent else Color.White.copy(alpha = 0.16f),
+                shape = AaaCompactShape,
+                baseAlpha = if (enabled) 0.86f else 0.50f,
+                borderWidth = 1.2.dp,
+                showCornerTicks = enabled
             )
             .testTag(tag)
             .pointerInput(enabled) {
@@ -539,10 +546,10 @@ private fun ActionIconButton(
         )
         Text(
             text = label,
-            color = if (enabled) Color.White.copy(alpha = 0.90f) else CombatColors.SlateMuted.copy(alpha = 0.45f),
-            fontSize = 8.sp,
-            fontWeight = FontWeight.Bold,
-            style = MaterialTheme.typography.labelSmall
+            color = if (enabled) Color.White.copy(alpha = 0.94f) else CombatColors.SlateMuted.copy(alpha = 0.45f),
+            fontFamily = OrbitronFamily,
+            fontSize = 7.5.sp,
+            fontWeight = FontWeight.Bold
         )
     }
 }
@@ -561,14 +568,15 @@ private fun HoldIconButton(
 ) {
     Box(
         modifier = Modifier
-            .size(width = 48.dp, height = 52.dp)
-            .clip(RoundedCornerShape(13.dp))
-            .background(if (active) activeBg else CombatColors.DeepSpace.copy(alpha = 0.82f))
-            .border(
-                width = 1.3.dp,
-                color = if (active) Color.White.copy(alpha = 0.9f) else idleBorder,
-                shape = RoundedCornerShape(13.dp)
+            .size(width = 50.dp, height = 52.dp)
+            .aaaCarbonGlassPanel(
+                accent = if (active) Color.White else idleBorder,
+                shape = AaaCompactShape,
+                baseAlpha = if (active) 0.95f else 0.84f,
+                borderWidth = if (active) 1.8.dp else 1.2.dp,
+                showCornerTicks = active
             )
+            .then(if (active) Modifier.background(activeBg.copy(alpha = 0.88f), AaaCompactShape) else Modifier)
             .testTag(tag)
             .pointerInput(Unit) {
                 awaitPointerEventScope {
@@ -592,28 +600,19 @@ private fun HoldIconButton(
 }
 
 @Composable
-private fun HoldControlButton(
+private fun HoldPedalButton(
     label: String,
     active: Boolean,
-    activeBg: Color,
-    activeText: Color,
-    idleBorder: Color,
-    idleText: Color,
+    accent: Color,
     widthDp: Int,
     heightDp: Int,
+    tiltDeg: Float,
     tag: String,
     onPressedChange: (Boolean) -> Unit
 ) {
     Box(
         modifier = Modifier
             .size(width = widthDp.dp, height = heightDp.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (active) activeBg else CombatColors.DeepSpace.copy(alpha = 0.84f))
-            .border(
-                width = 1.5.dp,
-                color = if (active) Color.White.copy(alpha = 0.88f) else idleBorder,
-                shape = RoundedCornerShape(14.dp)
-            )
             .testTag(tag)
             .pointerInput(Unit) {
                 awaitPointerEventScope {
@@ -624,15 +623,15 @@ private fun HoldControlButton(
                         ev.changes.forEach { it.consume() }
                     }
                 }
-            },
-        contentAlignment = Alignment.Center
+            }
     ) {
-        Text(
-            text = label,
-            color = if (active) activeText else idleText,
-            style = MaterialTheme.typography.titleMedium,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.ExtraBold
+        AaaRacingPedal(
+            label = label,
+            accent = accent,
+            pressed = active,
+            semiTransparent = false,
+            tiltDeg = tiltDeg,
+            modifier = Modifier.fillMaxSize()
         )
     }
 }

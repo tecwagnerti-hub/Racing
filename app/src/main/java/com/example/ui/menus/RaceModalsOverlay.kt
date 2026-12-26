@@ -44,7 +44,14 @@ import com.example.combatroad.viewmodel.CareerStageResultInfo
 import com.example.ui.hud.CareerMedalBadge
 import com.example.ui.hud.CountryFlagChip
 import com.example.ui.hud.formatRaceTime
+import com.example.ui.theme.AaaCardShape
+import com.example.ui.theme.AaaCompactShape
+import com.example.ui.theme.AaaPrimaryButton
 import com.example.ui.theme.CombatColors
+import com.example.ui.theme.OrbitronFamily
+import com.example.ui.theme.RajdhaniFamily
+import com.example.ui.theme.aaaCarbonGlassPanel
+import com.example.ui.theme.chamferShape
 import kotlin.math.max
 
 @Composable
@@ -89,7 +96,7 @@ fun PauseModalOverlay(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xCC040814))
+            .background(Color(0xD803060C))
             .safeDrawingPadding()
             .padding(horizontal = 14.dp, vertical = 10.dp)
             .testTag("pause_modal_overlay"),
@@ -97,13 +104,19 @@ fun PauseModalOverlay(
     ) {
         Column(
             modifier = Modifier
-                .widthIn(max = 420.dp)
+                .widthIn(max = 440.dp)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .background(CombatColors.DeepSpace.copy(alpha = 0.96f), RoundedCornerShape(18.dp))
-                .border(1.5.dp, CombatColors.CyanNeon.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .aaaCarbonGlassPanel(
+                    accent = CombatColors.AmberGold,
+                    shape = AaaCardShape,
+                    baseAlpha = 0.94f,
+                    borderWidth = 1.6.dp,
+                    showTopAccentBar = true,
+                    showCornerTicks = true
+                )
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -116,26 +129,37 @@ fun PauseModalOverlay(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(30.dp)
-                            .background(CombatColors.AmberGold.copy(alpha = 0.16f), RoundedCornerShape(8.dp))
-                            .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.45f), RoundedCornerShape(8.dp)),
+                            .size(34.dp)
+                            .background(CombatColors.AmberGold.copy(alpha = 0.18f), chamferShape(7f))
+                            .border(1.2.dp, CombatColors.AmberGold.copy(alpha = 0.7f), chamferShape(7f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             Icons.Filled.Pause,
                             contentDescription = null,
                             tint = CombatColors.AmberGold,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(19.dp)
                         )
                     }
-                    Text(
-                        "PAUSADO",
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Column {
+                        Text(
+                            "PAUSADO",
+                            color = Color.White,
+                            fontFamily = RajdhaniFamily,
+                            fontSize = 23.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 2.4.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            "TELEMETRIA & AJUSTES",
+                            color = CombatColors.AmberGold.copy(alpha = 0.85f),
+                            fontFamily = OrbitronFamily,
+                            fontSize = 7.5.sp,
+                            letterSpacing = 1.2.sp
+                        )
+                    }
                 }
                 IconButton(onClick = onResume) {
                     Icon(
@@ -247,8 +271,14 @@ fun PauseModalOverlay(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(CombatColors.PanelCard, RoundedCornerShape(12.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
+                    .aaaCarbonGlassPanel(
+                        accent = CombatColors.CyanNeon,
+                        shape = AaaCompactShape,
+                        baseAlpha = 0.80f,
+                        borderWidth = 1.dp,
+                        carbonAlpha = 0.025f,
+                        showCornerTicks = false
+                    )
                     .padding(horizontal = 4.dp, vertical = 2.dp),
                 verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
@@ -307,29 +337,17 @@ fun PauseModalOverlay(
                 kotlinx.coroutines.delay(80L)
                 runCatching { resumeFocusReq.requestFocus() }
             }
-            Button(
+            AaaPrimaryButton(
+                text = "CONTINUAR CORRIDA",
+                icon = Icons.Filled.PlayArrow,
+                accent = if (resumeFocused) Color(0xFFFFD54F) else CombatColors.AmberGold,
+                tag = "pause_resume_button",
                 onClick = onResume,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (resumeFocused) Color(0xFFFFD54F) else CombatColors.AmberGold,
-                    contentColor = CombatColors.DeepSpace
-                ),
-                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
                     .focusRequester(resumeFocusReq)
                     .onFocusChanged { resumeFocused = it.isFocused }
-                    .border(
-                        width = if (resumeFocused) 2.5.dp else 0.dp,
-                        color = if (resumeFocused) Color.White else Color.Transparent,
-                        shape = RoundedCornerShape(12.dp)
-                    )
-                    .testTag("pause_resume_button")
-            ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("CONTINUAR", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
-            }
+            )
 
             if (isLanMode) {
                 if (isLanHost) {
@@ -489,22 +507,22 @@ private fun PauseSettingTile(
         modifier = modifier
             .defaultMinSize(minHeight = 48.dp)
             .onFocusChanged { focused = it.isFocused }
-            .clip(RoundedCornerShape(10.dp))
+            .clip(AaaCompactShape)
             .background(
                 when {
                     focused -> accent.copy(alpha = 0.30f)
-                    active -> accent.copy(alpha = 0.12f)
-                    else -> CombatColors.PanelCard
+                    active -> accent.copy(alpha = 0.14f)
+                    else -> Color(0xFF0E1420)
                 }
             )
             .border(
-                width = if (focused) 2.5.dp else 1.dp,
+                width = if (focused) 2.dp else 1.dp,
                 color = when {
                     focused -> Color.White
-                    active -> accent.copy(alpha = 0.42f)
-                    else -> Color.White.copy(alpha = 0.12f)
+                    active -> accent.copy(alpha = 0.52f)
+                    else -> Color.White.copy(alpha = 0.14f)
                 },
-                shape = RoundedCornerShape(10.dp)
+                shape = AaaCompactShape
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp),
@@ -520,8 +538,9 @@ private fun PauseSettingTile(
             Text(
                 label,
                 color = Color.White,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
+                fontFamily = RajdhaniFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -530,7 +549,8 @@ private fun PauseSettingTile(
         Text(
             value,
             color = if (active) accent else CombatColors.SlateMuted,
-            style = MaterialTheme.typography.labelSmall,
+            fontFamily = OrbitronFamily,
+            fontSize = 8.5.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis

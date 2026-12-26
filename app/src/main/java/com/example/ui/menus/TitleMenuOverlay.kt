@@ -1,5 +1,8 @@
 package com.example.ui.menus
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -47,9 +50,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.combatroad.game.VehiclePhysics
 import com.example.combatroad.model.CarSpec
+import com.example.ui.theme.AaaCompactShape
 import com.example.ui.theme.CombatColors
 import com.example.ui.theme.OrbitronFamily
 import com.example.ui.theme.RajdhaniFamily
+import com.example.ui.theme.aaaCarbonGlassPanel
+import com.example.ui.theme.aaaGlowHalo
+import com.example.ui.theme.chamferShape
 
 private val SlantedMenuShape = GenericShape { size, _ ->
     val slant = size.height * 0.22f
@@ -266,33 +273,31 @@ fun TitleMenuOverlay(
             }
         }
 
-        // Top-right Google Cloud Sync pill (non-blocking, preserves offline play)
+        // Top-right Google Cloud Sync cockpit pill (non-blocking, preserves offline play)
         Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .statusBarsPadding()
-                .padding(top = 10.dp, end = if (isCompactWindow) 14.dp else 22.dp)
+                .padding(top = 12.dp, end = if (isCompactWindow) 14.dp else 22.dp)
                 .defaultMinSize(minHeight = 48.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(
-                    if (isCloudSignedIn) Color(0xCC06281E) else Color(0xC80A0E15)
-                )
-                .border(
-                    width = 1.dp,
-                    color = if (isCloudSignedIn) CombatColors.EmeraldGo.copy(alpha = 0.7f) else CombatColors.CyanNeon.copy(alpha = 0.45f),
-                    shape = RoundedCornerShape(12.dp)
+                .aaaCarbonGlassPanel(
+                    accent = if (isCloudSignedIn) CombatColors.EmeraldGo else CombatColors.CyanNeon,
+                    shape = AaaCompactShape,
+                    baseAlpha = 0.86f,
+                    borderWidth = 1.2.dp,
+                    showCornerTicks = true
                 )
                 .clickable(onClick = onOpenCloud)
-                .padding(horizontal = if (isCompactWindow) 10.dp else 12.dp, vertical = 8.dp)
+                .padding(horizontal = if (isCompactWindow) 12.dp else 14.dp, vertical = 8.dp)
                 .testTag("title_cloud_button"),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Icon(
                 imageVector = if (isCloudSignedIn) Icons.Filled.CloudDone else Icons.Filled.CloudOff,
                 contentDescription = "Nuvem e conta Google",
                 tint = if (isCloudSignedIn) CombatColors.EmeraldGo else CombatColors.CyanNeon,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(19.dp)
             )
             Column {
                 Text(
@@ -301,27 +306,36 @@ fun TitleMenuOverlay(
                     fontFamily = OrbitronFamily,
                     fontSize = 8.5.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.7.sp,
+                    letterSpacing = 0.8.sp,
                     maxLines = 1
                 )
                 Text(
                     text = if (isCloudSignedIn) "Sincronizar backup" else "Salvar progresso",
                     color = if (isCloudSignedIn) CombatColors.EmeraldGo else CombatColors.SlateMuted,
                     fontFamily = RajdhaniFamily,
-                    fontSize = 10.sp,
+                    fontSize = 10.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1
                 )
             }
         }
 
-        // Bottom-Right minimalist car signature (hidden in compact stacked mode to avoid overlapping menu buttons)
+        // Bottom-Right AAA Car Telemetry Signature Card
         if (!isCompactWindow) {
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .navigationBarsPadding()
-                    .padding(end = 24.dp, bottom = 18.dp),
+                    .padding(end = 24.dp, bottom = 18.dp)
+                    .aaaCarbonGlassPanel(
+                        accent = CombatColors.AmberGold,
+                        shape = chamferShape(14f, topLeftBottomRightOnly = true),
+                        baseAlpha = 0.78f,
+                        borderWidth = 1.1.dp,
+                        showTopAccentBar = true,
+                        showCornerTicks = true
+                    )
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
@@ -330,8 +344,8 @@ fun TitleMenuOverlay(
                     color = Color.White,
                     fontFamily = RajdhaniFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
-                    letterSpacing = 1.4.sp,
+                    fontSize = 21.sp,
+                    letterSpacing = 1.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -356,9 +370,9 @@ fun TitleMenuOverlay(
                     )
                     Text(
                         text = if (isCarRevealed) handlingStyle.label else "BLOQUEADO",
-                        color = CombatColors.SlateMuted,
+                        color = CombatColors.CyanNeon,
                         fontFamily = OrbitronFamily,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.Bold,
                         fontSize = 8.5.sp,
                         letterSpacing = 1.1.sp,
                         maxLines = 1
@@ -381,23 +395,55 @@ private fun MwMenuItem(
 ) {
     var nativeFocused by remember { mutableStateOf(false) }
     val isFocused = isSelected || nativeFocused
-    val bgColor = if (isFocused) accent else Color(0xC80A0E15)
-    val textColor = if (isFocused) Color(0xFF06080C) else Color(0xFFE2E8F0)
+    val offsetX by animateDpAsState(
+        targetValue = if (isFocused) 12.dp else 0.dp,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 750f),
+        label = "menu_item_shift"
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (isFocused) 1.045f else 1f,
+        animationSpec = spring(dampingRatio = 0.7f, stiffness = 750f),
+        label = "menu_item_scale"
+    )
+    val bgBrush = if (isFocused) {
+        Brush.horizontalGradient(
+            listOf(
+                accent,
+                Color(
+                    red = (accent.red * 1.14f).coerceAtMost(1f),
+                    green = (accent.green * 1.10f).coerceAtMost(1f),
+                    blue = (accent.blue * 1.08f).coerceAtMost(1f)
+                ),
+                accent.copy(alpha = 0.92f)
+            )
+        )
+    } else {
+        Brush.horizontalGradient(listOf(Color(0xE0131C2E), Color(0xCC0A0F1A), Color(0xB805080F)))
+    }
+    val textColor = if (isFocused) Color(0xFF06080C) else Color(0xFFF1F5F9)
     val iconColor = if (isFocused) Color(0xFF06080C) else accent
-    val arrowTint = if (isFocused) Color(0xFF06080C) else Color.White.copy(alpha = 0.35f)
+    val arrowTint = if (isFocused) Color(0xFF06080C) else accent.copy(alpha = 0.65f)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(48.dp)
-            .offset(x = if (isFocused) 8.dp else 0.dp)
+            .offset(x = offsetX)
             .graphicsLayer {
-                val s = if (isFocused) 1.035f else 1f
-                scaleX = s
-                scaleY = s
+                scaleX = scale
+                scaleY = scale
             }
+            .aaaGlowHalo(accent, alpha = if (isFocused) 0.34f else 0f, radiusFactor = 0.85f)
             .clip(SlantedMenuShape)
-            .background(bgColor)
+            .background(bgBrush)
+            .border(
+                width = if (isFocused) 1.5.dp else 1.dp,
+                brush = Brush.horizontalGradient(
+                    if (isFocused) listOf(Color.White, Color.White.copy(alpha = 0.65f))
+                    else listOf(accent.copy(alpha = 0.45f), Color.White.copy(alpha = 0.12f))
+                ),
+                shape = SlantedMenuShape
+            )
             .onFocusChanged { nativeFocused = it.isFocused || it.hasFocus }
             .clickable(onClick = onClick)
             .testTag(tag),
@@ -406,14 +452,14 @@ private fun MwMenuItem(
         // Sharp left accent bar — widens to bright white on the active focused item
         Box(
             modifier = Modifier
-                .width(if (isFocused) 7.dp else 4.dp)
+                .width(if (isFocused) 8.dp else 4.dp)
                 .fillMaxHeight()
-                .background(if (isFocused) Color.White else accent.copy(alpha = 0.85f))
+                .background(if (isFocused) Color.White else accent)
         )
         Row(
             modifier = Modifier
                 .weight(1f)
-                .padding(start = 18.dp, end = 16.dp),
+                .padding(start = 16.dp, end = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -421,7 +467,7 @@ private fun MwMenuItem(
                 imageVector = icon,
                 contentDescription = label,
                 tint = iconColor,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(19.dp)
             )
             Text(
                 text = label,
@@ -429,7 +475,7 @@ private fun MwMenuItem(
                 fontFamily = RajdhaniFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp,
-                letterSpacing = 1.3.sp,
+                letterSpacing = 1.4.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
@@ -440,20 +486,20 @@ private fun MwMenuItem(
                     color = if (isFocused) accent else Color(0xFF06080C),
                     fontFamily = OrbitronFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 8.sp,
+                    fontSize = 7.5.sp,
                     modifier = Modifier
                         .background(
                             if (isFocused) Color(0xFF06080C) else accent,
-                            androidx.compose.foundation.shape.RoundedCornerShape(4.dp)
+                            chamferShape(4f)
                         )
-                        .padding(horizontal = 5.dp, vertical = 2.dp)
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
                 )
             }
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
                 tint = arrowTint,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(19.dp)
             )
         }
     }

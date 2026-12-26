@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.sp
 import com.example.combatroad.game.TrackMath
 import com.example.combatroad.model.*
 import com.example.ui.theme.CombatColors
+import com.example.ui.theme.aaaCarbonGlassPanel
+import com.example.ui.theme.chamferShape
 import kotlin.math.floor
 import kotlin.math.max
 
@@ -59,15 +61,27 @@ fun TrackMinimapCanvas(
     Box(
         modifier = modifier
             .size(size)
-            .background(CombatColors.DeepSpace.copy(alpha = 0.78f), RoundedCornerShape(12.dp))
-            .border(1.dp, Color(accentHex).copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+            .aaaCarbonGlassPanel(
+                accent = Color(accentHex),
+                shape = chamferShape(12f, topLeftBottomRightOnly = true),
+                baseAlpha = 0.84f,
+                borderWidth = 1.2.dp,
+                carbonAlpha = 0.03f,
+                showCornerTicks = true
+            )
             .padding(6.dp)
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             if (samples.size < 2) return@Canvas
             val w = this.size.width
             val h = this.size.height
-            val scale = minOf(w / spanX, h / spanZ) * 0.88f
+
+            // Subtle radar crosshair grid
+            val gridCol = Color.White.copy(alpha = 0.08f)
+            drawLine(gridCol, Offset(w * 0.5f, 0f), Offset(w * 0.5f, h), strokeWidth = 1f)
+            drawLine(gridCol, Offset(0f, h * 0.5f), Offset(w, h * 0.5f), strokeWidth = 1f)
+
+            val scale = minOf(w / spanX, h / spanZ) * 0.86f
             val offX = (w - spanX * scale) * 0.5f - bounds.minX * scale
             val offZ = (h - spanZ * scale) * 0.5f - bounds.minZ * scale
 
@@ -88,21 +102,28 @@ fun TrackMinimapCanvas(
             }
             if (!track.isPointToPoint) path.close()
 
+            // Outer ambient track halo
             drawPath(
                 path = path,
-                color = Color(0x66FFFFFF),
-                style = Stroke(width = 5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                color = Color(accentHex).copy(alpha = 0.25f),
+                style = Stroke(width = 9f, cap = StrokeCap.Round, join = StrokeJoin.Round)
             )
             drawPath(
                 path = path,
-                color = Color(accentHex).copy(alpha = 0.88f),
-                style = Stroke(width = 2.4f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                color = Color(0x88FFFFFF),
+                style = Stroke(width = 4.6f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+            drawPath(
+                path = path,
+                color = Color(accentHex).copy(alpha = 0.94f),
+                style = Stroke(width = 2.2f, cap = StrokeCap.Round, join = StrokeJoin.Round)
             )
 
-            // Start / Finish marker
+            // Start / Finish beacon
             val s0 = samples[startIdx.coerceIn(0, samples.lastIndex)]
             val stPt = toPt(s0.x, s0.z)
-            drawCircle(color = Color.White, radius = 4.2f, center = stPt)
+            drawCircle(color = CombatColors.AmberGold, radius = 5.4f, center = stPt)
+            drawCircle(color = Color.White, radius = 2.8f, center = stPt)
 
             // AI / Police first, players last on top
             for (r in racers) {
@@ -113,14 +134,15 @@ fun TrackMinimapCanvas(
                     r.isRival -> Color(0xFFF59E0B)
                     else -> Color(0xFF94A3B8)
                 }
-                val rad = if (r.isRival || r.isPolice) 4.2f else 2.8f
+                val rad = if (r.isRival || r.isPolice) 4.4f else 2.8f
                 drawCircle(color = dotColor, radius = rad, center = pt)
             }
             for (r in racers) {
                 if (!r.isPlayer) continue
                 val pt = toPt(r.x, r.z)
-                drawCircle(color = Color.White, radius = 5.6f, center = pt)
-                drawCircle(color = Color(r.colorHex), radius = 3.8f, center = pt)
+                drawCircle(color = Color(r.colorHex).copy(alpha = 0.35f), radius = 9f, center = pt)
+                drawCircle(color = Color.White, radius = 5.8f, center = pt)
+                drawCircle(color = Color(r.colorHex), radius = 3.6f, center = pt)
             }
         }
     }

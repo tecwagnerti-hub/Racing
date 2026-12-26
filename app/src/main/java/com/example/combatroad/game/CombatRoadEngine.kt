@@ -1742,7 +1742,7 @@ class CombatRoadEngine(
         }
     }
 
-    fun cyclePowerUp(playerIndex: Int = 0) {
+    fun cyclePowerUp(playerIndex: Int = 0, direction: Int = 1) {
         postCommand {
             val targetIdx = if (raceMode == RaceMode.LAN) localPlayerIndex else playerIndex
             val racer = if (raceMode == RaceMode.LAN) {
@@ -1750,7 +1750,7 @@ class CombatRoadEngine(
             } else {
                 racers.firstOrNull { it.isPlayer && it.playerIndex == targetIdx }
             } ?: return@postCommand
-            VehiclePhysics.cycleActiveSlot(racer)
+            VehiclePhysics.cycleActiveSlot(racer, direction)
             if (raceMode == RaceMode.LAN) {
                 localLanActiveSlot = racer.activeSlot.coerceIn(0, 2)
             }

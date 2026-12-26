@@ -6,14 +6,23 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.hardware.display.DisplayManager
+import android.os.SystemClock
 import android.view.Display
 import android.view.Surface
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.Icon
@@ -27,23 +36,58 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.combatroad.game.Catalog
 import com.example.combatroad.model.ControlSettings
-import com.example.combatroad.model.ControlsSideLayout
 import com.example.combatroad.model.PowerUpSlotUi
 import com.example.combatroad.model.PowerUpType
 import com.example.combatroad.model.TouchControlState
+import com.example.ui.theme.AaaCompactShape
+import com.example.ui.theme.AaaRacingPedal
 import com.example.ui.theme.CombatColors
+import com.example.ui.theme.OrbitronFamily
+import com.example.ui.theme.RajdhaniFamily
+import com.example.ui.theme.aaaCarbonGlassPanel
+import com.example.ui.theme.chamferShape
+import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.ceil
+import kotlin.math.atan2
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+
+private enum class SwipeGestureKind { FIRE_FORWARD, FIRE_BACKWARD, SWAP_NEXT, SWAP_PREV }
+
+private data class PointerTrack(
+    val startPos: Offset,
+    var lastPos: Offset,
+    val startTimeMs: Long,
+    val side: Int, // -1 = left (DRIFT), +1 = right (BRAKE)
+    var gestureFired: Boolean = false,
+    var engagedHold: Boolean = false
+)
+
+private data class GestureBurst(
+    val id: Long,
+    val kind: SwipeGestureKind,
+    val accent: Color,
+    val label: String,
+    val powerUpType: PowerUpType?
+)
 
 @Composable
 fun TiltControlsOverlay(
@@ -56,30 +100,71 @@ fun TiltControlsOverlay(
     onFirePowerUp: (backward: Boolean?) -> Unit,
     onDropPowerUp: () -> Unit,
     onCycleSlot: () -> Unit,
+    onCycleSlotDir: (direction: Int) -> Unit = { onCycleSlot() },
     onCalibrateHaptic: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val density = LocalDensity.current
+
     var steerVal by remember { mutableFloatStateOf(0f) }
-    var rawGravitySteer by remember { mutableFloatStateOf(0f) }
-    var zeroOffset by remember { mutableFloatStateOf(0f) }
+    var rawAngleDeg by remember { mutableFloatStateOf(0f) }
+    var calibratedAngleDeg by remember { mutableFloatStateOf(0f) }
+    var sensorLabel by remember { mutableStateOf("GYRO") }
     var sensorAvailable by remember { mutableStateOf(true) }
 
     var gasPressed by remember { mutableStateOf(false) }
     var brakePressed by remember { mutableStateOf(false) }
     var driftPressed by remember { mutableStateOf(false) }
-    var lookBackPressed by remember { mutableStateOf(false) }
+    var brakeTouchPos by remember { mutableStateOf<Offset?>(null) }
+    var driftTouchPos by remember { mutableStateOf<Offset?>(null) }
+    var boxSize by remember { mutableStateOf(IntSize(1, 1)) }
+
+    var activeBurst by remember { mutableStateOf<GestureBurst?>(null) }
+    var showGestureHint by remember { mutableStateOf(true) }
+    var burstSeq by remember { mutableLongStateOf(0L) }
+
+    val burstAnim = remember { Animatable(0f) }
+    LaunchedEffect(activeBurst?.id) {
+        if (activeBurst != null) {
+            burstAnim.snapTo(0f)
+            burstAnim.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+            delay(180L)
+            activeBurst = null
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        delay(5500L)
+        showGestureHint = false
+    }
 
     val currentSettings by rememberUpdatedState(controlSettings)
-    val currentZeroOffset by rememberUpdatedState(zeroOffset)
+    val currentCalibratedDeg by rememberUpdatedState(calibratedAngleDeg)
+    val currentSlots by rememberUpdatedState(slots)
+    val currentActiveSlot by rememberUpdatedState(activeSlot)
+    val currentControlsLocked by rememberUpdatedState(controlsLocked)
 
+    // Pro-grade sensor fusion: prefer GAME_ROTATION_VECTOR (gyro+accel, zero vibration/mag noise),
+    // fallback to ROTATION_VECTOR, GRAVITY, then ACCELEROMETER with adaptive low-pass filtering.
     DisposableEffect(context, touchState) {
         val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         val displayManager = context.getSystemService(DisplayManager::class.java)
-        val sensor = sensorManager?.getDefaultSensor(Sensor.TYPE_GRAVITY)
-            ?: sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
 
-        if (sensorManager == null || sensor == null) {
+        val chosenSensor: Pair<Sensor, String>? = when {
+            sensorManager == null -> null
+            sensorManager.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR) != null ->
+                sensorManager.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)!! to "GYRO"
+            sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) != null ->
+                sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)!! to "FUSÃO"
+            sensorManager.getDefaultSensor(Sensor.TYPE_GRAVITY) != null ->
+                sensorManager.getDefaultSensor(Sensor.TYPE_GRAVITY)!! to "GRAV"
+            sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) != null ->
+                sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)!! to "ACCEL"
+            else -> null
+        }
+
+        if (sensorManager == null || chosenSensor == null) {
             sensorAvailable = false
             onDispose {
                 touchState.steer = 0f
@@ -89,46 +174,127 @@ fun TiltControlsOverlay(
                 touchState.lookBack = false
             }
         } else {
+            val (sensor, label) = chosenSensor
             sensorAvailable = true
-            var smoothed = 0f
+            sensorLabel = label
+
+            val rotMatrix = FloatArray(9)
+            val remappedMatrix = FloatArray(9)
+            val orientation = FloatArray(3)
+
+            var autoCalibCount = 0
+            var autoCalibSum = 0f
+            var smoothedAngle = 0f
+            var smoothedSteer = 0f
+            var lastEventNs = 0L
+
             val listener = object : SensorEventListener {
                 override fun onSensorChanged(event: SensorEvent) {
                     val rotation = displayManager?.getDisplay(Display.DEFAULT_DISPLAY)?.rotation
                         ?: Surface.ROTATION_0
-                    val gx = event.values.getOrElse(0) { 0f }
-                    val gy = event.values.getOrElse(1) { 0f }
-                    val gNorm = SensorManager.GRAVITY_EARTH.coerceAtLeast(1f)
 
-                    // Positive steer = LEFT, Negative steer = RIGHT (matches VirtualControlsOverlay / Gamepad)
-                    val axis = when (rotation) {
-                        Surface.ROTATION_90 -> -gy / gNorm
-                        Surface.ROTATION_270 -> gy / gNorm
-                        Surface.ROTATION_180 -> -gx / gNorm
-                        else -> gx / gNorm
+                    // Exact steering-wheel tilt angle in degrees (positive = LEFT, negative = RIGHT)
+                    val angleDeg: Float = if (
+                        event.sensor.type == Sensor.TYPE_GAME_ROTATION_VECTOR ||
+                        event.sensor.type == Sensor.TYPE_ROTATION_VECTOR
+                    ) {
+                        SensorManager.getRotationMatrixFromVector(rotMatrix, event.values)
+                        // Extract gravity vector in device frame (3rd row of R is world +Z = up)
+                        val gzX = rotMatrix[6]
+                        val gzY = rotMatrix[7]
+                        val gzZ = rotMatrix[8]
+                        // Project onto screen horizontal/up axes for exact steering-wheel roll regardless of pitch
+                        when (rotation) {
+                            Surface.ROTATION_90 -> {
+                                // Top edge points LEFT; tilt LEFT lowers top edge (gzY < 0) -> positive steer
+                                (-atan2(gzY.toDouble(), kotlin.math.hypot(gzX.toDouble(), gzZ.toDouble())) * 180.0 / PI).toFloat()
+                            }
+                            Surface.ROTATION_270 -> {
+                                (atan2(gzY.toDouble(), kotlin.math.hypot(gzX.toDouble(), gzZ.toDouble())) * 180.0 / PI).toFloat()
+                            }
+                            Surface.ROTATION_180 -> {
+                                (-atan2(gzX.toDouble(), kotlin.math.hypot(gzY.toDouble(), gzZ.toDouble())) * 180.0 / PI).toFloat()
+                            }
+                            else -> {
+                                (atan2(gzX.toDouble(), kotlin.math.hypot(gzY.toDouble(), gzZ.toDouble())) * 180.0 / PI).toFloat()
+                            }
+                        }
+                    } else {
+                        val gx = event.values.getOrElse(0) { 0f }.toDouble()
+                        val gy = event.values.getOrElse(1) { 0f }.toDouble()
+                        val gz = event.values.getOrElse(2) { 0f }.toDouble()
+                        when (rotation) {
+                            Surface.ROTATION_90 ->
+                                (-atan2(gy, kotlin.math.hypot(gx, gz)) * 180.0 / PI).toFloat()
+                            Surface.ROTATION_270 ->
+                                (atan2(gy, kotlin.math.hypot(gx, gz)) * 180.0 / PI).toFloat()
+                            Surface.ROTATION_180 ->
+                                (-atan2(gx, kotlin.math.hypot(gy, gz)) * 180.0 / PI).toFloat()
+                            else ->
+                                (atan2(gx, kotlin.math.hypot(gy, gz)) * 180.0 / PI).toFloat()
+                        }
                     }
-                    rawGravitySteer = axis
+
+                    // Keep angle bounded safely and ignore impossible sensor glitches
+                    if (!angleDeg.isFinite()) return
+                    val clampedRaw = angleDeg.coerceIn(-75f, 75f)
+                    rawAngleDeg = clampedRaw
+
+                    // Gentle auto-calibration on first 10 samples (~150ms) so holding naturally starts centered
+                    if (autoCalibCount < 10 && abs(clampedRaw) < 22f) {
+                        autoCalibSum += clampedRaw
+                        autoCalibCount++
+                        if (autoCalibCount == 10) {
+                            calibratedAngleDeg = (autoCalibSum / 10f).coerceIn(-18f, 18f)
+                        }
+                    }
+
+                    val dt = if (lastEventNs == 0L) 0.016f
+                    else ((event.timestamp - lastEventNs) / 1_000_000_000f).coerceIn(0.004f, 0.08f)
+                    lastEventNs = event.timestamp
+
+                    // Adaptive angle filter: faster when making deliberate turns, rock-solid when steady
+                    val angleDelta = abs(clampedRaw - smoothedAngle)
+                    val angleAlpha = if (angleDelta > 6f) 0.55f else if (angleDelta > 2f) 0.34f else 0.22f
+                    smoothedAngle += (clampedRaw - smoothedAngle) * angleAlpha
 
                     val cfg = currentSettings
-                    val centered = axis - currentZeroOffset
-                    val inv = if (cfg.tiltInvert) -centered else centered
-                    // Map ~0.48g tilt (~28 deg) at 1.0x sensitivity to full steering lock
-                    val scaled = (inv / 0.48f) * cfg.tiltSensitivity
-                    val dz = cfg.tiltDeadzone.coerceIn(0f, 0.25f)
-                    val magnitude = abs(scaled)
-                    val deadzoned = if (magnitude <= dz) {
+                    val centeredDeg = smoothedAngle - currentCalibratedDeg
+                    val invDeg = if (cfg.tiltInvert) -centeredDeg else centeredDeg
+
+                    // Comfortable full-lock angle (~28° at 1.0x sensitivity, tighter with higher sensitivity)
+                    val fullLockDeg = (28f / cfg.tiltSensitivity.coerceIn(0.45f, 2.5f)).coerceIn(11f, 52f)
+                    val norm = (invDeg / fullLockDeg).coerceIn(-1.25f, 1.25f)
+
+                    val dz = (cfg.tiltDeadzone.coerceIn(0f, 0.24f)).coerceAtLeast(0.025f)
+                    val mag = abs(norm)
+                    val curved = if (mag <= dz) {
                         0f
                     } else {
-                        val remapped = ((magnitude - dz) / (1f - dz).coerceAtLeast(0.1f)).coerceIn(0f, 1f)
-                        if (scaled > 0f) remapped else -remapped
+                        val u = ((mag - dz) / (1f - dz).coerceAtLeast(0.15f)).coerceIn(0f, 1f)
+                        // Progressive motorsport curve: silky small corrections, confident cornering lock
+                        val shaped = u.toDouble().pow(1.42).toFloat()
+                        if (norm > 0f) shaped else -shaped
                     }
-                    smoothed = smoothed * 0.72f + deadzoned * 0.28f
-                    val out = if (abs(smoothed) < 0.015f) 0f else smoothed.coerceIn(-1f, 1f)
+
+                    // Snappy low-latency output smoothing with gentle rate limiting to stop snap/oscillation
+                    val maxRatePerSec = 7.5f
+                    val step = (curved - smoothedSteer).coerceIn(-maxRatePerSec * dt, maxRatePerSec * dt)
+                    val targetBlend = smoothedSteer + step
+                    smoothedSteer = smoothedSteer * 0.32f + targetBlend * 0.68f
+                    val out = if (abs(smoothedSteer) < 0.014f) 0f else smoothedSteer.coerceIn(-1f, 1f)
+
+                    // Suppress unused-variable warning if orientation remap isn't needed on gravity path
+                    @Suppress("UNUSED_VARIABLE")
+                    val _unused = orientation[0] + remappedMatrix[0]
+
                     steerVal = out
                     touchState.steer = out
                 }
 
                 override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
             }
+
             sensorManager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
 
             onDispose {
@@ -146,228 +312,385 @@ fun TiltControlsOverlay(
     val activePowerUp = activeSlotUi?.type
     val activeMeta = activePowerUp?.let { Catalog.POWERUP_META[it] }
     val activeColor = activeMeta?.let { Color(it.colorHex) } ?: CombatColors.CyanNeon
-    val hasAnyPowerUp = slots.any { it.type != null }
 
-    val drivingControls: @Composable (Alignment.Horizontal) -> Unit = { align ->
-        Column(
-            horizontalAlignment = align,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (controlSettings.showDriftControl) {
-                    TiltHoldButton(
-                        label = "DRIFT",
-                        active = driftPressed,
-                        activeBg = CombatColors.AmberGold,
-                        activeText = CombatColors.DeepSpace,
-                        idleBorder = CombatColors.AmberGold.copy(alpha = 0.62f),
-                        idleText = CombatColors.AmberLight,
-                        widthDp = 68,
-                        heightDp = 58,
-                        tag = "tilt_drift",
-                        onPressedChange = { p ->
-                            driftPressed = p
-                            touchState.drift = p
-                        }
-                    )
-                }
-                if (controlSettings.showBrakeControl) {
-                    TiltHoldButton(
-                        label = "FREIO",
-                        active = brakePressed,
-                        activeBg = CombatColors.RoseAlert,
-                        activeText = Color.White,
-                        idleBorder = CombatColors.RoseAlert.copy(alpha = 0.65f),
-                        idleText = Color(0xFFFDA4AF),
-                        widthDp = 76,
-                        heightDp = 60,
-                        tag = "tilt_brake",
-                        onPressedChange = { p ->
-                            brakePressed = p
-                            touchState.brake = p
-                        }
-                    )
-                }
-                if (!autoAccelerate) {
-                    TiltHoldButton(
-                        label = "ACEL",
-                        active = gasPressed,
-                        activeBg = CombatColors.EmeraldGo,
-                        activeText = CombatColors.DeepSpace,
-                        idleBorder = CombatColors.EmeraldGo.copy(alpha = 0.62f),
-                        idleText = Color(0xFF6EE7B7),
-                        widthDp = 78,
-                        heightDp = 60,
-                        tag = "tilt_gas",
-                        onPressedChange = { p ->
-                            gasPressed = p
-                            touchState.throttle = p
-                        }
-                    )
-                }
-            }
+    val swipeThresholdPx = with(density) { 42.dp.toPx() }
+    val holdCommitSlopPx = with(density) { 18.dp.toPx() }
+
+    fun emitBurst(kind: SwipeGestureKind, type: PowerUpType?) {
+        val meta = type?.let { Catalog.POWERUP_META[it] }
+        val accent = meta?.let { Color(it.colorHex) } ?: CombatColors.CyanNeon
+        val label = when (kind) {
+            SwipeGestureKind.FIRE_FORWARD -> if (type != null) "FRENTE • ${meta?.name ?: "ATIRAR"}" else "SEM POWER-UP"
+            SwipeGestureKind.FIRE_BACKWARD -> if (type != null) "TRÁS • ${meta?.name ?: "ATIRAR"}" else "SEM POWER-UP"
+            SwipeGestureKind.SWAP_NEXT -> "PRÓXIMO SLOT ►"
+            SwipeGestureKind.SWAP_PREV -> "◄ SLOT ANTERIOR"
         }
-    }
-
-    val powerUpControls: @Composable (Alignment.Horizontal) -> Unit = { align ->
-        if (controlSettings.showPowerUpControls) {
-            Column(
-                horizontalAlignment = align,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TiltHoldIconButton(
-                        icon = Icons.Filled.Visibility,
-                        contentDesc = "Olhar para Trás",
-                        active = lookBackPressed,
-                        activeBg = CombatColors.CyanNeon,
-                        activeFg = CombatColors.DeepSpace,
-                        idleBorder = CombatColors.CyanNeon.copy(alpha = 0.52f),
-                        idleFg = CombatColors.CyanNeon,
-                        tag = "tilt_look_back",
-                        onPressedChange = { p ->
-                            lookBackPressed = p
-                            touchState.lookBack = p
-                        }
-                    )
-                    TiltActionButton(
-                        icon = Icons.Filled.ArrowDownward,
-                        label = "DROP",
-                        enabled = !controlsLocked && activePowerUp != null,
-                        accent = activeColor,
-                        tag = "tilt_drop_powerup",
-                        onClick = { if (!controlsLocked && activePowerUp != null) onDropPowerUp() }
-                    )
-                    TiltActionButton(
-                        icon = Icons.Filled.SwapHoriz,
-                        label = "TROCAR",
-                        enabled = !controlsLocked && hasAnyPowerUp,
-                        accent = Color.White,
-                        tag = "tilt_swap_slot",
-                        onClick = { if (!controlsLocked && hasAnyPowerUp) onCycleSlot() }
-                    )
-                }
-
-                // Main glowing Fire button + directional arrows when supported
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val canForward = !controlsLocked && activeMeta?.canFireForward == true
-                    val canBackward = !controlsLocked && activeMeta?.canFireBackward == true
-
-                    if (canForward && canBackward) {
-                        TiltActionButton(
-                            icon = Icons.Filled.KeyboardArrowUp,
-                            label = "FRENTE",
-                            enabled = true,
-                            accent = activeColor,
-                            tag = "tilt_fire_forward",
-                            onClick = { onFirePowerUp(false) }
-                        )
-                        TiltActionButton(
-                            icon = Icons.Filled.KeyboardArrowDown,
-                            label = "TRÁS",
-                            enabled = true,
-                            accent = activeColor,
-                            tag = "tilt_fire_backward",
-                            onClick = { onFirePowerUp(true) }
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .size(width = 74.dp, height = 64.dp)
-                            .clip(RoundedCornerShape(15.dp))
-                            .background(
-                                if (activePowerUp != null) activeColor.copy(alpha = 0.30f)
-                                else CombatColors.DeepSpace.copy(alpha = 0.72f)
-                            )
-                            .border(
-                                width = if (activePowerUp != null) 2.2.dp else 1.dp,
-                                color = if (activePowerUp != null) activeColor else Color.White.copy(alpha = 0.22f),
-                                shape = RoundedCornerShape(15.dp)
-                            )
-                            .testTag("tilt_fire")
-                            .pointerInput(controlsLocked, activePowerUp, lookBackPressed) {
-                                detectTapGestures {
-                                    if (!controlsLocked && activePowerUp != null) {
-                                        onFirePowerUp(if (lookBackPressed) true else null)
-                                    }
-                                }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (activePowerUp != null) {
-                            PowerUpGlyph(type = activePowerUp, size = 44.dp)
-                            val charges = activeSlotUi.charges
-                            if (charges > 1 || activePowerUp == PowerUpType.BOLT) {
-                                Text(
-                                    text = "x$charges",
-                                    color = CombatColors.DeepSpace,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .padding(2.dp)
-                                        .background(activeColor, RoundedCornerShape(4.dp))
-                                        .padding(horizontal = 3.dp)
-                                )
-                            }
-                            if (activeSlotUi.expireTimer > 0f) {
-                                Text(
-                                    text = "${ceil(activeSlotUi.expireTimer).toInt()}s",
-                                    color = CombatColors.DeepSpace,
-                                    fontSize = 8.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .padding(2.dp)
-                                        .background(Color.White.copy(alpha = 0.9f), RoundedCornerShape(4.dp))
-                                        .padding(horizontal = 3.dp)
-                                )
-                            }
-                        } else {
-                            Icon(
-                                imageVector = Icons.Filled.Bolt,
-                                contentDescription = "Usar Power-Up",
-                                tint = CombatColors.SlateMuted.copy(alpha = 0.65f),
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        burstSeq += 1L
+        activeBurst = GestureBurst(burstSeq, kind, accent, label, type)
+        showGestureHint = false
+        onCalibrateHaptic()
     }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .onSizeChanged { boxSize = it }
             .testTag("tilt_controls")
+            // Full-screen multi-touch layer:
+            // - Swipe LEFT/RIGHT: switch power-up slot
+            // - Swipe UP: fire power-up forward
+            // - Swipe DOWN: fire power-up backward
+            // - Hold RIGHT side: BRAKE (with semi-transparent brake pedal)
+            // - Hold LEFT side: DRIFT (with semi-transparent drift pedal)
+            .pointerInput(boxSize, controlSettings.showBrakeControl, controlSettings.showDriftControl, controlSettings.showPowerUpControls) {
+                awaitPointerEventScope {
+                    val tracks = mutableMapOf<PointerId, PointerTrack>()
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val w = boxSize.width.coerceAtLeast(1).toFloat()
+                            val nowMs = SystemClock.elapsedRealtime()
+
+                            for (change in event.changes) {
+                                val id = change.id
+                                if (change.pressed && !change.previousPressed) {
+                                    val side = if (change.position.x < w * 0.5f) -1 else 1
+                                    val track = PointerTrack(
+                                        startPos = change.position,
+                                        lastPos = change.position,
+                                        startTimeMs = nowMs,
+                                        side = side
+                                    )
+                                    tracks[id] = track
+                                    change.consume()
+                                } else if (change.pressed) {
+                                    val track = tracks[id] ?: continue
+                                    track.lastPos = change.position
+                                    val dx = change.position.x - track.startPos.x
+                                    val dy = change.position.y - track.startPos.y
+                                    val dist = kotlin.math.hypot(dx, dy)
+                                    val elapsed = nowMs - track.startTimeMs
+
+                                    if (!track.gestureFired && controlSettings.showPowerUpControls && dist >= swipeThresholdPx && elapsed <= 450L) {
+                                        track.gestureFired = true
+                                        track.engagedHold = false
+                                        val locked = currentControlsLocked
+                                        val curSlotUi = currentSlots.getOrNull(currentActiveSlot)
+                                        val curType = curSlotUi?.type
+                                        val hasAny = currentSlots.any { it.type != null }
+
+                                        if (abs(dx) > abs(dy) * 1.15f) {
+                                            if (dx > 0f) {
+                                                if (!locked && hasAny) onCycleSlotDir(1)
+                                                emitBurst(SwipeGestureKind.SWAP_NEXT, currentSlots.getOrNull((currentActiveSlot + 1) % 3)?.type)
+                                            } else {
+                                                if (!locked && hasAny) onCycleSlotDir(-1)
+                                                emitBurst(SwipeGestureKind.SWAP_PREV, currentSlots.getOrNull((currentActiveSlot + 2) % 3)?.type)
+                                            }
+                                        } else if (abs(dy) >= abs(dx) * 0.9f) {
+                                            if (dy < 0f) {
+                                                if (!locked && curType != null) onFirePowerUp(false)
+                                                emitBurst(SwipeGestureKind.FIRE_FORWARD, curType)
+                                            } else {
+                                                if (!locked && curType != null) onFirePowerUp(true)
+                                                emitBurst(SwipeGestureKind.FIRE_BACKWARD, curType)
+                                            }
+                                        }
+                                    } else if (!track.gestureFired && dist < holdCommitSlopPx) {
+                                        track.engagedHold = true
+                                    }
+                                    change.consume()
+                                } else {
+                                    tracks.remove(id)
+                                }
+                            }
+
+                            // Immediately engage brake/drift on touch down as long as finger hasn't swiped
+                            var anyBrake = false
+                            var anyDrift = false
+                            var lastBrakePos: Offset? = null
+                            var lastDriftPos: Offset? = null
+                            for (t in tracks.values) {
+                                if (t.gestureFired) continue
+                                if (t.side > 0 && controlSettings.showBrakeControl) {
+                                    anyBrake = true
+                                    lastBrakePos = t.startPos
+                                } else if (t.side < 0 && controlSettings.showDriftControl) {
+                                    anyDrift = true
+                                    lastDriftPos = t.startPos
+                                }
+                            }
+                            brakePressed = anyBrake
+                            driftPressed = anyDrift
+                            brakeTouchPos = lastBrakePos
+                            driftTouchPos = lastDriftPos
+                            touchState.brake = anyBrake
+                            touchState.drift = anyDrift
+                        }
+                    } finally {
+                        brakePressed = false
+                        driftPressed = false
+                        touchState.brake = false
+                        touchState.drift = false
+                    }
+                }
+            }
     ) {
-        // Bottom-Center: Compact Live Tilt Horizon Bar + Zero/Calibrate Button
-        Column(
-            modifier = Modifier.align(Alignment.BottomCenter),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+        // Subtle edge ambient tint when holding Brake (right) or Drift (left)
+        if (driftPressed) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .fillMaxHeight()
+                    .fillMaxWidth(0.32f)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(CombatColors.AmberGold.copy(alpha = 0.20f), Color.Transparent)
+                        )
+                    )
+            )
+        }
+        if (brakePressed) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .fillMaxWidth(0.32f)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(Color.Transparent, CombatColors.RoseAlert.copy(alpha = 0.22f))
+                        )
+                    )
+            )
+        }
+
+        // Semi-transparent DRIFT Pedal (appears on LEFT side when drifting!)
+        AnimatedVisibility(
+            visible = driftPressed && controlSettings.showDriftControl,
+            enter = fadeIn(tween(80)) + scaleIn(spring(dampingRatio = 0.65f, stiffness = 900f), initialScale = 0.82f),
+            exit = fadeOut(tween(150)) + scaleOut(tween(140), targetScale = 0.88f),
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .then(
+                    driftTouchPos?.let { p ->
+                        val pw = with(density) { 108.dp.roundToPx() }
+                        val ph = with(density) { 148.dp.roundToPx() }
+                        val xOff = (p.x - pw * 0.5f).coerceIn(12f, (boxSize.width - pw - 12f).coerceAtLeast(12f))
+                        val yOff = (p.y - ph * 0.55f).coerceIn(40f, (boxSize.height - ph - 12f).coerceAtLeast(40f))
+                        Modifier.align(Alignment.TopStart).offset { IntOffset(xOff.roundToInt(), yOff.roundToInt()) }
+                    } ?: Modifier.navigationBarsPadding().padding(start = 32.dp, bottom = 52.dp)
+                )
         ) {
+            AaaRacingPedal(
+                label = "DRIFT",
+                accent = CombatColors.AmberGold,
+                pressed = true,
+                semiTransparent = true,
+                tiltDeg = -5f,
+                modifier = Modifier
+                    .size(width = 108.dp, height = 148.dp)
+                    .testTag("tilt_drift_pedal")
+            )
+        }
+
+        // Semi-transparent BRAKE Pedal (appears on RIGHT side when braking!)
+        AnimatedVisibility(
+            visible = brakePressed && controlSettings.showBrakeControl,
+            enter = fadeIn(tween(80)) + scaleIn(spring(dampingRatio = 0.65f, stiffness = 900f), initialScale = 0.82f),
+            exit = fadeOut(tween(150)) + scaleOut(tween(140), targetScale = 0.88f),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .then(
+                    brakeTouchPos?.let { p ->
+                        val pw = with(density) { 114.dp.roundToPx() }
+                        val ph = with(density) { 152.dp.roundToPx() }
+                        val xOff = (p.x - pw * 0.5f).coerceIn(12f, (boxSize.width - pw - 12f).coerceAtLeast(12f))
+                        val yOff = (p.y - ph * 0.55f).coerceIn(40f, (boxSize.height - ph - 12f).coerceAtLeast(40f))
+                        Modifier.align(Alignment.TopStart).offset { IntOffset(xOff.roundToInt(), yOff.roundToInt()) }
+                    } ?: Modifier.navigationBarsPadding().padding(end = 32.dp, bottom = 52.dp)
+                )
+        ) {
+            AaaRacingPedal(
+                label = "FREIO",
+                accent = CombatColors.RoseAlert,
+                pressed = true,
+                semiTransparent = true,
+                tiltDeg = 4f,
+                modifier = Modifier
+                    .size(width = 114.dp, height = 152.dp)
+                    .testTag("tilt_brake_pedal")
+            )
+        }
+
+        // Kinetic Power-Up Gesture Burst Feedback (Center)
+        activeBurst?.let { burst ->
+            val t = burstAnim.value
+            val alpha = (1f - t).coerceIn(0f, 1f)
+            val travelPx = with(density) { 46.dp.toPx() } * t
+            val tx = when (burst.kind) {
+                SwipeGestureKind.SWAP_NEXT -> travelPx
+                SwipeGestureKind.SWAP_PREV -> -travelPx
+                else -> 0f
+            }
+            val ty = when (burst.kind) {
+                SwipeGestureKind.FIRE_FORWARD -> -travelPx
+                SwipeGestureKind.FIRE_BACKWARD -> travelPx
+                else -> 0f
+            }
+            val icon = when (burst.kind) {
+                SwipeGestureKind.FIRE_FORWARD -> Icons.Filled.KeyboardDoubleArrowUp
+                SwipeGestureKind.FIRE_BACKWARD -> Icons.Filled.KeyboardDoubleArrowDown
+                SwipeGestureKind.SWAP_NEXT -> Icons.Filled.KeyboardDoubleArrowRight
+                SwipeGestureKind.SWAP_PREV -> Icons.Filled.KeyboardDoubleArrowLeft
+            }
+            Row(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .graphicsLayer {
+                        translationX = tx
+                        translationY = ty
+                        this.alpha = alpha
+                        val sc = 0.88f + t * 0.22f
+                        scaleX = sc
+                        scaleY = sc
+                    }
+                    .aaaCarbonGlassPanel(
+                        accent = burst.accent,
+                        shape = AaaCompactShape,
+                        baseAlpha = 0.86f,
+                        showCornerTicks = true
+                    )
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = burst.label,
+                    tint = burst.accent,
+                    modifier = Modifier.size(26.dp)
+                )
+                Text(
+                    text = burst.label,
+                    color = Color.White,
+                    fontFamily = RajdhaniFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    letterSpacing = 1.sp
+                )
+            }
+        }
+
+        // Optional manual throttle pedal ONLY when autoAccelerate is disabled
+        if (!autoAccelerate) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(end = 16.dp, bottom = 14.dp)
+                    .size(width = 86.dp, height = 104.dp)
+                    .testTag("tilt_gas")
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val ev = awaitPointerEvent()
+                                val down = ev.changes.any { it.pressed }
+                                gasPressed = down
+                                touchState.throttle = down
+                                ev.changes.forEach { it.consume() }
+                            }
+                        }
+                    }
+            ) {
+                AaaRacingPedal(
+                    label = "ACEL",
+                    accent = CombatColors.EmeraldGo,
+                    pressed = gasPressed,
+                    semiTransparent = true,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+
+        // Faint side-zone tags (so players instantly see LEFT=DRIFT, RIGHT=FREIO without clutter)
+        if (controlSettings.showDriftControl && !driftPressed) {
+            Text(
+                text = "◄ DRIFT",
+                color = CombatColors.AmberLight.copy(alpha = if (showGestureHint) 0.55f else 0.18f),
+                fontFamily = OrbitronFamily,
+                fontSize = 8.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.2.sp,
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 12.dp)
+            )
+        }
+        if (controlSettings.showBrakeControl && !brakePressed) {
+            Text(
+                text = "FREIO ►",
+                color = Color(0xFFFDA4AF).copy(alpha = if (showGestureHint) 0.55f else 0.18f),
+                fontFamily = OrbitronFamily,
+                fontSize = 8.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.2.sp,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 12.dp)
+            )
+        }
+
+        // Bottom-Center: Pro Digital Inclinometer + Sensor Fusion Pill + Zero Button + Gesture Legend
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            AnimatedVisibility(
+                visible = showGestureHint && controlSettings.showPowerUpControls,
+                enter = fadeIn(),
+                exit = fadeOut(tween(500))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .background(Color(0xB8060B14), chamferShape(6f))
+                        .border(1.dp, activeColor.copy(alpha = 0.4f), chamferShape(6f))
+                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "▲ FRENTE",
+                        color = activeColor,
+                        fontFamily = OrbitronFamily,
+                        fontSize = 7.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "▼ TRÁS",
+                        color = CombatColors.AmberLight,
+                        fontFamily = OrbitronFamily,
+                        fontSize = 7.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "◄► TROCAR",
+                        color = Color.White.copy(alpha = 0.85f),
+                        fontFamily = OrbitronFamily,
+                        fontSize = 7.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
             if (!sensorAvailable) {
                 Row(
                     modifier = Modifier
-                        .background(Color(0xD82A0E12), RoundedCornerShape(10.dp))
-                        .border(1.dp, CombatColors.RoseAlert.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                        .aaaCarbonGlassPanel(accent = CombatColors.RoseAlert, shape = AaaCompactShape)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -380,65 +703,87 @@ fun TiltControlsOverlay(
                     Text(
                         text = "Sensor de movimento indisponível",
                         color = Color.White,
-                        fontSize = 10.sp,
+                        fontFamily = RajdhaniFamily,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
             } else {
-                // Compact gauge showing tilt steer angle + Calibrate tap target
+                val degDisplay = ((rawAngleDeg - calibratedAngleDeg) * if (controlSettings.tiltInvert) -1f else 1f).roundToInt()
                 Row(
                     modifier = Modifier
-                        .background(CombatColors.DeepSpace.copy(alpha = 0.78f), RoundedCornerShape(14.dp))
-                        .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
-                        .padding(start = 10.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                        .aaaCarbonGlassPanel(
+                            accent = if (abs(steerVal) > 0.72f) CombatColors.AmberGold else CombatColors.CyanNeon,
+                            shape = chamferShape(10f, topLeftBottomRightOnly = true),
+                            baseAlpha = 0.82f,
+                            borderWidth = 1.dp,
+                            showCornerTicks = false
+                        )
+                        .padding(start = 10.dp, end = 4.dp, top = 0.dp, bottom = 0.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.ScreenRotation,
-                        contentDescription = "Inclinação do volante",
-                        tint = if (abs(steerVal) > 0.08f) CombatColors.CyanNeon else CombatColors.SlateMuted,
-                        modifier = Modifier.size(16.dp)
+                    Text(
+                        text = sensorLabel,
+                        color = CombatColors.CyanNeon,
+                        fontFamily = OrbitronFamily,
+                        fontSize = 7.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .background(CombatColors.CyanNeon.copy(alpha = 0.16f), chamferShape(3f))
+                            .padding(horizontal = 4.dp, vertical = 2.dp)
                     )
                     Canvas(
                         modifier = Modifier
-                            .width(84.dp)
+                            .width(96.dp)
                             .height(10.dp)
                     ) {
                         val w = size.width
                         val h = size.height
                         drawRoundRect(
-                            color = Color.White.copy(alpha = 0.14f),
+                            color = Color.White.copy(alpha = 0.12f),
                             cornerRadius = CornerRadius(h / 2f, h / 2f)
                         )
-                        // Center notch
-                        drawLine(
-                            color = Color.White.copy(alpha = 0.45f),
-                            start = Offset(w * 0.5f, 0f),
-                            end = Offset(w * 0.5f, h),
-                            strokeWidth = 2f
-                        )
-                        // Active steer bar (left = +, right = -)
+                        // Subtle quarter tick marks
+                        for (q in listOf(0.25f, 0.5f, 0.75f)) {
+                            drawLine(
+                                color = Color.White.copy(alpha = if (q == 0.5f) 0.65f else 0.25f),
+                                start = Offset(w * q, 0f),
+                                end = Offset(w * q, h),
+                                strokeWidth = if (q == 0.5f) 2.2f else 1.2f
+                            )
+                        }
                         val barHalf = w * 0.48f
                         val mag = abs(steerVal).coerceIn(0f, 1f) * barHalf
                         if (mag > 1f) {
                             val leftX = if (steerVal > 0f) w * 0.5f - mag else w * 0.5f
+                            val barCol = if (mag > barHalf * 0.72f) CombatColors.AmberGold else CombatColors.CyanNeon
                             drawRoundRect(
-                                color = if (mag > barHalf * 0.75f) CombatColors.AmberGold else CombatColors.CyanNeon,
+                                brush = Brush.horizontalGradient(
+                                    colors = if (steerVal > 0f) listOf(barCol, Color.White) else listOf(Color.White, barCol)
+                                ),
                                 topLeft = Offset(leftX, 1.5f),
                                 size = Size(mag, h - 3f),
                                 cornerRadius = CornerRadius(h / 2f, h / 2f)
                             )
                         }
                     }
+                    Text(
+                        text = if (degDisplay > 0) "+$degDisplay°" else "$degDisplay°",
+                        color = Color.White.copy(alpha = 0.88f),
+                        fontFamily = OrbitronFamily,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.widthIn(min = 28.dp)
+                    )
                     Box(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .height(48.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(chamferShape(6f))
                             .pointerInput(Unit) {
                                 detectTapGestures {
-                                    zeroOffset = rawGravitySteer.coerceIn(-0.45f, 0.45f)
+                                    calibratedAngleDeg = rawAngleDeg.coerceIn(-35f, 35f)
                                     onCalibrateHaptic()
                                 }
                             }
@@ -448,190 +793,14 @@ fun TiltControlsOverlay(
                     ) {
                         Text(
                             text = "ZERAR",
-                            color = CombatColors.CyanNeon,
-                            fontSize = 9.sp,
+                            color = CombatColors.AmberLight,
+                            fontSize = 8.5.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            style = MaterialTheme.typography.labelSmall
+                            fontFamily = OrbitronFamily
                         )
                     }
                 }
             }
         }
-
-        // Ergonomic side layout for Brake / Drift / Power-Ups
-        when (controlSettings.tiltLayout) {
-            ControlsSideLayout.SPLIT -> {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(bottom = 8.dp)
-                ) {
-                    drivingControls(Alignment.Start)
-                }
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(bottom = 8.dp)
-                ) {
-                    powerUpControls(Alignment.End)
-                }
-            }
-            ControlsSideLayout.RIGHT -> {
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(bottom = 8.dp),
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    powerUpControls(Alignment.End)
-                    drivingControls(Alignment.End)
-                }
-            }
-            ControlsSideLayout.LEFT -> {
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(bottom = 8.dp),
-                    horizontalAlignment = Alignment.Start,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    powerUpControls(Alignment.Start)
-                    drivingControls(Alignment.Start)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TiltActionButton(
-    icon: ImageVector,
-    label: String,
-    enabled: Boolean,
-    accent: Color,
-    tag: String,
-    onClick: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .size(width = 54.dp, height = 52.dp)
-            .clip(RoundedCornerShape(13.dp))
-            .background(CombatColors.DeepSpace.copy(alpha = if (enabled) 0.84f else 0.45f))
-            .border(
-                width = 1.2.dp,
-                color = if (enabled) accent.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.14f),
-                shape = RoundedCornerShape(13.dp)
-            )
-            .testTag(tag)
-            .pointerInput(enabled) {
-                detectTapGestures { if (enabled) onClick() }
-            },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = if (enabled) accent else CombatColors.SlateMuted.copy(alpha = 0.45f),
-            modifier = Modifier.size(18.dp)
-        )
-        Text(
-            text = label,
-            color = if (enabled) Color.White.copy(alpha = 0.90f) else CombatColors.SlateMuted.copy(alpha = 0.45f),
-            fontSize = 8.sp,
-            fontWeight = FontWeight.Bold,
-            style = MaterialTheme.typography.labelSmall
-        )
-    }
-}
-
-@Composable
-private fun TiltHoldIconButton(
-    icon: ImageVector,
-    contentDesc: String,
-    active: Boolean,
-    activeBg: Color,
-    activeFg: Color,
-    idleBorder: Color,
-    idleFg: Color,
-    tag: String,
-    onPressedChange: (Boolean) -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .size(width = 48.dp, height = 52.dp)
-            .clip(RoundedCornerShape(13.dp))
-            .background(if (active) activeBg else CombatColors.DeepSpace.copy(alpha = 0.82f))
-            .border(
-                width = 1.3.dp,
-                color = if (active) Color.White.copy(alpha = 0.9f) else idleBorder,
-                shape = RoundedCornerShape(13.dp)
-            )
-            .testTag(tag)
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val ev = awaitPointerEvent()
-                        val down = ev.changes.any { it.pressed }
-                        onPressedChange(down)
-                        ev.changes.forEach { it.consume() }
-                    }
-                }
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDesc,
-            tint = if (active) activeFg else idleFg,
-            modifier = Modifier.size(22.dp)
-        )
-    }
-}
-
-@Composable
-private fun TiltHoldButton(
-    label: String,
-    active: Boolean,
-    activeBg: Color,
-    activeText: Color,
-    idleBorder: Color,
-    idleText: Color,
-    widthDp: Int,
-    heightDp: Int,
-    tag: String,
-    onPressedChange: (Boolean) -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .size(width = widthDp.dp, height = heightDp.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (active) activeBg else CombatColors.DeepSpace.copy(alpha = 0.84f))
-            .border(
-                width = 1.5.dp,
-                color = if (active) Color.White.copy(alpha = 0.88f) else idleBorder,
-                shape = RoundedCornerShape(14.dp)
-            )
-            .testTag(tag)
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val ev = awaitPointerEvent()
-                        val down = ev.changes.any { it.pressed }
-                        onPressedChange(down)
-                        ev.changes.forEach { it.consume() }
-                    }
-                }
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            color = if (active) activeText else idleText,
-            style = MaterialTheme.typography.titleMedium,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.ExtraBold
-        )
     }
 }

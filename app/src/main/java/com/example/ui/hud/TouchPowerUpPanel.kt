@@ -30,7 +30,12 @@ import androidx.compose.ui.unit.sp
 import com.example.combatroad.game.Catalog
 import com.example.combatroad.model.PowerUpSlotUi
 import com.example.combatroad.model.PowerUpType
+import com.example.ui.theme.AaaCompactShape
 import com.example.ui.theme.CombatColors
+import com.example.ui.theme.OrbitronFamily
+import com.example.ui.theme.aaaCarbonGlassPanel
+import com.example.ui.theme.aaaGlowHalo
+import com.example.ui.theme.chamferShape
 import kotlin.math.ceil
 
 /**
@@ -78,15 +83,12 @@ fun TouchPowerUpPanel(
         Column(
             modifier = Modifier
                 .size(width = 58.dp, height = 56.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(
-                    if (swapEnabled) CombatColors.DeepSpace.copy(alpha = 0.84f)
-                    else CombatColors.DeepSpace.copy(alpha = 0.42f)
-                )
-                .border(
-                    width = if (swapEnabled) 1.5.dp else 1.dp,
-                    color = if (swapEnabled) Color.White.copy(alpha = 0.58f) else Color.White.copy(alpha = 0.14f),
-                    shape = RoundedCornerShape(14.dp)
+                .aaaCarbonGlassPanel(
+                    accent = if (swapEnabled) Color.White.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.16f),
+                    shape = AaaCompactShape,
+                    baseAlpha = if (swapEnabled) 0.86f else 0.44f,
+                    borderWidth = if (swapEnabled) 1.4.dp else 1.dp,
+                    showCornerTicks = swapEnabled
                 )
                 .testTag("touch_powerup_swap")
                 .pointerInput(swapEnabled) {
@@ -147,29 +149,14 @@ fun TouchPowerUpPanel(
             // Center Main Use Button (USAR)
             Box(
                 modifier = Modifier
-                    .size(width = 66.dp, height = 64.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(
-                        if (activePowerUp != null) {
-                            Brush.verticalGradient(
-                                listOf(
-                                    activeColor.copy(alpha = 0.34f),
-                                    CombatColors.DeepSpace.copy(alpha = 0.88f)
-                                )
-                            )
-                        } else {
-                            Brush.verticalGradient(
-                                listOf(
-                                    CombatColors.DeepSpace.copy(alpha = 0.62f),
-                                    CombatColors.DeepSpace.copy(alpha = 0.48f)
-                                )
-                            )
-                        }
-                    )
-                    .border(
-                        width = if (canUse) 2.2.dp else 1.dp,
-                        color = if (canUse) activeColor else Color.White.copy(alpha = 0.18f),
-                        shape = RoundedCornerShape(16.dp)
+                    .size(width = 68.dp, height = 66.dp)
+                    .aaaGlowHalo(activeColor, alpha = if (canUse) 0.36f else 0f)
+                    .aaaCarbonGlassPanel(
+                        accent = if (canUse) activeColor else Color.White.copy(alpha = 0.22f),
+                        shape = chamferShape(12f, topLeftBottomRightOnly = true),
+                        baseAlpha = if (canUse) 0.90f else 0.56f,
+                        borderWidth = if (canUse) 2.2.dp else 1.dp,
+                        showCornerTicks = true
                     )
                     .testTag("touch_powerup_use")
                     .pointerInput(canUse, activePowerUp) {
@@ -300,13 +287,14 @@ private fun DirectionFireArrowButton(
         modifier = Modifier
             .size(width = 56.dp, height = 48.dp)
             .alpha(if (enabled) 1f else 0.42f)
-            .clip(RoundedCornerShape(13.dp))
-            .background(bgColor)
-            .border(
-                width = if (enabled && isNativeDefault) 2.dp else 1.2.dp,
-                color = borderColor,
-                shape = RoundedCornerShape(13.dp)
+            .aaaCarbonGlassPanel(
+                accent = borderColor,
+                shape = chamferShape(9f),
+                baseAlpha = if (enabled && isNativeDefault) 0.92f else 0.78f,
+                borderWidth = if (enabled && isNativeDefault) 2.dp else 1.2.dp,
+                showCornerTicks = false
             )
+            .then(if (enabled && isNativeDefault) Modifier.background(bgColor, chamferShape(9f)) else Modifier)
             .testTag(testTag)
             .pointerInput(enabled) {
                 detectTapGestures { if (enabled) onClick() }

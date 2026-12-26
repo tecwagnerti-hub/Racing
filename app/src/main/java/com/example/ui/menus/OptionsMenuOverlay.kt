@@ -1,7 +1,15 @@
 package com.example.ui.menus
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,10 +56,13 @@ import com.example.combatroad.game.CheatCodeId
 import com.example.combatroad.model.*
 import com.example.ui.hud.CareerMedalBadge
 import com.example.ui.hud.formatRaceTime
+import com.example.ui.theme.AaaCardShape
+import com.example.ui.theme.AaaCompactShape
 import com.example.ui.theme.CombatColors
 import com.example.ui.theme.InterFamily
 import com.example.ui.theme.OrbitronFamily
 import com.example.ui.theme.RajdhaniFamily
+import com.example.ui.theme.aaaCarbonGlassPanel
 import com.example.combatroad.viewmodel.MenuGamepadAction
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharedFlow
@@ -182,7 +193,20 @@ fun OptionsMenuOverlay(
             val isCompactLayout = maxWidth < 660.dp || maxHeight > maxWidth
 
             val detailPaneContent: @Composable () -> Unit = {
-                Crossfade(targetState = activeTab, label = "options_tab_fade") { tab ->
+                AnimatedContent(
+                    targetState = activeTab,
+                    transitionSpec = {
+                        val forward = targetState.ordinal >= initialState.ordinal
+                        val enterOffset = if (forward) 1 else -1
+                        (fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { enterOffset * it / 8 })
+                            .togetherWith(
+                                fadeOut(tween(170)) +
+                                    slideOutHorizontally(tween(200)) { -enterOffset * it / 10 }
+                            )
+                    },
+                    label = "options_tab_slide"
+                ) { tab ->
                     when (tab) {
                         OptionsTab.GRAPHICS -> GraphicsOptionsPane(
                             settings = graphicsSettings,
@@ -351,8 +375,14 @@ fun OptionsMenuOverlay(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .background(Color(0xCC0A0E15), RoundedCornerShape(14.dp))
-                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
+                            .aaaCarbonGlassPanel(
+                                accent = CombatColors.AmberGold,
+                                shape = AaaCardShape,
+                                baseAlpha = 0.88f,
+                                borderWidth = 1.2.dp,
+                                showTopAccentBar = true,
+                                showCornerTicks = true
+                            )
                             .padding(14.dp)
                     ) {
                         detailPaneContent()
@@ -472,8 +502,14 @@ fun OptionsMenuOverlay(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .background(Color(0xCC0A0E15), RoundedCornerShape(14.dp))
-                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
+                            .aaaCarbonGlassPanel(
+                                accent = CombatColors.AmberGold,
+                                shape = AaaCardShape,
+                                baseAlpha = 0.88f,
+                                borderWidth = 1.2.dp,
+                                showTopAccentBar = true,
+                                showCornerTicks = true
+                            )
                             .padding(18.dp)
                     ) {
                         detailPaneContent()
@@ -1483,17 +1519,29 @@ private fun ControlsOptionsPane(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF0E1624), RoundedCornerShape(12.dp))
-                    .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                    .aaaCarbonGlassPanel(
+                        accent = CombatColors.CyanNeon,
+                        shape = AaaCompactShape,
+                        baseAlpha = 0.86f,
+                        borderWidth = 1.2.dp,
+                        showTopAccentBar = true,
+                        showCornerTicks = true
+                    )
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "SENSOR DE MOVIMENTO",
+                    text = "SENSOR DE MOVIMENTO (GIROSCÓPIO + GESTOS)",
                     color = CombatColors.CyanNeon,
                     fontFamily = OrbitronFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 10.sp
+                )
+                Text(
+                    text = "Gestos na tela: ▲ Frente • ▼ Trás • ◄► Trocar Power-Up • Segurar Direita = Pedal de Freio • Segurar Esquerda = Pedal de Drift",
+                    color = CombatColors.SlateText.copy(alpha = 0.9f),
+                    fontFamily = InterFamily,
+                    fontSize = 10.5.sp
                 )
                 OptionSliderRow(
                     label = "Sensibilidade",

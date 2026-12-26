@@ -23,9 +23,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import com.example.combatroad.model.PowerUpSlotUi
 import com.example.combatroad.model.TouchControlState
+import com.example.ui.theme.AaaRacingPedal
 import com.example.ui.theme.CombatColors
+import com.example.ui.theme.OrbitronFamily
+import com.example.ui.theme.aaaCarbonGlassPanel
+import com.example.ui.theme.chamferShape
 import kotlin.math.hypot
 
 private enum class TouchZoneKind { LEFT, RIGHT, BRAKE, DRIFT }
@@ -154,24 +165,22 @@ fun ScreenTouchZonesOverlay(
         Box(
             modifier = Modifier
                 .align(steerAlignStart)
-                .padding(start = if (compact) 6.dp else 14.dp, bottom = steerBottomPad)
-                .size(circleSize)
-                .background(
-                    CombatColors.DeepSpace.copy(alpha = if (leftOn) 0.50f else 0.25f),
-                    CircleShape
-                )
-                .border(
-                    1.dp,
-                    Color.White.copy(alpha = if (leftOn) 0.65f else 0.18f),
-                    CircleShape
+                .padding(start = if (compact) 8.dp else 16.dp, bottom = steerBottomPad)
+                .size(if (compact) 34.dp else 46.dp)
+                .aaaCarbonGlassPanel(
+                    accent = if (leftOn) CombatColors.CyanNeon else Color.White.copy(alpha = 0.25f),
+                    shape = chamferShape(9f, topLeftBottomRightOnly = false),
+                    baseAlpha = if (leftOn) 0.85f else 0.38f,
+                    borderWidth = if (leftOn) 1.8.dp else 1.dp,
+                    showCornerTicks = leftOn
                 ),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                 contentDescription = "Virar à Esquerda",
-                tint = Color.White.copy(alpha = if (leftOn) 1f else 0.45f),
-                modifier = Modifier.size(if (compact) 18.dp else 24.dp)
+                tint = if (leftOn) CombatColors.CyanNeon else Color.White.copy(alpha = 0.55f),
+                modifier = Modifier.size(if (compact) 20.dp else 26.dp)
             )
         }
 
@@ -179,24 +188,40 @@ fun ScreenTouchZonesOverlay(
         Box(
             modifier = Modifier
                 .align(steerAlignEnd)
-                .padding(end = if (compact) 6.dp else 14.dp, bottom = steerBottomPad)
-                .size(circleSize)
-                .background(
-                    CombatColors.DeepSpace.copy(alpha = if (rightOn) 0.50f else 0.25f),
-                    CircleShape
-                )
-                .border(
-                    1.dp,
-                    Color.White.copy(alpha = if (rightOn) 0.65f else 0.18f),
-                    CircleShape
+                .padding(end = if (compact) 8.dp else 16.dp, bottom = steerBottomPad)
+                .size(if (compact) 34.dp else 46.dp)
+                .aaaCarbonGlassPanel(
+                    accent = if (rightOn) CombatColors.CyanNeon else Color.White.copy(alpha = 0.25f),
+                    shape = chamferShape(9f, topLeftBottomRightOnly = false),
+                    baseAlpha = if (rightOn) 0.85f else 0.38f,
+                    borderWidth = if (rightOn) 1.8.dp else 1.dp,
+                    showCornerTicks = rightOn
                 ),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = "Virar à Direita",
-                tint = Color.White.copy(alpha = if (rightOn) 1f else 0.45f),
-                modifier = Modifier.size(if (compact) 18.dp else 24.dp)
+                tint = if (rightOn) CombatColors.CyanNeon else Color.White.copy(alpha = 0.55f),
+                modifier = Modifier.size(if (compact) 20.dp else 26.dp)
+            )
+        }
+
+        // Semi-transparent Brake pedal feedback in center when braking
+        AnimatedVisibility(
+            visible = showBrakeControl && brakeOn,
+            enter = fadeIn(tween(80)) + scaleIn(spring(dampingRatio = 0.65f, stiffness = 900f), initialScale = 0.82f),
+            exit = fadeOut(tween(150)) + scaleOut(tween(140), targetScale = 0.88f),
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(bottom = if (compact) 60.dp else 80.dp)
+        ) {
+            AaaRacingPedal(
+                label = "FREIO",
+                accent = CombatColors.RoseAlert,
+                pressed = true,
+                semiTransparent = true,
+                modifier = Modifier.size(width = 96.dp, height = 128.dp)
             )
         }
 
@@ -207,24 +232,43 @@ fun ScreenTouchZonesOverlay(
                     .align(Alignment.TopCenter)
                     .padding(top = if (compact) 28.dp else 54.dp)
                     .background(
-                        CombatColors.DeepSpace.copy(alpha = if (brakeOn) 0.58f else 0.26f),
-                        RoundedCornerShape(6.dp)
+                        if (brakeOn) CombatColors.RoseAlert.copy(alpha = 0.72f) else CombatColors.DeepSpace.copy(alpha = 0.32f),
+                        chamferShape(6f)
                     )
                     .border(
                         1.dp,
-                        Color.White.copy(alpha = if (brakeOn) 0.65f else 0.14f),
-                        RoundedCornerShape(6.dp)
+                        if (brakeOn) Color.White.copy(alpha = 0.8f) else Color.White.copy(alpha = 0.16f),
+                        chamferShape(6f)
                     )
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                    .padding(horizontal = 10.dp, vertical = 2.dp)
             ) {
                 Text(
                     text = "FREAR",
                     color = Color.White.copy(alpha = if (brakeOn) 1f else 0.45f),
-                    fontSize = if (compact) 8.sp else 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.labelSmall
+                    fontFamily = OrbitronFamily,
+                    fontSize = if (compact) 7.5.sp else 9.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
+        }
+
+        // Semi-transparent Drift pedal feedback when drifting
+        AnimatedVisibility(
+            visible = showDriftControl && driftOn,
+            enter = fadeIn(tween(80)) + scaleIn(spring(dampingRatio = 0.65f, stiffness = 900f), initialScale = 0.82f),
+            exit = fadeOut(tween(150)) + scaleOut(tween(140), targetScale = 0.88f),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = if (compact) 30.dp else 44.dp)
+        ) {
+            AaaRacingPedal(
+                label = "DRIFT",
+                accent = CombatColors.AmberGold,
+                pressed = true,
+                semiTransparent = true,
+                tiltDeg = -4f,
+                modifier = Modifier.size(width = 96.dp, height = 126.dp)
+            )
         }
 
         // Bottom Center Drift chip
@@ -234,22 +278,22 @@ fun ScreenTouchZonesOverlay(
                     .align(Alignment.BottomCenter)
                     .padding(bottom = if (compact) 6.dp else 14.dp)
                     .background(
-                        CombatColors.DeepSpace.copy(alpha = if (driftOn) 0.58f else 0.26f),
-                        RoundedCornerShape(6.dp)
+                        if (driftOn) CombatColors.AmberGold.copy(alpha = 0.78f) else CombatColors.DeepSpace.copy(alpha = 0.32f),
+                        chamferShape(6f)
                     )
                     .border(
                         1.dp,
-                        Color.White.copy(alpha = if (driftOn) 0.65f else 0.14f),
-                        RoundedCornerShape(6.dp)
+                        if (driftOn) Color.White.copy(alpha = 0.8f) else Color.White.copy(alpha = 0.16f),
+                        chamferShape(6f)
                     )
-                    .padding(horizontal = 10.dp, vertical = 3.dp)
+                    .padding(horizontal = 12.dp, vertical = 3.dp)
             ) {
                 Text(
                     text = "DRIFT",
-                    color = Color.White.copy(alpha = if (driftOn) 1f else 0.45f),
-                    fontSize = if (compact) 8.sp else 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.labelSmall
+                    color = if (driftOn) CombatColors.DeepSpace else Color.White.copy(alpha = 0.45f),
+                    fontFamily = OrbitronFamily,
+                    fontSize = if (compact) 7.5.sp else 9.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
         }
