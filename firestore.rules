@@ -1,0 +1,192 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidBoundedStringList(lst, maxLen) {
+      return lst is list &&
+             lst.size() <= maxLen &&
+             (lst.size() == 0 || (lst[0] is string && lst[0].size() <= 80));
+    }
+
+    function isValidMapSize(m, maxLen) {
+      return m is map && m.size() <= maxLen;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.totalRaces is int && data.totalRaces >= 0 && data.totalRaces <= 1000000 &&
+             data.totalWins is int && data.totalWins >= 0 && data.totalWins <= 1000000 &&
+             data.careerPoints is int && data.careerPoints >= 0 && data.careerPoints <= 10000000 &&
+             data.cashBalance is int && data.cashBalance >= 0 && data.cashBalance <= 100000000 &&
+             data.cheatPassPurchased is bool &&
+             isValidBoundedStringList(data.unlockedCarIds, 150) &&
+             isValidBoundedStringList(data.revealedCarIds, 150) &&
+             isValidBoundedStringList(data.unlockedCheats, 50) &&
+             isValidBoundedStringList(data.purchasedBundleIds, 50) &&
+             isValidMapSize(data.bestStarsByTrack, 60) &&
+             isValidMapSize(data.careerMedalsByTrack, 60) &&
+             isValidMapSize(data.selectedPalettesByCar, 150) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTrackRecord(data, userId, trackId) {
+      return data.userId is string && data.userId == userId &&
+             data.trackId is string && data.trackId == trackId &&
+             data.trackId.size() >= 1 && data.trackId.size() <= 80 &&
+             (data.timeSec is int || data.timeSec is float) &&
+             data.timeSec > 0 && data.timeSec <= 3600 &&
+             data.carName is string && data.carName.size() >= 1 && data.carName.size() <= 80 &&
+             data.stars is int && data.stars >= 0 && data.stars <= 3 &&
+             data.medal is string && data.medal in ['none', 'bronze', 'silver', 'gold'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // Owner-only career backup document (no cross-user reads, no listing)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().keys().hasAll([
+                         'userId',
+                         'displayName',
+                         'totalRaces',
+                         'totalWins',
+                         'careerPoints',
+                         'cashBalance',
+                         'cheatPassPurchased',
+                         'unlockedCarIds',
+                         'revealedCarIds',
+                         'unlockedCheats',
+                         'purchasedBundleIds',
+                         'bestStarsByTrack',
+                         'careerMedalsByTrack',
+                         'selectedPalettesByCar',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId',
+                         'displayName',
+                         'totalRaces',
+                         'totalWins',
+                         'careerPoints',
+                         'cashBalance',
+                         'cheatPassPurchased',
+                         'unlockedCarIds',
+                         'revealedCarIds',
+                         'unlockedCheats',
+                         'purchasedBundleIds',
+                         'bestStarsByTrack',
+                         'careerMedalsByTrack',
+                         'selectedPalettesByCar',
+                         'createdAt',
+                         'updatedAt'
+                       ]);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName',
+                         'totalRaces',
+                         'totalWins',
+                         'careerPoints',
+                         'cashBalance',
+                         'cheatPassPurchased',
+                         'unlockedCarIds',
+                         'revealedCarIds',
+                         'unlockedCheats',
+                         'purchasedBundleIds',
+                         'bestStarsByTrack',
+                         'careerMedalsByTrack',
+                         'selectedPalettesByCar',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Owner-only track lap records subcollection
+      match /records/{trackId} {
+        allow get: if isOwner(userId) && isValidId(trackId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(trackId) &&
+                         isValidTrackRecord(incoming(), userId, trackId) &&
+                         incoming().keys().hasAll([
+                           'userId',
+                           'trackId',
+                           'timeSec',
+                           'carName',
+                           'stars',
+                           'medal',
+                           'createdAt',
+                           'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId',
+                           'trackId',
+                           'timeSec',
+                           'carName',
+                           'stars',
+                           'medal',
+                           'createdAt',
+                           'updatedAt'
+                         ]);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(trackId) &&
+                         isValidTrackRecord(incoming(), userId, trackId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().trackId == existing().trackId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'timeSec',
+                           'carName',
+                           'stars',
+                           'medal',
+                           'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(trackId);
+      }
+    }
+  }
+}

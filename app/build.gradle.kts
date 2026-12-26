@@ -86,6 +86,13 @@ dependencies {
   implementation(libs.androidx.compose.material.icons.extended)
   implementation(libs.kotlinx.coroutines.android)
 
+  implementation(platform(libs.firebase.bom))
+  implementation(libs.firebase.firestore)
+  implementation(libs.firebase.auth)
+  implementation(libs.androidx.credentials)
+  implementation(libs.androidx.credentials.play.services)
+  implementation(libs.googleid)
+
   testImplementation(libs.junit)
   debugImplementation(libs.androidx.compose.ui.tooling)
 }

@@ -60,11 +60,16 @@ import com.example.combatroad.model.RaceMode
 import com.example.combatroad.util.CrashReporter
 import com.example.combatroad.viewmodel.GameViewModel
 import com.example.combatroad.viewmodel.GamepadNavDirection
+import androidx.credentials.CredentialManager
+import com.example.combatroad.firebase.attemptAutoSignIn
 import com.example.ui.hud.LanNetworkPingBadge
 import com.example.ui.hud.RacingHudOverlay
 import com.example.ui.hud.SplitScreenHudOverlay
 import com.example.ui.menus.*
 import com.example.ui.theme.CombatRoadTheme
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.auth
 import kotlin.math.abs
 
 class MainActivity : ComponentActivity() {
@@ -256,6 +261,27 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     var lastCrashReport by remember { mutableStateOf(CrashReporter.consumeLastCrash(context)) }
+    val appScope = rememberCoroutineScope()
+    val credentialManager = remember(context) { CredentialManager.create(context) }
+    var currentFirebaseUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+
+    DisposableEffect(Unit) {
+        val listener = FirebaseAuth.AuthStateListener { auth ->
+            currentFirebaseUser = auth.currentUser
+        }
+        Firebase.auth.addAuthStateListener(listener)
+        onDispose { Firebase.auth.removeAuthStateListener(listener) }
+    }
+
+    LaunchedEffect(Unit) {
+        attemptAutoSignIn(
+            context = context,
+            credentialManager = credentialManager,
+            onAuthSuccess = { currentFirebaseUser = Firebase.auth.currentUser },
+            onUnauthenticated = {},
+            scope = appScope
+        )
+    }
 
     LaunchedEffect(viewModel, focusManager) {
         viewModel.gamepadFocusEvents.collect { dir ->
@@ -380,6 +406,8 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                                 onOpenLan = { viewModel.openLanMode() },
                                 onOpenStore = { viewModel.setMenuStep(MenuStep.STORE) },
                                 onOpenOptions = { viewModel.setMenuStep(MenuStep.OPTIONS) },
+                                onOpenCloud = { viewModel.setMenuStep(MenuStep.CLOUD) },
+                                isCloudSignedIn = currentFirebaseUser != null,
                                 onDismissCheat = { viewModel.dismissCheatNotice() }
                             )
                         }
@@ -537,6 +565,13 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                                 onApplyCheatCode = { code -> viewModel.applyCheatCode(code) },
                                 onBack = { viewModel.setMenuStep(MenuStep.TITLE) },
                                 onQuickStart = { viewModel.startQuickRace() }
+                            )
+                        }
+                        MenuStep.CLOUD -> {
+                            CloudSyncOverlay(
+                                localCareer = uiState.careerRecords,
+                                onApplyMergedCareer = { merged -> viewModel.applyCloudCareerRecords(merged) },
+                                onBack = { viewModel.setMenuStep(MenuStep.TITLE) }
                             )
                         }
                     }

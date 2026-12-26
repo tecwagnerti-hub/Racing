@@ -106,7 +106,8 @@ enum class MenuStep {
     LAN_LOBBY,
     RECORDS,
     OPTIONS,
-    STORE
+    STORE,
+    CLOUD
 }
 
 enum class GamePhase {

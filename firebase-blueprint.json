@@ -1,0 +1,161 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated player's cloud career backup and progress summary.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the profile owner."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Player display name (1 to 60 characters)."
+        },
+        "totalRaces": {
+          "type": "integer",
+          "description": "Total completed races."
+        },
+        "totalWins": {
+          "type": "integer",
+          "description": "Total first-place victories."
+        },
+        "careerPoints": {
+          "type": "integer",
+          "description": "Accumulated career points."
+        },
+        "cashBalance": {
+          "type": "integer",
+          "description": "Accumulated store cash balance."
+        },
+        "cheatPassPurchased": {
+          "type": "boolean",
+          "description": "Whether the cheat pass is unlocked."
+        },
+        "unlockedCarIds": {
+          "type": "array",
+          "description": "List of unlocked car IDs (up to 150)."
+        },
+        "revealedCarIds": {
+          "type": "array",
+          "description": "List of revealed car IDs (up to 150)."
+        },
+        "unlockedCheats": {
+          "type": "array",
+          "description": "List of unlocked cheat codes (up to 50)."
+        },
+        "purchasedBundleIds": {
+          "type": "array",
+          "description": "List of purchased store bundle IDs (up to 50)."
+        },
+        "bestStarsByTrack": {
+          "type": "object",
+          "description": "Map of trackId to best star rating (0 to 3)."
+        },
+        "careerMedalsByTrack": {
+          "type": "object",
+          "description": "Map of trackId to medal id (none, bronze, silver, gold)."
+        },
+        "selectedPalettesByCar": {
+          "type": "object",
+          "description": "Map of carId to chosen paint palette id."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on every write via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "totalRaces",
+        "totalWins",
+        "careerPoints",
+        "cashBalance",
+        "cheatPassPurchased",
+        "unlockedCarIds",
+        "revealedCarIds",
+        "unlockedCheats",
+        "purchasedBundleIds",
+        "bestStarsByTrack",
+        "careerMedalsByTrack",
+        "selectedPalettesByCar",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TrackRecord": {
+      "title": "TrackRecord",
+      "description": "Owner-scoped best lap time, medal, and stars for a specific track.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the record owner."
+        },
+        "trackId": {
+          "type": "string",
+          "description": "Track identifier matching the document ID."
+        },
+        "timeSec": {
+          "type": "number",
+          "description": "Best lap or run time in seconds (0 < timeSec <= 3600)."
+        },
+        "carName": {
+          "type": "string",
+          "description": "Name of the car used to set the record (1 to 80 characters)."
+        },
+        "stars": {
+          "type": "integer",
+          "description": "Best star rating achieved on this track (0 to 3)."
+        },
+        "medal": {
+          "type": "string",
+          "enum": ["none", "bronze", "silver", "gold"],
+          "description": "Best career medal achieved on this track."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on every write via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "trackId",
+        "timeSec",
+        "carName",
+        "stars",
+        "medal",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private owner-only career save document for each authenticated player."
+    },
+    "/users/{userId}/records/{trackId}": {
+      "schema": {
+        "$ref": "#/entities/TrackRecord"
+      },
+      "description": "Private owner-only best lap records per track."
+    }
+  }
+}

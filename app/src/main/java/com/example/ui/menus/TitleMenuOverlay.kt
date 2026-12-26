@@ -7,9 +7,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SportsEsports
@@ -72,6 +76,8 @@ fun TitleMenuOverlay(
     onOpenLan: () -> Unit = {},
     onOpenStore: () -> Unit,
     onOpenOptions: () -> Unit,
+    onOpenCloud: () -> Unit = {},
+    isCloudSignedIn: Boolean = false,
     onDismissCheat: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -247,6 +253,53 @@ fun TitleMenuOverlay(
         }
 
         // Bottom-Right minimalist car signature (masked if unrevealed)
+        // Top-right Google Cloud Sync pill (non-blocking, preserves offline play)
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .statusBarsPadding()
+                .padding(top = 12.dp, end = 22.dp)
+                .defaultMinSize(minHeight = 48.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(
+                    if (isCloudSignedIn) Color(0xCC06281E) else Color(0xC80A0E15)
+                )
+                .border(
+                    width = 1.dp,
+                    color = if (isCloudSignedIn) CombatColors.EmeraldGo.copy(alpha = 0.7f) else CombatColors.CyanNeon.copy(alpha = 0.45f),
+                    shape = RoundedCornerShape(12.dp)
+                )
+                .clickable(onClick = onOpenCloud)
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .testTag("title_cloud_button"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Icon(
+                imageVector = if (isCloudSignedIn) Icons.Filled.CloudDone else Icons.Filled.CloudOff,
+                contentDescription = "Nuvem e conta Google",
+                tint = if (isCloudSignedIn) CombatColors.EmeraldGo else CombatColors.CyanNeon,
+                modifier = Modifier.size(18.dp)
+            )
+            Column {
+                Text(
+                    text = if (isCloudSignedIn) "NUVEM ATIVA" else "CONTA GOOGLE",
+                    color = Color.White,
+                    fontFamily = OrbitronFamily,
+                    fontSize = 8.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.7.sp
+                )
+                Text(
+                    text = if (isCloudSignedIn) "Sincronizar backup" else "Salvar progresso",
+                    color = if (isCloudSignedIn) CombatColors.EmeraldGo else CombatColors.SlateMuted,
+                    fontFamily = RajdhaniFamily,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+
         Column(
             modifier = Modifier
                 .align(Alignment.BottomEnd)

@@ -532,6 +532,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         syncShowcaseToSelectedCar()
     }
 
+    fun applyCloudCareerRecords(merged: CareerRecords) {
+        storage.save(merged)
+        _uiState.update { it.copy(careerRecords = merged) }
+        syncShowcaseToSelectedCar()
+    }
+
     fun selectTrack(trackId: String) {
         val spec = Catalog.findTrackById(trackId)
         val built = TrackMath.buildTrackData(
@@ -1746,6 +1752,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         KeyEvent.KEYCODE_BUTTON_L1 -> { _menuGamepadActions.tryEmit(MenuGamepadAction.TAB_PREV); return true }
                         KeyEvent.KEYCODE_BUTTON_R1 -> { _menuGamepadActions.tryEmit(MenuGamepadAction.TAB_NEXT); return true }
                         KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_ESCAPE -> { returnToHub(); return true }
+                        else -> return false
+                    }
+                }
+                MenuStep.CLOUD -> {
+                    when (keyCode) {
+                        KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_ESCAPE -> { setMenuStep(MenuStep.TITLE); return true }
                         else -> return false
                     }
                 }
