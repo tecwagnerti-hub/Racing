@@ -252,6 +252,7 @@ class CareerStorage(context: Context) {
         val savedQuality = prefs.getString(KEY_GFX_QUALITY, null)
         val savedAa = prefs.getString(KEY_GFX_AA, null)
         val showFps = prefs.getBoolean(KEY_GFX_SHOW_FPS, false)
+        val portraitMode = prefs.getBoolean(KEY_GFX_PORTRAIT, false)
         val quality = if (savedQuality != null) {
             GraphicsQuality.fromId(savedQuality)
         } else {
@@ -262,7 +263,7 @@ class CareerStorage(context: Context) {
         } else {
             quality.defaultAa
         }
-        return GraphicsSettings(quality = quality, antiAliasing = aa, showFps = showFps)
+        return GraphicsSettings(quality = quality, antiAliasing = aa, showFps = showFps, portraitMode = portraitMode)
     }
 
     fun saveGraphicsSettings(settings: GraphicsSettings) {
@@ -270,6 +271,7 @@ class CareerStorage(context: Context) {
             .putString(KEY_GFX_QUALITY, settings.quality.id)
             .putString(KEY_GFX_AA, settings.antiAliasing.id)
             .putBoolean(KEY_GFX_SHOW_FPS, settings.showFps)
+            .putBoolean(KEY_GFX_PORTRAIT, settings.portraitMode)
             .apply()
     }
 
@@ -355,6 +357,7 @@ class CareerStorage(context: Context) {
         private const val KEY_GFX_QUALITY = "gfx_quality_v1"
         private const val KEY_GFX_AA = "gfx_aa_v1"
         private const val KEY_GFX_SHOW_FPS = "gfx_show_fps_v1"
+        private const val KEY_GFX_PORTRAIT = "gfx_portrait_v1"
         private const val KEY_CODES_UNLOCKED = "credits_codes_unlocked_v1"
         private const val KEY_AUDIO_MENU_MUSIC = "audio_menu_music_v2"
         private const val KEY_AUDIO_POWERUP_PACK = "audio_powerup_pack_v2"

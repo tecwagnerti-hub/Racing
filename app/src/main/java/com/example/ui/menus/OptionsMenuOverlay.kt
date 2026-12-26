@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -94,6 +95,7 @@ fun OptionsMenuOverlay(
     onSelectQuality: (GraphicsQuality) -> Unit,
     onSelectAntiAliasing: (AntiAliasingMode) -> Unit,
     onToggleShowFps: () -> Unit,
+    onTogglePortraitMode: () -> Unit = {},
     onMusicVolumeChange: (Float) -> Unit,
     onSfxVolumeChange: (Float) -> Unit,
     onToggleMusicMute: () -> Unit,
@@ -160,132 +162,14 @@ fun OptionsMenuOverlay(
                 }
         )
 
-        Row(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .safeDrawingPadding()
-                .padding(horizontal = 22.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            // Left Need for Speed Most Wanted-style vertical selector
-            Column(
-                modifier = Modifier
-                    .widthIn(min = 200.dp, max = 238.dp)
-                    .fillMaxHeight()
-            ) {
-                Text(
-                    text = "OPÇÕES",
-                    color = Color.White,
-                    fontFamily = RajdhaniFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 24.sp,
-                    letterSpacing = 3.sp
-                )
-                Box(
-                    modifier = Modifier
-                        .padding(top = 2.dp, bottom = 10.dp)
-                        .width(46.dp)
-                        .height(2.5.dp)
-                        .background(CombatColors.AmberGold)
-                )
+            val isCompactLayout = maxWidth < 660.dp || maxHeight > maxWidth
 
-                // Scrollable list of option tabs so nothing clips on compact landscape phones
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    OptionRowItem(
-                        tab = OptionsTab.GRAPHICS,
-                        selected = activeTab == OptionsTab.GRAPHICS,
-                        modifier = Modifier.focusRequester(initialTabFocus)
-                    ) {
-                        activeTab = OptionsTab.GRAPHICS
-                    }
-                    OptionRowItem(OptionsTab.SOUND, activeTab == OptionsTab.SOUND) {
-                        activeTab = OptionsTab.SOUND
-                    }
-                    OptionRowItem(OptionsTab.CONTROLS, activeTab == OptionsTab.CONTROLS) {
-                        activeTab = OptionsTab.CONTROLS
-                    }
-                    OptionRowItem(OptionsTab.RECORDS, activeTab == OptionsTab.RECORDS) {
-                        activeTab = OptionsTab.RECORDS
-                    }
-                    OptionRowItem(OptionsTab.CREDITS, activeTab == OptionsTab.CREDITS) {
-                        activeTab = OptionsTab.CREDITS
-                    }
-
-                    // Hidden option strictly positioned BETWEEN Créditos and Voltar once unlocked
-                    if (codesUnlocked) {
-                        OptionRowItem(
-                            tab = OptionsTab.CODES,
-                            selected = activeTab == OptionsTab.CODES,
-                            accent = CombatColors.AmberGold
-                        ) {
-                            activeTab = OptionsTab.CODES
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Pinned Voltar button — always visible regardless of screen height or Códigos unlock
-                var backFocused by remember { mutableStateOf(false) }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .onFocusChanged { backFocused = it.isFocused }
-                        .clip(OptionSlantShape)
-                        .background(if (backFocused) CombatColors.AmberGold else Color(0xE01A2230))
-                        .border(
-                            width = if (backFocused) 2.5.dp else 1.dp,
-                            color = if (backFocused) Color.White else Color.White.copy(alpha = 0.2f),
-                            shape = OptionSlantShape
-                        )
-                        .clickable(onClick = onBack)
-                        .padding(horizontal = 18.dp)
-                        .testTag("options_back_button"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Voltar",
-                        tint = CombatColors.AmberGold,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = "VOLTAR",
-                        color = Color.White,
-                        fontFamily = RajdhaniFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        letterSpacing = 1.4.sp
-                    )
-                }
-                Text(
-                    text = "L1/R1 ABAS  ·  ▲▼◄► NAVEGAR / AJUSTAR  ·  A OK  ·  B VOLTAR",
-                    color = CombatColors.SlateMuted.copy(alpha = 0.85f),
-                    fontFamily = OrbitronFamily,
-                    fontSize = 8.sp,
-                    letterSpacing = 0.6.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 6.dp)
-                )
-            }
-
-            // Right sleek detail pane
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .background(Color(0xCC0A0E15), RoundedCornerShape(14.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
-                    .padding(18.dp)
-            ) {
+            val detailPaneContent: @Composable () -> Unit = {
                 Crossfade(targetState = activeTab, label = "options_tab_fade") { tab ->
                     when (tab) {
                         OptionsTab.GRAPHICS -> GraphicsOptionsPane(
@@ -294,7 +178,8 @@ fun OptionsMenuOverlay(
                             currentFps = currentFps,
                             onSelectQuality = onSelectQuality,
                             onSelectAntiAliasing = onSelectAntiAliasing,
-                            onToggleShowFps = onToggleShowFps
+                            onToggleShowFps = onToggleShowFps,
+                            onTogglePortraitMode = onTogglePortraitMode
                         )
                         OptionsTab.SOUND -> SoundOptionsPane(
                             musicVolume = musicVolume,
@@ -332,6 +217,241 @@ fun OptionsMenuOverlay(
                             cheatNotice = cheatNotice,
                             onApplyCheatCode = onApplyCheatCode
                         )
+                    }
+                }
+            }
+
+            if (isCompactLayout) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = "OPÇÕES",
+                                color = Color.White,
+                                fontFamily = RajdhaniFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 22.sp,
+                                letterSpacing = 2.6.sp
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .width(40.dp)
+                                    .height(2.5.dp)
+                                    .background(CombatColors.AmberGold)
+                            )
+                        }
+                        Row(
+                            modifier = Modifier
+                                .height(48.dp)
+                                .clip(OptionSlantShape)
+                                .background(Color(0xE01A2230))
+                                .border(1.dp, Color.White.copy(alpha = 0.22f), OptionSlantShape)
+                                .clickable(onClick = onBack)
+                                .padding(horizontal = 16.dp)
+                                .testTag("options_back_button"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Voltar",
+                                tint = CombatColors.AmberGold,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "VOLTAR",
+                                color = Color.White,
+                                fontFamily = RajdhaniFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                letterSpacing = 1.1.sp
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        val visibleTabs = if (codesUnlocked) OptionsTab.entries else OptionsTab.entries.filter { it != OptionsTab.CODES }
+                        visibleTabs.forEach { tab ->
+                            val selected = activeTab == tab
+                            val accent = if (tab == OptionsTab.CODES) CombatColors.AmberGold else CombatColors.AmberGold
+                            Row(
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (selected) accent else Color(0xC80A0E15))
+                                    .border(
+                                        width = if (selected) 1.5.dp else 1.dp,
+                                        color = if (selected) Color.White else Color.White.copy(alpha = 0.16f),
+                                        shape = RoundedCornerShape(10.dp)
+                                    )
+                                    .clickable { activeTab = tab }
+                                    .padding(horizontal = 12.dp)
+                                    .testTag("options_tab_${tab.name.lowercase()}"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = tab.icon,
+                                    contentDescription = tab.label,
+                                    tint = if (selected) Color(0xFF06080C) else accent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = tab.label,
+                                    color = if (selected) Color(0xFF06080C) else Color.White,
+                                    fontFamily = RajdhaniFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .background(Color(0xCC0A0E15), RoundedCornerShape(14.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
+                            .padding(14.dp)
+                    ) {
+                        detailPaneContent()
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 22.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp)
+                ) {
+                    // Left Need for Speed Most Wanted-style vertical selector
+                    Column(
+                        modifier = Modifier
+                            .widthIn(min = 200.dp, max = 238.dp)
+                            .fillMaxHeight()
+                    ) {
+                        Text(
+                            text = "OPÇÕES",
+                            color = Color.White,
+                            fontFamily = RajdhaniFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 24.sp,
+                            letterSpacing = 3.sp
+                        )
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 2.dp, bottom = 10.dp)
+                                .width(46.dp)
+                                .height(2.5.dp)
+                                .background(CombatColors.AmberGold)
+                        )
+
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            OptionRowItem(
+                                tab = OptionsTab.GRAPHICS,
+                                selected = activeTab == OptionsTab.GRAPHICS,
+                                modifier = Modifier.focusRequester(initialTabFocus)
+                            ) { activeTab = OptionsTab.GRAPHICS }
+                            OptionRowItem(OptionsTab.SOUND, activeTab == OptionsTab.SOUND) {
+                                activeTab = OptionsTab.SOUND
+                            }
+                            OptionRowItem(OptionsTab.CONTROLS, activeTab == OptionsTab.CONTROLS) {
+                                activeTab = OptionsTab.CONTROLS
+                            }
+                            OptionRowItem(OptionsTab.RECORDS, activeTab == OptionsTab.RECORDS) {
+                                activeTab = OptionsTab.RECORDS
+                            }
+                            OptionRowItem(OptionsTab.CREDITS, activeTab == OptionsTab.CREDITS) {
+                                activeTab = OptionsTab.CREDITS
+                            }
+                            if (codesUnlocked) {
+                                OptionRowItem(
+                                    tab = OptionsTab.CODES,
+                                    selected = activeTab == OptionsTab.CODES,
+                                    accent = CombatColors.AmberGold
+                                ) { activeTab = OptionsTab.CODES }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        var backFocused by remember { mutableStateOf(false) }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .onFocusChanged { backFocused = it.isFocused }
+                                .clip(OptionSlantShape)
+                                .background(if (backFocused) CombatColors.AmberGold else Color(0xE01A2230))
+                                .border(
+                                    width = if (backFocused) 2.5.dp else 1.dp,
+                                    color = if (backFocused) Color.White else Color.White.copy(alpha = 0.2f),
+                                    shape = OptionSlantShape
+                                )
+                                .clickable(onClick = onBack)
+                                .padding(horizontal = 18.dp)
+                                .testTag("options_back_button"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Voltar",
+                                tint = CombatColors.AmberGold,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "VOLTAR",
+                                color = Color.White,
+                                fontFamily = RajdhaniFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                letterSpacing = 1.4.sp
+                            )
+                        }
+                        Text(
+                            text = "L1/R1 ABAS  ·  ▲▼◄► NAVEGAR / AJUSTAR  ·  A OK  ·  B VOLTAR",
+                            color = CombatColors.SlateMuted.copy(alpha = 0.85f),
+                            fontFamily = OrbitronFamily,
+                            fontSize = 8.sp,
+                            letterSpacing = 0.6.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
+                    }
+
+                    // Right sleek detail pane
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .background(Color(0xCC0A0E15), RoundedCornerShape(14.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
+                            .padding(18.dp)
+                    ) {
+                        detailPaneContent()
                     }
                 }
             }
@@ -432,7 +552,8 @@ private fun GraphicsOptionsPane(
     currentFps: Int,
     onSelectQuality: (GraphicsQuality) -> Unit,
     onSelectAntiAliasing: (AntiAliasingMode) -> Unit,
-    onToggleShowFps: () -> Unit
+    onToggleShowFps: () -> Unit,
+    onTogglePortraitMode: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -617,6 +738,13 @@ private fun GraphicsOptionsPane(
             checked = settings.showFps,
             onToggle = onToggleShowFps,
             tag = "options_fps_toggle"
+        )
+
+        OptionToggleRow(
+            label = "Modo Retrato (Tela em Pé)",
+            checked = settings.portraitMode,
+            onToggle = onTogglePortraitMode,
+            tag = "options_portrait_mode_toggle"
         )
     }
 }

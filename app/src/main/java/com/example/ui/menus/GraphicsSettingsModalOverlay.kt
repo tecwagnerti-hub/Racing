@@ -48,6 +48,7 @@ fun GraphicsSettingsModalOverlay(
     onSelectQuality: (GraphicsQuality) -> Unit,
     onSelectAntiAliasing: (AntiAliasingMode) -> Unit,
     onToggleShowFps: () -> Unit,
+    onTogglePortraitMode: () -> Unit = {},
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -399,6 +400,79 @@ fun GraphicsSettingsModalOverlay(
                 Text(
                     text = if (settings.showFps) "ON" else "OFF",
                     color = if (settings.showFps) CombatColors.EmeraldGo else CombatColors.SlateMuted,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
+
+            // Portrait Mode (Tela em Pé) toggle
+            var portraitFocused by remember { mutableStateOf(false) }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .onFocusChanged { portraitFocused = it.isFocused }
+                    .onPreviewKeyEvent { ev ->
+                        if (ev.type == KeyEventType.KeyDown &&
+                            (ev.key == Key.DirectionLeft || ev.key == Key.DirectionRight)
+                        ) {
+                            onTogglePortraitMode()
+                            true
+                        } else false
+                    }
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        when {
+                            portraitFocused -> CombatColors.CyanNeon.copy(alpha = 0.28f)
+                            settings.portraitMode -> CombatColors.CyanNeon.copy(alpha = 0.14f)
+                            else -> CombatColors.PanelCard
+                        }
+                    )
+                    .border(
+                        width = if (portraitFocused) 2.5.dp else 1.dp,
+                        color = when {
+                            portraitFocused -> Color.White
+                            settings.portraitMode -> CombatColors.CyanNeon.copy(alpha = 0.5f)
+                            else -> Color.White.copy(alpha = 0.12f)
+                        },
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    .clickable(onClick = onTogglePortraitMode)
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .testTag("gfx_portrait_mode_toggle"),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.ScreenRotation,
+                        contentDescription = null,
+                        tint = if (settings.portraitMode) CombatColors.CyanNeon else CombatColors.SlateMuted,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Column {
+                        Text(
+                            text = "Modo Retrato (Tela em Pé)",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = if (settings.portraitMode) "Vertical ativado" else "Horizontal (padrão)",
+                            color = CombatColors.SlateMuted,
+                            fontSize = 10.sp,
+                            maxLines = 1
+                        )
+                    }
+                }
+                Text(
+                    text = if (settings.portraitMode) "ON" else "OFF",
+                    color = if (settings.portraitMode) CombatColors.CyanNeon else CombatColors.SlateMuted,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.ExtraBold
                 )

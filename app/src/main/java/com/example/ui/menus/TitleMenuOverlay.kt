@@ -86,11 +86,13 @@ fun TitleMenuOverlay(
     }
     val codename = selectedCar.codename.ifBlank { selectedCar.tagline }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .testTag("title_menu_overlay")
     ) {
+        val isCompactWindow = maxWidth < 600.dp || maxHeight > maxWidth
+
         // Free drag area to orbit the 3D Skyline garage showcase
         Box(
             modifier = Modifier
@@ -107,8 +109,10 @@ fun TitleMenuOverlay(
         Box(
             modifier = Modifier
                 .fillMaxHeight()
-                .widthIn(min = 240.dp, max = 340.dp)
-                .fillMaxWidth(0.38f)
+                .then(
+                    if (isCompactWindow) Modifier.fillMaxWidth(0.92f)
+                    else Modifier.widthIn(min = 240.dp, max = 340.dp).fillMaxWidth(0.38f)
+                )
                 .background(
                     Brush.horizontalGradient(
                         listOf(
@@ -123,12 +127,20 @@ fun TitleMenuOverlay(
         // Left sleek vertical racing menu
         Column(
             modifier = Modifier
-                .align(Alignment.CenterStart)
+                .align(if (isCompactWindow) Alignment.BottomStart else Alignment.CenterStart)
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 26.dp, top = 8.dp, bottom = 8.dp)
-                .widthIn(min = 220.dp, max = 268.dp),
+                .padding(
+                    start = if (isCompactWindow) 16.dp else 26.dp,
+                    end = if (isCompactWindow) 16.dp else 0.dp,
+                    top = if (isCompactWindow) 68.dp else 8.dp,
+                    bottom = if (isCompactWindow) 16.dp else 8.dp
+                )
+                .then(
+                    if (isCompactWindow) Modifier.fillMaxWidth().widthIn(max = 360.dp)
+                    else Modifier.widthIn(min = 220.dp, max = 268.dp)
+                ),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             // Minimal wordmark
@@ -138,8 +150,10 @@ fun TitleMenuOverlay(
                     color = Color.White,
                     fontFamily = RajdhaniFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 30.sp,
-                    letterSpacing = 3.2.sp
+                    fontSize = if (isCompactWindow) 26.sp else 30.sp,
+                    letterSpacing = 3.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -192,11 +206,11 @@ fun TitleMenuOverlay(
             )
 
             MwMenuItem(
-                label = "REDE LOCAL",
+                label = "REDE / ONLINE",
                 icon = Icons.Filled.Wifi,
                 accent = CombatColors.CyanNeon,
                 tag = "title_lan_button",
-                badge = "WI-FI",
+                badge = "P2P",
                 isSelected = focusedIndex == 3,
                 onClick = { onFocusedIndexChange(3); onOpenLan() }
             )
@@ -252,13 +266,12 @@ fun TitleMenuOverlay(
             }
         }
 
-        // Bottom-Right minimalist car signature (masked if unrevealed)
         // Top-right Google Cloud Sync pill (non-blocking, preserves offline play)
         Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .statusBarsPadding()
-                .padding(top = 12.dp, end = 22.dp)
+                .padding(top = 10.dp, end = if (isCompactWindow) 14.dp else 22.dp)
                 .defaultMinSize(minHeight = 48.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(
@@ -270,7 +283,7 @@ fun TitleMenuOverlay(
                     shape = RoundedCornerShape(12.dp)
                 )
                 .clickable(onClick = onOpenCloud)
-                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .padding(horizontal = if (isCompactWindow) 10.dp else 12.dp, vertical = 8.dp)
                 .testTag("title_cloud_button"),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp)
@@ -288,60 +301,69 @@ fun TitleMenuOverlay(
                     fontFamily = OrbitronFamily,
                     fontSize = 8.5.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.7.sp
+                    letterSpacing = 0.7.sp,
+                    maxLines = 1
                 )
                 Text(
                     text = if (isCloudSignedIn) "Sincronizar backup" else "Salvar progresso",
                     color = if (isCloudSignedIn) CombatColors.EmeraldGo else CombatColors.SlateMuted,
                     fontFamily = RajdhaniFamily,
                     fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
                 )
             }
         }
 
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .navigationBarsPadding()
-                .padding(end = 24.dp, bottom = 18.dp),
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = if (isCarRevealed) selectedCar.name.uppercase() else "???",
-                color = Color.White,
-                fontFamily = RajdhaniFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 20.sp,
-                letterSpacing = 1.4.sp
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+        // Bottom-Right minimalist car signature (hidden in compact stacked mode to avoid overlapping menu buttons)
+        if (!isCompactWindow) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(end = 24.dp, bottom = 18.dp),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
-                    text = if (isCarRevealed) "\"$codename\"" else "VEÍCULO SECRETO",
-                    color = CombatColors.AmberGold,
+                    text = if (isCarRevealed) selectedCar.name.uppercase() else "???",
+                    color = Color.White,
                     fontFamily = RajdhaniFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.sp,
-                    letterSpacing = 0.8.sp
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                    letterSpacing = 1.4.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .height(10.dp)
-                        .background(Color.White.copy(alpha = 0.28f))
-                )
-                Text(
-                    text = if (isCarRevealed) handlingStyle.label else "BLOQUEADO",
-                    color = CombatColors.SlateMuted,
-                    fontFamily = OrbitronFamily,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 8.5.sp,
-                    letterSpacing = 1.1.sp
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = if (isCarRevealed) "\"$codename\"" else "VEÍCULO SECRETO",
+                        color = CombatColors.AmberGold,
+                        fontFamily = RajdhaniFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp,
+                        letterSpacing = 0.8.sp,
+                        maxLines = 1
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .height(10.dp)
+                            .background(Color.White.copy(alpha = 0.28f))
+                    )
+                    Text(
+                        text = if (isCarRevealed) handlingStyle.label else "BLOQUEADO",
+                        color = CombatColors.SlateMuted,
+                        fontFamily = OrbitronFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 8.5.sp,
+                        letterSpacing = 1.1.sp,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }

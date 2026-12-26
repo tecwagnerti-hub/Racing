@@ -28,7 +28,8 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="true"
             android:launchMode="singleTop"
-            android:screenOrientation="sensorLandscape"
+            android:resizeableActivity="true"
+            android:screenOrientation="unspecified"
             android:theme="@style/Theme.CombatRoad">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

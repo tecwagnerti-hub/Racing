@@ -188,5 +188,163 @@ service cloud.firestore {
         allow delete: if isOwner(userId) && isValidId(trackId);
       }
     }
+
+    function isValidOnlineRoom(data, roomId) {
+      return data.roomId is string && data.roomId == roomId &&
+             data.roomCode is string && data.roomCode.size() >= 4 && data.roomCode.size() <= 8 &&
+             data.roomName is string && data.roomName.size() >= 1 && data.roomName.size() <= 40 &&
+             data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+             data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 30 &&
+             data.trackId is string && data.trackId.size() >= 1 && data.trackId.size() <= 64 &&
+             data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 16 &&
+             data.playerCount is int && data.playerCount >= 1 && data.playerCount <= 4 &&
+             data.maxPlayers is int && data.maxPlayers >= 2 && data.maxPlayers <= 4 &&
+             data.hasPassword is bool &&
+             data.status is string && data.status in ['lobby', 'racing', 'closed'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidOnlinePeer(data, peerUid) {
+      return data.peerUid is string && data.peerUid == peerUid &&
+             data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+             data.peerName is string && data.peerName.size() >= 1 && data.peerName.size() <= 30 &&
+             (!('offerSdp' in data) || (data.offerSdp is string && data.offerSdp.size() <= 32768)) &&
+             (!('answerSdp' in data) || (data.answerSdp is string && data.answerSdp.size() <= 32768)) &&
+             isValidBoundedStringList(data.offerCandidates, 40) &&
+             isValidBoundedStringList(data.answerCandidates, 40) &&
+             data.state is string && data.state in ['offering', 'answered', 'connected', 'left'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // Authenticated online P2P rooms (phone-hosted WebRTC signaling)
+    match /online_rooms/{roomId} {
+      allow get: if isSignedIn() && isValidId(roomId);
+      allow list: if isSignedIn();
+
+      allow create: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       incoming().hostUid == request.auth.uid &&
+                       isValidOnlineRoom(incoming(), roomId) &&
+                       incoming().keys().hasAll([
+                         'roomId',
+                         'roomCode',
+                         'roomName',
+                         'hostUid',
+                         'hostName',
+                         'trackId',
+                         'categoryId',
+                         'playerCount',
+                         'maxPlayers',
+                         'hasPassword',
+                         'status',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'roomId',
+                         'roomCode',
+                         'roomName',
+                         'hostUid',
+                         'hostName',
+                         'trackId',
+                         'categoryId',
+                         'playerCount',
+                         'maxPlayers',
+                         'hasPassword',
+                         'status',
+                         'createdAt',
+                         'updatedAt'
+                       ]);
+
+      allow update: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       existing().hostUid == request.auth.uid &&
+                       isValidOnlineRoom(incoming(), roomId) &&
+                       incoming().roomId == existing().roomId &&
+                       incoming().roomCode == existing().roomCode &&
+                       incoming().hostUid == existing().hostUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'roomName',
+                         'trackId',
+                         'categoryId',
+                         'playerCount',
+                         'hasPassword',
+                         'status',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       existing().hostUid == request.auth.uid;
+
+      // WebRTC signaling exchange per joining peer (denormalized hostUid avoids parent get())
+      match /peers/{peerUid} {
+        allow get: if isSignedIn() &&
+                      isValidId(peerUid) &&
+                      (request.auth.uid == peerUid || existing().hostUid == request.auth.uid);
+        allow list: if isSignedIn() && existing().hostUid == request.auth.uid;
+
+        allow create: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(peerUid) &&
+                         request.auth.uid == peerUid &&
+                         incoming().peerUid == peerUid &&
+                         isValidOnlinePeer(incoming(), peerUid) &&
+                         incoming().keys().hasAll([
+                           'peerUid',
+                           'hostUid',
+                           'peerName',
+                           'offerCandidates',
+                           'answerCandidates',
+                           'state',
+                           'createdAt',
+                           'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'peerUid',
+                           'hostUid',
+                           'peerName',
+                           'offerSdp',
+                           'answerSdp',
+                           'offerCandidates',
+                           'answerCandidates',
+                           'state',
+                           'createdAt',
+                           'updatedAt'
+                         ]);
+
+        allow update: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(peerUid) &&
+                         isValidOnlinePeer(incoming(), peerUid) &&
+                         incoming().peerUid == existing().peerUid &&
+                         incoming().hostUid == existing().hostUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           (request.auth.uid == peerUid &&
+                            incoming().diff(existing()).affectedKeys().hasOnly([
+                              'peerName',
+                              'offerSdp',
+                              'offerCandidates',
+                              'state',
+                              'updatedAt'
+                            ])) ||
+                           (existing().hostUid == request.auth.uid &&
+                            incoming().diff(existing()).affectedKeys().hasOnly([
+                              'answerSdp',
+                              'answerCandidates',
+                              'state',
+                              'updatedAt'
+                            ]))
+                         );
+
+        allow delete: if isSignedIn() &&
+                         isValidId(peerUid) &&
+                         (request.auth.uid == peerUid || existing().hostUid == request.auth.uid);
+      }
+    }
   }
 }

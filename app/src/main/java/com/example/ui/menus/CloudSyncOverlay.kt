@@ -6,8 +6,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Logout
@@ -410,239 +412,269 @@ private fun CloudSyncDashboard(
     val statusMsg by cloudVm.statusMessage.collectAsStateWithLifecycle()
     val isError by cloudVm.isError.collectAsStateWithLifecycle()
 
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        // Left: Account summary & sync actions
-        Column(
-            modifier = Modifier
-                .weight(0.95f)
-                .fillMaxHeight()
-                .background(Color(0xCC0D1320), RoundedCornerShape(14.dp))
-                .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.28f), RoundedCornerShape(14.dp))
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val isCompact = maxWidth < 640.dp || maxHeight > maxWidth
+
+        val accountCard: @Composable (Modifier) -> Unit = { cardMod ->
+            Column(
+                modifier = cardMod
+                    .background(Color(0xCC0D1320), RoundedCornerShape(14.dp))
+                    .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.28f), RoundedCornerShape(14.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .background(CombatColors.CyanNeon.copy(alpha = 0.2f), CircleShape)
-                        .border(1.dp, CombatColors.CyanNeon, CircleShape),
-                    contentAlignment = Alignment.Center
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(Icons.Filled.Person, contentDescription = null, tint = CombatColors.CyanNeon)
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = displayName,
-                        color = Color.White,
-                        fontFamily = RajdhaniFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (email.isNotBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .background(CombatColors.CyanNeon.copy(alpha = 0.2f), CircleShape)
+                            .border(1.dp, CombatColors.CyanNeon, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.Person, contentDescription = null, tint = CombatColors.CyanNeon)
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = email,
-                            color = CombatColors.SlateMuted,
-                            fontFamily = InterFamily,
-                            fontSize = 10.5.sp,
+                            text = displayName,
+                            color = Color.White,
+                            fontFamily = RajdhaniFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        if (email.isNotBlank()) {
+                            Text(
+                                text = email,
+                                color = CombatColors.SlateMuted,
+                                fontFamily = InterFamily,
+                                fontSize = 10.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
-            }
 
-            when (val pState = profileState) {
-                is CloudUiState.Loading -> {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = CombatColors.CyanNeon)
-                        Text("Carregando backup na nuvem...", color = CombatColors.SlateMuted, fontSize = 11.sp)
+                when (val pState = profileState) {
+                    is CloudUiState.Loading -> {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = CombatColors.CyanNeon)
+                            Text("Carregando backup na nuvem...", color = CombatColors.SlateMuted, fontSize = 11.sp)
+                        }
+                    }
+                    is CloudUiState.Error -> {
+                        Text(
+                            text = pState.message,
+                            color = CombatColors.RoseAlert,
+                            fontSize = 10.5.sp
+                        )
+                    }
+                    is CloudUiState.Success -> {
+                        val cloud = pState.data
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            CloudStatChip("PONTOS", "${cloud?.careerPoints ?: 0}", CombatColors.PurpleCareer, Modifier.weight(1f))
+                            CloudStatChip("VITÓRIAS", "${cloud?.totalWins ?: 0}", CombatColors.AmberGold, Modifier.weight(1f))
+                            CloudStatChip("CARROS", "${cloud?.unlockedCarIds?.size ?: 0}", CombatColors.EmeraldGo, Modifier.weight(1f))
+                        }
+                        Text(
+                            text = if (cloud == null) {
+                                "Nenhum backup encontrado ainda. Toque em Sincronizar para salvar seu progresso."
+                            } else {
+                                "Local: ${localCareer.careerPoints} pts · ${localCareer.bestLapsByTrack.size} voltas salvas"
+                            },
+                            color = CombatColors.SlateMuted,
+                            fontFamily = InterFamily,
+                            fontSize = 10.5.sp
+                        )
                     }
                 }
-                is CloudUiState.Error -> {
+
+                statusMsg?.let { msg ->
                     Text(
-                        text = pState.message,
-                        color = CombatColors.RoseAlert,
-                        fontSize = 10.5.sp
-                    )
-                }
-                is CloudUiState.Success -> {
-                    val cloud = pState.data
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        CloudStatChip("PONTOS", "${cloud?.careerPoints ?: 0}", CombatColors.PurpleCareer, Modifier.weight(1f))
-                        CloudStatChip("VITÓRIAS", "${cloud?.totalWins ?: 0}", CombatColors.AmberGold, Modifier.weight(1f))
-                        CloudStatChip("CARROS", "${cloud?.unlockedCarIds?.size ?: 0}", CombatColors.EmeraldGo, Modifier.weight(1f))
-                    }
-                    Text(
-                        text = if (cloud == null) {
-                            "Nenhum backup encontrado ainda. Toque em Sincronizar para salvar seu progresso."
-                        } else {
-                            "Local: ${localCareer.careerPoints} pts · ${localCareer.bestLapsByTrack.size} voltas salvas"
-                        },
-                        color = CombatColors.SlateMuted,
+                        text = msg,
+                        color = if (isError) CombatColors.RoseAlert else CombatColors.EmeraldGo,
                         fontFamily = InterFamily,
-                        fontSize = 10.5.sp
+                        fontSize = 11.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                if (isError) CombatColors.RoseAlert.copy(alpha = 0.14f)
+                                else CombatColors.EmeraldGo.copy(alpha = 0.14f),
+                                RoundedCornerShape(8.dp)
+                            )
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
                     )
                 }
-            }
 
-            statusMsg?.let { msg ->
-                Text(
-                    text = msg,
-                    color = if (isError) CombatColors.RoseAlert else CombatColors.EmeraldGo,
-                    fontFamily = InterFamily,
-                    fontSize = 11.sp,
+                if (!isCompact) {
+                    Spacer(Modifier.weight(1f))
+                }
+
+                Button(
+                    onClick = {
+                        cloudVm.syncCareer(
+                            displayName = displayName,
+                            localCareer = localCareer,
+                            onMergedCareer = onApplyMergedCareer
+                        )
+                    },
+                    enabled = !isSyncing,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CombatColors.AmberGold,
+                        contentColor = CombatColors.DeepSpace
+                    ),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(
-                            if (isError) CombatColors.RoseAlert.copy(alpha = 0.14f)
-                            else CombatColors.EmeraldGo.copy(alpha = 0.14f),
-                            RoundedCornerShape(8.dp)
+                        .height(48.dp)
+                        .testTag("cloud_sync_now_button")
+                ) {
+                    if (isSyncing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            color = CombatColors.DeepSpace,
+                            strokeWidth = 2.dp
                         )
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                )
-            }
-
-            Spacer(Modifier.weight(1f))
-
-            Button(
-                onClick = {
-                    cloudVm.syncCareer(
-                        displayName = displayName,
-                        localCareer = localCareer,
-                        onMergedCareer = onApplyMergedCareer
+                    } else {
+                        Icon(Icons.Filled.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = if (isSyncing) "SINCRONIZANDO..." else "SINCRONIZAR AGORA",
+                        fontFamily = RajdhaniFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        maxLines = 1
                     )
-                },
-                enabled = !isSyncing,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = CombatColors.AmberGold,
-                    contentColor = CombatColors.DeepSpace
-                ),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .testTag("cloud_sync_now_button")
-            ) {
-                if (isSyncing) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        color = CombatColors.DeepSpace,
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Icon(Icons.Filled.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = if (isSyncing) "SINCRONIZANDO..." else "SINCRONIZAR AGORA",
-                    fontFamily = RajdhaniFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp
-                )
-            }
 
-            OutlinedButton(
-                onClick = {
-                    signOutGoogle(
-                        credentialManager = credentialManager,
-                        scope = scope,
-                        onSignOutComplete = onSignedOut,
-                        context = context
+                OutlinedButton(
+                    onClick = {
+                        signOutGoogle(
+                            credentialManager = credentialManager,
+                            scope = scope,
+                            onSignOutComplete = onSignedOut,
+                            context = context
+                        )
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = CombatColors.SlateText),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("cloud_sign_out_button")
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "SAIR DA CONTA GOOGLE",
+                        fontFamily = RajdhaniFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        maxLines = 1
                     )
-                },
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = CombatColors.SlateText),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .testTag("cloud_sign_out_button")
-            ) {
-                Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = "SAIR DA CONTA GOOGLE",
-                    fontFamily = RajdhaniFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp
-                )
+                }
             }
         }
 
-        // Right: Real-time synced track records from Firestore
-        Column(
-            modifier = Modifier
-                .weight(1.1f)
-                .fillMaxHeight()
-                .background(Color(0xCC0D1320), RoundedCornerShape(14.dp))
-                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+        val recordsCard: @Composable (Modifier) -> Unit = { recMod ->
+            Column(
+                modifier = recMod
+                    .background(Color(0xCC0D1320), RoundedCornerShape(14.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(Icons.Filled.CloudSync, contentDescription = null, tint = CombatColors.AmberLight, modifier = Modifier.size(18.dp))
-                Text(
-                    text = "RECORDES NA NUVEM",
-                    color = CombatColors.AmberLight,
-                    fontFamily = OrbitronFamily,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp
-                )
-            }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(Icons.Filled.CloudSync, contentDescription = null, tint = CombatColors.AmberLight, modifier = Modifier.size(18.dp))
+                    Text(
+                        text = "RECORDES NA NUVEM",
+                        color = CombatColors.AmberLight,
+                        fontFamily = OrbitronFamily,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp
+                    )
+                }
 
-            when (val rState = recordsState) {
-                is CloudUiState.Loading -> {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = CombatColors.CyanNeon)
-                    }
-                }
-                is CloudUiState.Error -> {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(rState.message, color = CombatColors.RoseAlert, fontSize = 11.5.sp)
-                    }
-                }
-                is CloudUiState.Success -> {
-                    val items = rState.data
-                    if (items.isEmpty()) {
-                        Column(
-                            modifier = Modifier.fillMaxSize(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
+                when (val rState = recordsState) {
+                    is CloudUiState.Loading -> {
+                        Box(
+                            modifier = if (isCompact) Modifier.fillMaxWidth().height(120.dp) else Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Filled.EmojiEvents, contentDescription = null, tint = CombatColors.SlateMuted, modifier = Modifier.size(34.dp))
-                            Spacer(Modifier.height(6.dp))
-                            Text("Nenhum recorde sincronizado ainda", color = Color.White, fontFamily = RajdhaniFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            Text("Use Sincronizar Agora para enviar suas melhores voltas.", color = CombatColors.SlateMuted, fontSize = 11.sp)
+                            CircularProgressIndicator(color = CombatColors.CyanNeon)
                         }
-                    } else {
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(items, key = { it.trackId }) { rec ->
-                                CloudTrackRecordRow(
-                                    record = rec,
-                                    onDelete = { cloudVm.deleteRecord(rec.trackId) }
-                                )
+                    }
+                    is CloudUiState.Error -> {
+                        Box(
+                            modifier = if (isCompact) Modifier.fillMaxWidth().height(100.dp) else Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(rState.message, color = CombatColors.RoseAlert, fontSize = 11.5.sp)
+                        }
+                    }
+                    is CloudUiState.Success -> {
+                        val items = rState.data
+                        if (items.isEmpty()) {
+                            Column(
+                                modifier = if (isCompact) Modifier.fillMaxWidth().padding(vertical = 18.dp) else Modifier.fillMaxSize(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Icon(Icons.Filled.EmojiEvents, contentDescription = null, tint = CombatColors.SlateMuted, modifier = Modifier.size(34.dp))
+                                Spacer(Modifier.height(6.dp))
+                                Text("Nenhum recorde sincronizado ainda", color = Color.White, fontFamily = RajdhaniFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                Text("Use Sincronizar Agora para enviar suas melhores voltas.", color = CombatColors.SlateMuted, fontSize = 11.sp)
+                            }
+                        } else {
+                            LazyColumn(
+                                modifier = if (isCompact) Modifier.fillMaxWidth().heightIn(max = 260.dp) else Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                items(items, key = { it.trackId }) { rec ->
+                                    CloudTrackRecordRow(
+                                        record = rec,
+                                        onDelete = { cloudVm.deleteRecord(rec.trackId) }
+                                    )
+                                }
                             }
                         }
                     }
                 }
+            }
+        }
+
+        if (isCompact) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                accountCard(Modifier.fillMaxWidth())
+                recordsCard(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                accountCard(Modifier.weight(0.95f).fillMaxHeight())
+                recordsCard(Modifier.weight(1.1f).fillMaxHeight())
             }
         }
     }

@@ -10,6 +10,8 @@ enum class LanRole { NONE, HOST, CLIENT }
 
 enum class LanPhase { BROWSER, LOBBY, RACING, PAUSED, FINISHED }
 
+enum class NetworkTransportMode { LOCAL_WIFI, INTERNET_P2P }
+
 data class LanRoomConfig(
     val trackId: String = "costa-do-sol",
     val category: CarCategoryId = CarCategoryId.D,
@@ -47,12 +49,15 @@ data class LanDiscoveredRoom(
     val hasPassword: Boolean,
     val category: CarCategoryId,
     val trackId: String,
-    val lastSeenMs: Long
+    val lastSeenMs: Long,
+    val isOnlineRoom: Boolean = false,
+    val hostUid: String = ""
 )
 
 data class LanUiState(
     val role: LanRole = LanRole.NONE,
     val phase: LanPhase = LanPhase.BROWSER,
+    val transportMode: NetworkTransportMode = NetworkTransportMode.LOCAL_WIFI,
     val localPlayerIndex: Int = 0,
     val localIp: String = "",
     val playerName: String = "Piloto",
@@ -65,6 +70,7 @@ data class LanUiState(
     val config: LanRoomConfig = LanRoomConfig(),
     val discoveredRooms: List<LanDiscoveredRoom> = emptyList(),
     val isScanning: Boolean = false,
+    val requiresGoogleSignIn: Boolean = false,
     val pausedByName: String? = null,
     val statusMessage: String? = null,
     val errorMessage: String? = null,
@@ -75,6 +81,7 @@ data class LanUiState(
     val reconnectError: String? = null,
     val pingMs: Int = -1
 ) {
+    val isInternetMode: Boolean get() = transportMode == NetworkTransportMode.INTERNET_P2P
     val isHost: Boolean get() = role == LanRole.HOST
     val localSlot: LanPlayerSlot? get() = players.firstOrNull { it.slotIndex == localPlayerIndex }
     val allClientsReady: Boolean

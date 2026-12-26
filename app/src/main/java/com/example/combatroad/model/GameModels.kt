@@ -336,7 +336,8 @@ enum class GraphicsQuality(
 data class GraphicsSettings(
     val quality: GraphicsQuality = GraphicsQuality.HIGH,
     val antiAliasing: AntiAliasingMode = AntiAliasingMode.FXAA,
-    val showFps: Boolean = false
+    val showFps: Boolean = false,
+    val portraitMode: Boolean = false
 )
 
 

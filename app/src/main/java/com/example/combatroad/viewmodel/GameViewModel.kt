@@ -252,7 +252,85 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     )
-    val lanState: StateFlow<LanUiState> = lanManager.state
+    private val onlineManager = OnlineP2pSessionManager(
+        context = application.applicationContext,
+        onHostStartRace = { cfg, players ->
+            val pickupTypes = generatePickupTypesForTrack(cfg.trackId, cfg.weather)
+            viewModelScope.launch(Dispatchers.Main) {
+                launchLanRaceOnEngine(cfg, players, localSlot = 0, isClient = false, forcedPickupTypes = pickupTypes)
+            }
+            pickupTypes
+        },
+        onClientStartRace = { slot, cfg, players, pickupTypes ->
+            viewModelScope.launch(Dispatchers.Main) {
+                launchLanRaceOnEngine(cfg, players, localSlot = slot, isClient = true, forcedPickupTypes = pickupTypes)
+            }
+        },
+        onRemoteInput = { slot, input -> engine.setRemoteLanInput(slot, input) },
+        onRemotePowerUpAction = { slot, action, pupSlot, backward ->
+            engine.applyRemoteLanPowerUpAction(slot, action, pupSlot, backward)
+        },
+        onRaceSnapshot = { snap -> engine.applyLanRaceSnapshot(snap) },
+        onBinaryPose = { pose -> engine.applyLanBinaryPose(pose) },
+        onPauseChanged = { paused, byName -> engine.setPausedGlobal(paused, byName) },
+        onPlayerLeftToAi = { slot, notice -> engine.convertLanRacerToAi(slot, notice) },
+        onClientConnectionLost = { reason ->
+            viewModelScope.launch(Dispatchers.Main) {
+                lanSyncJob?.cancel()
+                lanSyncJob = null
+                if (engine.raceMode == RaceMode.LAN && !engine.showcaseMode) {
+                    engine.setPausedGlobal(true, "Conexão perdida")
+                    engine.showLanBanner(reason)
+                }
+            }
+        },
+        onClientReturnToLobby = {
+            viewModelScope.launch(Dispatchers.Main) {
+                handleLanReturnedToLobby()
+            }
+        },
+        onHostGetPickupTypes = {
+            engine.getCurrentPickupTypes()
+        },
+        onRoomClosed = { reason ->
+            viewModelScope.launch(Dispatchers.Main) {
+                lanSyncJob?.cancel()
+                lanSyncJob = null
+                if (engine.raceMode == RaceMode.LAN && !engine.showcaseMode) {
+                    returnToHub()
+                    _uiState.update { it.copy(menuStep = MenuStep.LAN_LOBBY, cheatNotice = reason) }
+                } else {
+                    engine.clearLanRuntimeState()
+                    _uiState.update { it.copy(cheatNotice = reason) }
+                }
+            }
+        }
+    )
+
+    private val _networkTransportMode = MutableStateFlow(NetworkTransportMode.LOCAL_WIFI)
+    private val _combinedLanState = MutableStateFlow(lanManager.state.value)
+    val lanState: StateFlow<LanUiState> = _combinedLanState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            kotlinx.coroutines.flow.combine(
+                _networkTransportMode,
+                lanManager.state,
+                onlineManager.state
+            ) { mode, local, online ->
+                if (mode == NetworkTransportMode.INTERNET_P2P) {
+                    online.copy(
+                        transportMode = NetworkTransportMode.INTERNET_P2P,
+                        localIp = if (local.localIp.isBlank()) "INTERNET" else local.localIp
+                    )
+                } else {
+                    local.copy(transportMode = NetworkTransportMode.LOCAL_WIFI)
+                }
+            }.collect { merged ->
+                _combinedLanState.value = merged
+            }
+        }
+    }
 
     val engine: CombatRoadEngine = CombatRoadEngine(
         audio = audio,
@@ -343,6 +421,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun toggleShowFps() {
         _uiState.update { st ->
             val next = st.graphicsSettings.copy(showFps = !st.graphicsSettings.showFps)
+            rendererRef.get()?.graphicsSettings = next
+            storage.saveGraphicsSettings(next)
+            st.copy(graphicsSettings = next)
+        }
+    }
+
+    fun togglePortraitMode() {
+        _uiState.update { st ->
+            val next = st.graphicsSettings.copy(portraitMode = !st.graphicsSettings.portraitMode)
             rendererRef.get()?.graphicsSettings = next
             storage.saveGraphicsSettings(next)
             st.copy(graphicsSettings = next)
@@ -2243,59 +2330,109 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     // --- Wi-Fi Local Network (LAN) Multiplayer ---
 
+    private fun isInternetMode(): Boolean = _networkTransportMode.value == NetworkTransportMode.INTERNET_P2P
+
     fun openLanMode() {
-        lanManager.refreshLocalIp()
-        lanManager.startScanning()
+        if (isInternetMode()) {
+            onlineManager.refreshAvailability()
+            onlineManager.startScanning()
+        } else {
+            lanManager.refreshLocalIp()
+            lanManager.startScanning()
+        }
         _uiState.update { it.copy(raceMode = RaceMode.LAN, menuStep = MenuStep.LAN_LOBBY) }
     }
 
+    fun setNetworkTransportMode(mode: NetworkTransportMode) {
+        if (_networkTransportMode.value == mode) return
+        lanSyncJob?.cancel()
+        lanSyncJob = null
+        if (mode == NetworkTransportMode.INTERNET_P2P) {
+            lanManager.stopAllSockets()
+            _networkTransportMode.value = NetworkTransportMode.INTERNET_P2P
+            onlineManager.refreshAvailability()
+            onlineManager.startScanning()
+        } else {
+            onlineManager.stopAll()
+            _networkTransportMode.value = NetworkTransportMode.LOCAL_WIFI
+            lanManager.refreshLocalIp()
+            lanManager.startScanning()
+        }
+    }
+
+    fun toggleNetworkTransportMode() {
+        val next = if (isInternetMode()) NetworkTransportMode.LOCAL_WIFI else NetworkTransportMode.INTERNET_P2P
+        setNetworkTransportMode(next)
+    }
+
     fun refreshLanRooms() {
-        lanManager.startScanning()
+        if (isInternetMode()) onlineManager.startScanning() else lanManager.startScanning()
     }
 
     fun createLanRoom(roomName: String, playerName: String, password: String) {
         val car = selectedCarSpec()
-        lanManager.createRoom(roomName, playerName, password, car.id, car.paletteId)
+        if (isInternetMode()) {
+            onlineManager.createRoom(roomName, playerName, password, car.id, car.paletteId)
+        } else {
+            lanManager.createRoom(roomName, playerName, password, car.id, car.paletteId)
+        }
     }
 
     fun joinLanRoom(hostIp: String, tcpPort: Int, playerName: String, password: String) {
         val car = selectedCarSpec()
-        lanManager.joinRoom(hostIp, tcpPort, playerName, password, car.id, car.paletteId)
+        if (isInternetMode()) {
+            val room = lanState.value.discoveredRooms.firstOrNull { it.isOnlineRoom && (it.roomId == hostIp || it.hostUid == hostIp) }
+                ?: lanState.value.discoveredRooms.firstOrNull { it.isOnlineRoom }
+            if (room != null) {
+                onlineManager.joinRoomByDiscovered(room, playerName, password, car.id, car.paletteId)
+            }
+        } else {
+            lanManager.joinRoom(hostIp, tcpPort, playerName, password, car.id, car.paletteId)
+        }
+    }
+
+    fun joinOnlineRoom(room: LanDiscoveredRoom, playerName: String, password: String) {
+        val car = selectedCarSpec()
+        onlineManager.joinRoomByDiscovered(room, playerName, password, car.id, car.paletteId)
     }
 
     fun joinLanRoomByCode(code: String, playerName: String, password: String) {
         val car = selectedCarSpec()
-        lanManager.joinRoomByCode(code, playerName, password, car.id, car.paletteId)
+        if (isInternetMode()) {
+            onlineManager.joinRoomByCode(code, playerName, password, car.id, car.paletteId)
+        } else {
+            lanManager.joinRoomByCode(code, playerName, password, car.id, car.paletteId)
+        }
     }
 
     fun updateLanConfig(config: LanRoomConfig) {
-        lanManager.updateHostConfig(config)
+        if (isInternetMode()) onlineManager.updateHostConfig(config) else lanManager.updateHostConfig(config)
     }
 
     fun selectLanCar(carId: String, paletteId: String?) {
-        lanManager.selectLocalCar(carId, paletteId)
+        if (isInternetMode()) onlineManager.selectLocalCar(carId, paletteId) else lanManager.selectLocalCar(carId, paletteId)
     }
 
     fun kickLanPlayer(slotIndex: Int) {
-        lanManager.kickPlayer(slotIndex)
+        if (isInternetMode()) onlineManager.kickPlayer(slotIndex) else lanManager.kickPlayer(slotIndex)
     }
 
     fun toggleLanReady() {
-        lanManager.toggleClientReady()
+        if (isInternetMode()) onlineManager.toggleClientReady() else lanManager.toggleClientReady()
     }
 
     fun startLanRace() {
-        lanManager.hostStartRace()
+        if (isInternetMode()) onlineManager.hostStartRace() else lanManager.hostStartRace()
     }
 
     fun dismissLanError() {
-        lanManager.clearError()
+        if (isInternetMode()) onlineManager.clearError() else lanManager.clearError()
     }
 
     fun disbandOrLeaveLanLobby() {
         lanSyncJob?.cancel()
         lanSyncJob = null
-        lanManager.leaveLobbyOrRace()
+        if (isInternetMode()) onlineManager.leaveLobbyOrRace() else lanManager.leaveLobbyOrRace()
         _uiState.update { it.copy(menuStep = MenuStep.TITLE) }
         syncShowcaseToSelectedCar()
     }
@@ -2304,30 +2441,32 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         lanSyncJob?.cancel()
         lanSyncJob = null
         lanManager.stopAllSockets()
+        onlineManager.stopAll()
         _uiState.update { it.copy(menuStep = MenuStep.TITLE) }
         syncShowcaseToSelectedCar()
     }
 
     fun requestLanPauseToggle() {
-        lanManager.requestPauseToggle()
+        if (isInternetMode()) onlineManager.requestPauseToggle() else lanManager.requestPauseToggle()
     }
 
     fun leaveLanRaceMidGame() {
         lanSyncJob?.cancel()
         lanSyncJob = null
-        lanManager.leaveLobbyOrRace()
+        if (isInternetMode()) onlineManager.leaveLobbyOrRace() else lanManager.leaveLobbyOrRace()
         engine.clearLanRuntimeState()
         returnToHub()
     }
 
     fun attemptLanReconnect() {
-        lanManager.attemptReconnect()
+        if (!isInternetMode()) lanManager.attemptReconnect()
     }
 
     fun abandonLanReconnectToMenu() {
         lanSyncJob?.cancel()
         lanSyncJob = null
         lanManager.abandonReconnect()
+        onlineManager.stopAll()
         engine.clearLanRuntimeState()
         returnToHub()
     }
@@ -2336,7 +2475,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (lanState.value.isHost) {
             lanSyncJob?.cancel()
             lanSyncJob = null
-            lanManager.returnToLobbyFromRace()
+            if (isInternetMode()) onlineManager.returnToLobbyFromRace() else lanManager.returnToLobbyFromRace()
             handleLanReturnedToLobby()
         }
     }
@@ -2371,7 +2510,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun queueLanPowerUpTrigger(backward: Boolean?) {
         if (lanState.value.role == LanRole.CLIENT) {
             val slot = engine.localLanActiveSlot.coerceIn(0, 2)
-            lanManager.sendClientPowerUpFire(slot, backward)
+            if (isInternetMode()) onlineManager.sendClientPowerUpFire(slot, backward)
+            else lanManager.sendClientPowerUpFire(slot, backward)
         } else {
             engine.triggerPowerUp(0, backward)
         }
@@ -2380,7 +2520,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun queueLanDropPowerUp() {
         if (lanState.value.role == LanRole.CLIENT) {
             val slot = engine.localLanActiveSlot.coerceIn(0, 2)
-            lanManager.sendClientPowerUpDrop(slot)
+            if (isInternetMode()) onlineManager.sendClientPowerUpDrop(slot)
+            else lanManager.sendClientPowerUpDrop(slot)
         } else {
             engine.dropPowerUp(0)
         }
@@ -2479,7 +2620,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                             frame.drift != lastLanSentInput.drift ||
                             frame.activeSlot != lastLanSentInput.activeSlot
                         if (changed || idleTick >= 1) {
-                            lanManager.sendClientInput(frame)
+                            if (isInternetMode()) onlineManager.sendClientInput(frame)
+                            else lanManager.sendClientInput(frame)
                             lastLanSentInput = frame
                             idleTick = 0
                         } else {
@@ -2493,12 +2635,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         }
                         val snap = kotlinx.coroutines.withTimeoutOrNull(80L) { snapDeferred.await() }
                         if (snap != null) {
-                            lanManager.broadcastRaceSnapshot(snap, includeWorld = includeWorld)
+                            if (isInternetMode()) onlineManager.broadcastRaceSnapshot(snap, includeWorld = includeWorld)
+                            else lanManager.broadcastRaceSnapshot(snap, includeWorld = includeWorld)
                         }
                         hostTick++
                     }
                 }
-                delay(25L) // ~40Hz low-latency binary UDP Wi-Fi LAN sync
+                delay(25L) // ~40Hz low-latency binary sync
             }
         }
     }
@@ -2507,6 +2650,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         super.onCleared()
         lanSyncJob?.cancel()
         lanManager.stopAllSockets()
+        onlineManager.stopAll()
         audio.dispose()
     }
 }

@@ -237,3 +237,113 @@ test("Owner can CRUD track records and list own subcollection", async () => {
   // Owner can delete own record
   await assertSucceeds(recordsCol.doc("costa-do-sol").delete());
 });
+
+test("Online rooms & WebRTC peer signaling enforce auth and host/peer ownership", async () => {
+  const past = new Date(Date.now() - 2000);
+  const roomPayload = (hostUid, overrides = {}) => ({
+    roomId: "room_ab12",
+    roomCode: "AB12",
+    roomName: "Sala Online",
+    hostUid,
+    hostName: "Alice",
+    trackId: "costa-do-sol",
+    categoryId: "D",
+    playerCount: 1,
+    maxPlayers: 4,
+    hasPassword: false,
+    status: "lobby",
+    createdAt: past,
+    updatedAt: past,
+    ...overrides,
+  });
+
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const charlieDb = testEnv.authenticatedContext("charlie_uid_789").firestore();
+
+  // Unauthenticated blocked
+  await assertFails(unauthDb.collection("online_rooms").get());
+  await assertFails(unauthDb.collection("online_rooms").doc("room_ab12").set(roomPayload(ALICE_UID)));
+
+  // Host creates room
+  await assertSucceeds(aliceDb.collection("online_rooms").doc("room_ab12").set(roomPayload(ALICE_UID)));
+
+  // Authenticated player can list lobby rooms
+  await assertSucceeds(bobDb.collection("online_rooms").where("status", "==", "lobby").get());
+
+  // Non-host cannot update or delete room
+  await assertFails(
+    bobDb.collection("online_rooms").doc("room_ab12").update({ status: "closed", updatedAt: new Date(Date.now() - 500) })
+  );
+  await assertFails(bobDb.collection("online_rooms").doc("room_ab12").delete());
+
+  // Host updates room status
+  await assertSucceeds(
+    aliceDb.collection("online_rooms").doc("room_ab12").update({
+      playerCount: 2,
+      status: "racing",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Joining peer (Bob) creates own signaling doc
+  const peerRef = bobDb.collection("online_rooms").doc("room_ab12").collection("peers").doc(BOB_UID);
+  await assertSucceeds(
+    peerRef.set({
+      peerUid: BOB_UID,
+      hostUid: ALICE_UID,
+      peerName: "Bob",
+      offerSdp: "v=0...",
+      offerCandidates: ["cand1"],
+      answerCandidates: [],
+      state: "offering",
+      createdAt: past,
+      updatedAt: past,
+    })
+  );
+
+  // Host can list peers scoped to hostUid and write answerSdp
+  await assertSucceeds(
+    aliceDb
+      .collection("online_rooms")
+      .doc("room_ab12")
+      .collection("peers")
+      .where("hostUid", "==", ALICE_UID)
+      .get()
+  );
+  await assertSucceeds(
+    aliceDb
+      .collection("online_rooms")
+      .doc("room_ab12")
+      .collection("peers")
+      .doc(BOB_UID)
+      .update({
+        answerSdp: "v=0 answer",
+        answerCandidates: ["acand1"],
+        state: "answered",
+        updatedAt: new Date(Date.now() - 500),
+      })
+  );
+
+  // Peer cannot overwrite host answerSdp
+  await assertFails(
+    peerRef.update({
+      answerSdp: "spoofed",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Unrelated third user (Charlie) cannot read or modify Bob's signaling doc
+  await assertFails(
+    charlieDb.collection("online_rooms").doc("room_ab12").collection("peers").doc(BOB_UID).get()
+  );
+  await assertFails(
+    charlieDb.collection("online_rooms").doc("room_ab12").collection("peers").doc(BOB_UID).delete()
+  );
+
+  // Peer and Host can clean up
+  await assertSucceeds(peerRef.delete());
+  await assertSucceeds(aliceDb.collection("online_rooms").doc("room_ab12").delete());
+});
+

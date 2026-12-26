@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.InputDevice
@@ -287,6 +288,18 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
         )
     }
 
+    val portraitMode = uiState.graphicsSettings.portraitMode
+    LaunchedEffect(portraitMode, context) {
+        val act = context as? android.app.Activity ?: return@LaunchedEffect
+        act.requestedOrientation = if (act.isInMultiWindowMode) {
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        } else if (portraitMode) {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
+    }
+
     LaunchedEffect(viewModel, focusManager) {
         viewModel.gamepadFocusEvents.collect { dir ->
             val fd = when (dir) {
@@ -450,6 +463,7 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                                 onSelectQuality = { viewModel.selectGraphicsQuality(it) },
                                 onSelectAntiAliasing = { viewModel.selectAntiAliasing(it) },
                                 onToggleShowFps = { viewModel.toggleShowFps() },
+                                onTogglePortraitMode = { viewModel.togglePortraitMode() },
                                 onMusicVolumeChange = { viewModel.setMusicVolume(it) },
                                 onSfxVolumeChange = { viewModel.setSfxVolume(it) },
                                 onToggleMusicMute = { viewModel.toggleMusicMute() },
@@ -549,8 +563,11 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                                 lanState = lanState,
                                 onCreateRoom = { rn, pn, pw -> viewModel.createLanRoom(rn, pn, pw) },
                                 onJoinRoom = { ip, port, pn, pw -> viewModel.joinLanRoom(ip, port, pn, pw) },
+                                onJoinOnlineRoom = { room, pn, pw -> viewModel.joinOnlineRoom(room, pn, pw) },
                                 onJoinByCode = { code, pn, pw -> viewModel.joinLanRoomByCode(code, pn, pw) },
                                 onRefreshScan = { viewModel.refreshLanRooms() },
+                                onToggleTransportMode = { viewModel.toggleNetworkTransportMode() },
+                                onOpenCloudSignIn = { viewModel.setMenuStep(MenuStep.CLOUD) },
                                 onUpdateConfig = { cfg -> viewModel.updateLanConfig(cfg) },
                                 onSelectCar = { cid, pid -> viewModel.selectLanCar(cid, pid) },
                                 onKickPlayer = { slot -> viewModel.kickLanPlayer(slot) },
@@ -765,9 +782,9 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
             pingMs = lanState.pingMs,
             modifier = if (isRacingActive) {
                 Modifier
-                    .align(Alignment.TopEnd)
+                    .align(Alignment.TopCenter)
                     .statusBarsPadding()
-                    .padding(top = 12.dp, end = 126.dp)
+                    .padding(top = 80.dp)
             } else {
                 Modifier
                     .align(Alignment.TopCenter)
@@ -785,6 +802,7 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                 onSelectQuality = { viewModel.selectGraphicsQuality(it) },
                 onSelectAntiAliasing = { viewModel.selectAntiAliasing(it) },
                 onToggleShowFps = { viewModel.toggleShowFps() },
+                onTogglePortraitMode = { viewModel.togglePortraitMode() },
                 onDismiss = { viewModel.setGraphicsModalVisible(false) }
             )
         }

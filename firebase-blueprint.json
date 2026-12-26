@@ -142,6 +142,53 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "OnlineRoom": {
+      "title": "OnlineRoom",
+      "description": "Authenticated P2P room entry hosted directly on a player's device for WebRTC discovery.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "roomCode": { "type": "string" },
+        "roomName": { "type": "string" },
+        "hostUid": { "type": "string" },
+        "hostName": { "type": "string" },
+        "trackId": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "playerCount": { "type": "integer" },
+        "maxPlayers": { "type": "integer" },
+        "hasPassword": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["lobby", "racing", "closed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "roomId", "roomCode", "roomName", "hostUid", "hostName",
+        "trackId", "categoryId", "playerCount", "maxPlayers",
+        "hasPassword", "status", "createdAt", "updatedAt"
+      ]
+    },
+    "OnlinePeer": {
+      "title": "OnlinePeer",
+      "description": "Per-peer WebRTC SDP and ICE candidate signaling document scoped to peer and host.",
+      "type": "object",
+      "properties": {
+        "peerUid": { "type": "string" },
+        "hostUid": { "type": "string" },
+        "peerName": { "type": "string" },
+        "offerSdp": { "type": "string" },
+        "answerSdp": { "type": "string" },
+        "offerCandidates": { "type": "array" },
+        "answerCandidates": { "type": "array" },
+        "state": { "type": "string", "enum": ["offering", "answered", "connected", "left"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "peerUid", "hostUid", "peerName",
+        "offerCandidates", "answerCandidates", "state",
+        "createdAt", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -156,6 +203,18 @@
         "$ref": "#/entities/TrackRecord"
       },
       "description": "Private owner-only best lap records per track."
+    },
+    "/online_rooms/{roomId}": {
+      "schema": {
+        "$ref": "#/entities/OnlineRoom"
+      },
+      "description": "Authenticated room discovery documents for phone-hosted Internet P2P sessions."
+    },
+    "/online_rooms/{roomId}/peers/{peerUid}": {
+      "schema": {
+        "$ref": "#/entities/OnlinePeer"
+      },
+      "description": "WebRTC offer/answer/ICE signaling between a joining peer and the host."
     }
   }
 }

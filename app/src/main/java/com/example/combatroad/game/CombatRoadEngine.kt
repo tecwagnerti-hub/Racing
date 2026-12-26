@@ -4642,8 +4642,16 @@ class CombatRoadEngine(
         val proj = FloatArray(16)
         val vp = FloatArray(16)
         val flipSign = if (flipped180) -1f else 1f
+        val safeAspect = aspect.coerceAtLeast(0.25f)
+        val effectiveFov = if (safeAspect < 1.0f) {
+            val baseRad = Math.toRadians((fovDeg * 0.5f).toDouble())
+            val widenedRad = kotlin.math.atan(kotlin.math.tan(baseRad) / safeAspect.coerceAtLeast(0.56f)) * 2.0
+            Math.toDegrees(widenedRad).toFloat().coerceIn(fovDeg, 102f)
+        } else {
+            fovDeg
+        }
         Matrix.setLookAtM(view, 0, px, py, pz, lx, ly, lz, upX * flipSign, upY * flipSign, upZ * flipSign)
-        Matrix.perspectiveM(proj, 0, fovDeg, aspect.coerceAtLeast(0.2f), 0.35f, farClip)
+        Matrix.perspectiveM(proj, 0, effectiveFov, safeAspect, 0.35f, farClip)
         Matrix.multiplyMM(vp, 0, proj, 0, view, 0)
 
         val dx = lx - px; val dy = ly - py; val dz = lz - pz

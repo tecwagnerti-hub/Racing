@@ -64,11 +64,18 @@ fun RacingHudOverlay(
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .testTag("racing_hud")
     ) {
+        val isNarrow = maxWidth < 620.dp || maxHeight > maxWidth
+        val showMinimap = !isNarrow || maxWidth >= 340.dp
+        val mirrorWidth = if (isNarrow) (maxWidth * 0.48f).coerceIn(136.dp, 200.dp) else 214.dp
+        val mirrorHeight = if (isNarrow) 54.dp else 68.dp
+        val mirrorTopPad = if (isNarrow) 108.dp else 6.dp
+        val minimapSize = if (isNarrow) 60.dp else 86.dp
+
         // 0. Blur-style peripheral speed lines, Nitro green/cyan warp glow & low-armor edge pulse
         if (hud.phase == GamePhase.PLAYING) {
             val hpRatio = if (hud.maxHp > 0f) (hud.hp / hud.maxHp).coerceIn(0f, 1f) else 1f
@@ -89,7 +96,7 @@ fun RacingHudOverlay(
         if (hud.phase == GamePhase.PLAYING && !isUsingGamepad) {
             if (touchMode == TouchControlMode.TOUCH) {
                 ScreenTouchZonesOverlay(
-                    compact = false,
+                    compact = isNarrow,
                     slots = hud.slots,
                     touchState = touchState,
                     testTagPrefix = "racing_touch_zones",
@@ -140,10 +147,10 @@ fun RacingHudOverlay(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .statusBarsPadding()
-                .padding(start = 12.dp, top = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .padding(start = if (isNarrow) 8.dp else 12.dp, top = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            TopGearClusterCard(hud = hud)
+            TopGearClusterCard(hud = hud, compact = isNarrow)
 
             hud.careerMission?.let { mission ->
                 CareerMissionChip(mission = mission)
@@ -160,9 +167,9 @@ fun RacingHudOverlay(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .statusBarsPadding()
-                    .padding(top = 6.dp)
-                    .width(214.dp)
-                    .height(68.dp)
+                    .padding(top = mirrorTopPad)
+                    .width(mirrorWidth)
+                    .height(mirrorHeight)
                     .testTag("rearview_mirror_frame")
             ) {
                 // Top rearview stem bracket
@@ -178,7 +185,7 @@ fun RacingHudOverlay(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .height(64.dp)
+                        .height(mirrorHeight - 4.dp)
                         .border(
                             width = 2.5.dp,
                             brush = Brush.verticalGradient(
@@ -203,6 +210,7 @@ fun RacingHudOverlay(
                         color = if (hud.incomingThreat) Color.White else CombatColors.CyanNeon,
                         fontSize = 8.sp,
                         fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
                         style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -223,20 +231,20 @@ fun RacingHudOverlay(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .statusBarsPadding()
-                .padding(end = 12.dp, top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(end = if (isNarrow) 8.dp else 12.dp, top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (isNarrow) 5.dp else 8.dp),
             verticalAlignment = Alignment.Top
         ) {
             Column(
                 horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 if (!isUsingGamepad) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Sleek minimal camera toggle button (>= 48dp touch target, subtle frosted finish)
+                        // Sleek minimal camera toggle button (>= 48dp touch target)
                         IconButton(
                             onClick = onCycleCamera,
                             modifier = Modifier
@@ -277,42 +285,47 @@ fun RacingHudOverlay(
                     modifier = Modifier
                         .background(CombatColors.DeepSpace.copy(alpha = 0.82f), RoundedCornerShape(12.dp))
                         .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(12.dp))
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                        .padding(horizontal = if (isNarrow) 8.dp else 10.dp, vertical = 5.dp),
                     horizontalAlignment = Alignment.End
                 ) {
                     Row(
                         verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(if (isNarrow) 5.dp else 8.dp)
                     ) {
                         Text(
                             text = "${hud.rank}°/${hud.totalRacers}",
                             color = if (hud.rank <= 3) CombatColors.AmberLight else Color.White,
                             style = MaterialTheme.typography.headlineLarge,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.ExtraBold
+                            fontSize = if (isNarrow) 18.sp else 22.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1
                         )
                         Text(
                             text = if (hud.isPointToPoint) "${hud.routeProgressPct}%" else "V ${hud.lap}/${hud.totalLaps}",
                             color = CombatColors.CyanNeon,
                             style = MaterialTheme.typography.labelMedium,
-                            fontSize = 12.sp
+                            fontSize = if (isNarrow) 10.5.sp else 12.sp,
+                            maxLines = 1
                         )
                     }
                     Text(
                         text = formatRaceTime(hud.raceTime),
                         color = CombatColors.SlateText,
                         style = MaterialTheme.typography.labelMedium,
-                        fontSize = 12.sp
+                        fontSize = if (isNarrow) 10.5.sp else 12.sp,
+                        maxLines = 1
                     )
                 }
             }
 
-            TrackMinimapCanvas(
-                track = builtTrack,
-                racers = hud.minimapRacers,
-                accentHex = trackSpec.accentLightHex,
-                size = 86.dp
-            )
+            if (showMinimap) {
+                TrackMinimapCanvas(
+                    track = builtTrack,
+                    racers = hud.minimapRacers,
+                    accentHex = trackSpec.accentLightHex,
+                    size = minimapSize
+                )
+            }
         }
 
         // 6. Race Countdown (Center only before green light)
@@ -329,18 +342,24 @@ fun RacingHudOverlay(
                     text = hud.countdownLabel,
                     color = if (hud.countdownLabel == "JÁ!" || hud.countdownLabel == "VALENDO!") CombatColors.EmeraldGo else CombatColors.AmberLight,
                     style = MaterialTheme.typography.displayLarge,
-                    fontSize = 44.sp
+                    fontSize = if (isNarrow) 34.sp else 44.sp
                 )
             }
         }
 
         // 7. Critical Driving Alerts + Iconic Blur-style Player-Only Feedback Stack (below mirror, max 2 strips)
         if (hud.phase == GamePhase.PLAYING && (hud.wrongWay || hud.wrecked || hud.missileWarning != null || hud.finishCountdown > 0 || hud.combatFeed.isNotEmpty())) {
+            val alertTopPad = when {
+                isNarrow && rearviewEnabled -> mirrorTopPad + mirrorHeight + 6.dp
+                isNarrow -> 112.dp
+                rearviewEnabled -> 80.dp
+                else -> 14.dp
+            }
             Column(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .statusBarsPadding()
-                    .padding(top = if (rearviewEnabled) 80.dp else 14.dp),
+                    .padding(top = alertTopPad, start = 12.dp, end = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
@@ -440,44 +459,48 @@ fun RacingHudOverlay(
 }
 
 @Composable
-private fun TopGearClusterCard(hud: HudSnapshot) {
+private fun TopGearClusterCard(hud: HudSnapshot, compact: Boolean = false) {
     Column(
         modifier = Modifier
             .background(CombatColors.DeepSpace.copy(alpha = 0.82f), RoundedCornerShape(12.dp))
             .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-            .padding(horizontal = 10.dp, vertical = 7.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+            .padding(horizontal = if (compact) 8.dp else 10.dp, vertical = if (compact) 5.dp else 7.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 4.dp)
     ) {
         Row(
             verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp)
         ) {
             Text(
                 text = "${hud.speedKmh}",
                 color = if (hud.boostActive) CombatColors.CyanNeon else Color.White,
                 style = MaterialTheme.typography.displayMedium,
-                fontSize = 26.sp,
-                fontWeight = FontWeight.ExtraBold
+                fontSize = if (compact) 21.sp else 26.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1
             )
             Text(
                 text = "KM/H",
                 color = CombatColors.SlateMuted,
                 style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier.padding(bottom = 3.dp)
+                fontSize = if (compact) 8.5.sp else 10.sp,
+                modifier = Modifier.padding(bottom = 2.dp),
+                maxLines = 1
             )
             Box(
                 modifier = Modifier
                     .background(CombatColors.AmberGold, RoundedCornerShape(6.dp))
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                    .padding(horizontal = if (compact) 4.dp else 6.dp, vertical = 2.dp)
             ) {
                 Text(
                     text = "M${hud.gear}",
                     color = CombatColors.DeepSpace,
                     style = MaterialTheme.typography.labelMedium,
-                    fontSize = 11.sp
+                    fontSize = if (compact) 9.5.sp else 11.sp,
+                    maxLines = 1
                 )
             }
-            if (hud.boostActive) {
+            if (hud.boostActive && !compact) {
                 Text(
                     text = "NITRO",
                     color = CombatColors.DeepSpace,
@@ -488,7 +511,7 @@ private fun TopGearClusterCard(hud: HudSnapshot) {
                         .padding(horizontal = 4.dp, vertical = 1.dp)
                 )
             }
-            if (hud.shieldActive) {
+            if (hud.shieldActive && !compact) {
                 Text(
                     text = "ESCUDO",
                     color = CombatColors.DeepSpace,
@@ -502,7 +525,7 @@ private fun TopGearClusterCard(hud: HudSnapshot) {
         }
 
         // 16-segment RPM Tachometer Bar
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 1.5.dp else 2.dp)) {
             val activeSegs = (hud.rpmRatio * 16f).roundToInt().coerceIn(0, 16)
             for (s in 0 until 16) {
                 val segColor = when {
@@ -513,8 +536,8 @@ private fun TopGearClusterCard(hud: HudSnapshot) {
                 }
                 Box(
                     modifier = Modifier
-                        .width(8.dp)
-                        .height(6.dp)
+                        .width(if (compact) 5.5.dp else 8.dp)
+                        .height(if (compact) 5.dp else 6.dp)
                         .background(segColor, RoundedCornerShape(2.dp))
                 )
             }
@@ -525,7 +548,7 @@ private fun TopGearClusterCard(hud: HudSnapshot) {
         val ghostFrac = (hud.ghostHp / hud.maxHp.coerceAtLeast(1f)).coerceIn(hpFrac, 1f)
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Icon(
                 imageVector = Icons.Filled.Shield,
@@ -535,7 +558,7 @@ private fun TopGearClusterCard(hud: HudSnapshot) {
             )
             Box(
                 modifier = Modifier
-                    .width(114.dp)
+                    .width(if (compact) 76.dp else 114.dp)
                     .height(6.dp)
                     .clip(RoundedCornerShape(4.dp))
                     .background(Color.White.copy(alpha = 0.12f))
@@ -564,7 +587,8 @@ private fun TopGearClusterCard(hud: HudSnapshot) {
                 text = "${hud.hp.roundToInt()}",
                 color = Color.White,
                 style = MaterialTheme.typography.labelSmall,
-                fontSize = 9.sp
+                fontSize = 9.sp,
+                maxLines = 1
             )
         }
     }
