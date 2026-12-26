@@ -36,6 +36,8 @@ class CombatRoadRenderer(
     private var shadowMapSize = 0
     private var shadowMapFailedSize = 0
     private var shadowPassActive = false
+    private var shadowMapReady = false
+    private val savedLightVp = FloatArray(16)
     private var sceneTarget: SceneRenderTarget? = null
     private var screenQuad: ScreenQuad? = null
     private var snapshotFbo: FrameBufferObject? = null
@@ -119,6 +121,7 @@ class CombatRoadRenderer(
         shadowMapSize = 0
         shadowMapFailedSize = 0
         shadowPassActive = false
+        shadowMapReady = false
         sceneTarget = null
         screenQuad = null
         snapshotFbo = null
@@ -214,6 +217,7 @@ class CombatRoadRenderer(
             shadowMapSize = 0
             shadowMapFailedSize = 0
             shadowPassActive = false
+            shadowMapReady = false
             carBuilder.clearTemplateCache()
         }
 
@@ -266,7 +270,7 @@ class CombatRoadRenderer(
             renderPendingCarSnapshots()
         }
 
-        // Render rearview mirror FBO BEFORE binding sceneTarget so mirror never overwrites sceneTarget
+        // Real-time shadow map & rearview mirror alternating schedule
         var drawMirror = false
         val mirrorRect = engine.mirrorRectPx
         val p0 = if (engine.raceMode == RaceMode.LAN) {
@@ -275,32 +279,43 @@ class CombatRoadRenderer(
         } else {
             engine.racers.firstOrNull { it.isPlayer && it.playerIndex == 0 }
         }
+        val shadowRequested = !engine.showcaseMode && quality.shadowMapSize > 0 && trackMeshes != null
+        val shadowFocusRacer = if (shadowRequested) (p0 ?: engine.racers.firstOrNull { it.isPlayer }) else null
+
         if (!engine.showcaseMode && engine.raceMode != RaceMode.SPLIT) {
             drawMirror = p0 != null && engine.phase == GamePhase.PLAYING && mirrorRect.width > 12f && mirrorRect.height > 12f
-            if (drawMirror && p0 != null) {
-                val fbo = ensureMirrorFbo(quality.mirrorWidth, quality.mirrorHeight)
-                val shouldUpdateMirror = quality.mirrorInterval <= 1 || (frameCounter % quality.mirrorInterval == 0) || frameCounter < 4
-                if (shouldUpdateMirror) {
-                    val env = engine.getEnvironmentLighting(p0)
-                    fbo.bind()
-                    GLES30.glEnable(GLES30.GL_SCISSOR_TEST)
-                    GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
-                    val mAspect = fbo.width.toFloat() / fbo.height.toFloat()
-                    val mirrorCam = engine.computeRearviewMirrorCamera(p0, mAspect)
-                    renderWorldPass(mirrorCam, env, activePlayer = p0, isMirrorPass = true, quality = quality)
-                    GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
-                    fbo.unbind(screenWidth, screenHeight)
-                }
-            }
         }
 
-        // Render real-time directional sun shadow map BEFORE binding sceneTarget
-        shadowPassActive = false
-        if (!engine.showcaseMode && quality.shadowMapSize > 0 && trackMeshes != null) {
-            val shadowFocusRacer = p0 ?: engine.racers.firstOrNull { it.isPlayer }
-            if (shadowFocusRacer != null) {
-                val env = engine.getEnvironmentLighting(shadowFocusRacer)
-                shadowPassActive = renderShadowPass(shadowFocusRacer, env, quality)
+        // Alternating cadence:
+        // Even frames: update real-time directional shadow map (if active)
+        // Odd frames: update rearview mirror (if active)
+        // This guarantees the GPU NEVER renders both secondary FBO passes in the same frame!
+        val shouldUpdateShadow = shadowFocusRacer != null && (
+            !shadowMapReady || !drawMirror || (frameCounter % 2 == 0) || frameCounter < 4
+        )
+        if (shouldUpdateShadow && shadowFocusRacer != null) {
+            val env = engine.getEnvironmentLighting(shadowFocusRacer)
+            val updated = renderShadowPass(shadowFocusRacer, env, quality)
+            if (updated) {
+                shadowMapReady = true
+            }
+        }
+        shadowPassActive = shadowMapReady && shadowMap?.valid == true
+
+        // Render rearview mirror FBO BEFORE binding sceneTarget so mirror never overwrites sceneTarget
+        if (drawMirror && p0 != null) {
+            val fbo = ensureMirrorFbo(quality.mirrorWidth, quality.mirrorHeight)
+            val shouldUpdateMirror = (!shadowRequested) || (frameCounter % 2 == 1) || frameCounter < 4
+            if (shouldUpdateMirror) {
+                val env = engine.getEnvironmentLighting(p0)
+                fbo.bind()
+                GLES30.glEnable(GLES30.GL_SCISSOR_TEST)
+                GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
+                val mAspect = fbo.width.toFloat() / fbo.height.toFloat()
+                val mirrorCam = engine.computeRearviewMirrorCamera(p0, mAspect)
+                renderWorldPass(mirrorCam, env, activePlayer = p0, isMirrorPass = true, quality = quality)
+                GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
+                fbo.unbind(screenWidth, screenHeight)
             }
         }
 
@@ -505,7 +520,7 @@ class CombatRoadRenderer(
         isMirrorPass: Boolean,
         quality: GraphicsQuality
     ) {
-        bindLightingUniforms(env, cam, activePlayer, quality)
+        bindLightingUniforms(env, cam, activePlayer, quality, isMirrorPass = isMirrorPass)
 
         trackBuilder.drawSky(
             skyShader, cam.viewProjMatrix,
@@ -751,6 +766,7 @@ class CombatRoadRenderer(
         val snapY = kotlin.math.round(ty * halfTex) / halfTex
         scratchLightVp[12] = snapX
         scratchLightVp[13] = snapY
+        System.arraycopy(scratchLightVp, 0, savedLightVp, 0, 16)
 
         return try {
             sm.bind()
@@ -842,7 +858,8 @@ class CombatRoadRenderer(
         env: EnvironmentLighting,
         cam: CameraTransform,
         activePlayer: RacerState? = null,
-        quality: GraphicsQuality = graphicsSettings.quality
+        quality: GraphicsQuality = graphicsSettings.quality,
+        isMirrorPass: Boolean = false
     ) {
         litShader.use()
         litShader.setVec3("uSunDir", env.sunDirX, env.sunDirY, env.sunDirZ)
@@ -874,9 +891,9 @@ class CombatRoadRenderer(
         litShader.setFloat("uWetness", wetness)
 
         val sm = shadowMap
-        if (shadowPassActive && !engine.showcaseMode && sm != null && sm.valid) {
+        if (shadowPassActive && !engine.showcaseMode && !isMirrorPass && sm != null && sm.valid) {
             litShader.setInt("uShadowEnabled", 1)
-            litShader.setMat4("uLightSpaceMatrix", scratchLightVp)
+            litShader.setMat4("uLightSpaceMatrix", savedLightVp)
             litShader.setFloat("uShadowTexelSize", 1f / sm.size.toFloat())
             val shStrength = (0.68f - env.nightFactor * 0.24f - (if (engine.currentWeather == WeatherType.STORM) 0.18f else 0f))
                 .coerceIn(0.28f, 0.72f)
@@ -1146,6 +1163,7 @@ class CombatRoadRenderer(
         shadowMapSize = 0
         shadowMapFailedSize = 0
         shadowPassActive = false
+        shadowMapReady = false
         sceneTarget?.dispose()
         sceneTarget = null
         snapshotFbo?.dispose()

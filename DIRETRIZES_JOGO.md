@@ -34,4 +34,4 @@ Este arquivo define as regras obrigatórias para **todas** as próximas atualiza
 
 ---
 
-**Versão atual:** `0.5.1` (`versionCode = 23`, rótulo na tela inicial: `BETA 0.5.1`).
+**Versão atual:** `0.5.2` (`versionCode = 24`, rótulo na tela inicial: `BETA 0.5.2`).

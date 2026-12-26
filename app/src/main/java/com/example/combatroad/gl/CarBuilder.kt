@@ -1162,8 +1162,6 @@ class CarBuilder(private val textures: TextureManager) {
         Matrix.multiplyMM(scratchMvp, 0, lightViewProj, 0, modelMat, 0)
         shadowShader.setMat4("uLightMvpMatrix", scratchMvp)
         tmpl.bodyMesh.draw()
-        tmpl.glassMesh?.draw()
-        tmpl.trimMesh.draw()
     }
 
     private fun drawLitMesh(

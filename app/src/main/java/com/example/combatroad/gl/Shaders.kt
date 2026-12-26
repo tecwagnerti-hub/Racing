@@ -122,6 +122,7 @@ vec3 safeNorm(vec3 v, vec3 fallback) {
 
 float sampleSunShadow(highp vec4 shadowCoord, float ndl) {
     if (uShadowEnabled != 1 || shadowCoord.w <= 0.0) return 1.0;
+    if (ndl <= -0.15) return 0.25;
     highp vec3 proj = shadowCoord.xyz / shadowCoord.w;
     highp vec3 uv = proj * 0.5 + 0.5;
     if (uv.x <= 0.004 || uv.x >= 0.996 || uv.y <= 0.004 || uv.y >= 0.996 || uv.z >= 0.998 || uv.z <= 0.001) {
@@ -252,21 +253,25 @@ void main() {
         envRefl = reflCol * reflEnergy * (0.30 + studioFres * 1.38) * matteKill;
     } else if (uDetailedLighting == 1 && matteKill > 0.005) {
         vec3 R = reflect(-V, N);
-        vec3 skyReflCol = sampleEnvSky(R, L);
         float g1 = max(1.0 - effRoughness, 0.0);
         float glossMask = g1 * (0.45 + 0.55 * g1);
         float fresnelEnv = mix(0.04, 0.92, fresnelBase);
         if (uCarPaintBoost > 0.05) {
+            vec3 skyReflCol = sampleEnvSky(R, L);
             // Vivid lacquered Horizon Chase car body, glass & chrome reflections
             float paintMix = mix(0.28, 0.95, uMetalness);
             vec3 tint = mix(vec3(1.0), base.rgb * 0.55 + vec3(0.45), uMetalness * 0.55);
             float strength = (0.18 + fresnelEnv * 0.95) * glossMask * mix(0.55, 1.0, paintMix) * uCarPaintBoost;
             envRefl = skyReflCol * tint * strength * mix(0.55, 1.0, shadowFactor);
         } else {
-            // Subtle glossy road / water / glass-facade reflection (boosted by uWetness!)
+            // Fast smooth sky/horizon reflection for asphalt / water / glass facades without heavy exponential ribbon
+            float h = clamp(R.y * 1.25, 0.0, 1.0);
+            vec3 skyCol = mix(uSkyHorizonColor, uSkyTopColor, smoothstep(0.0, 0.72, h));
+            vec3 gndCol = uHemiGroundColor * 0.75 + uSkyHorizonColor * 0.16;
+            vec3 envFast = mix(gndCol, skyCol, smoothstep(-0.14, 0.04, R.y));
             float envGain = mix(0.10, 0.58, max(uWetness * 0.85, uMetalness * 0.75));
             float strength = envGain * glossMask * (0.20 + fresnelEnv * 0.80);
-            envRefl = skyReflCol * strength * mix(0.60, 1.0, shadowFactor);
+            envRefl = envFast * strength * mix(0.60, 1.0, shadowFactor);
         }
     }
 
@@ -509,10 +514,10 @@ void main() {
     }
 
     // Two-tone sunlit stylized Horizon Chase clouds
-    if (d.y > 0.07) {
+    if (d.y > 0.08 && d.y < 0.88) {
         vec2 cUv = d.xz / (d.y + 0.17) * 1.85;
         float n = valueNoise(cUv) * 0.65 + valueNoise(cUv * 2.3 + vec2(4.2, 1.9)) * 0.35;
-        float cloud = smoothstep(0.55, 0.74, n) * smoothstep(0.07, 0.22, d.y) * (1.0 - smoothstep(0.60, 0.94, d.y));
+        float cloud = smoothstep(0.55, 0.74, n) * smoothstep(0.08, 0.24, d.y) * (1.0 - smoothstep(0.60, 0.88, d.y));
         float sunSide = smoothstep(0.15, 0.88, sunDot);
         vec3 cloudShadow = mix(uSkyTopColor * 0.78, uSkyHorizonColor * 0.88, 0.45);
         vec3 cloudLit = mix(uSkyHorizonColor * 1.18 + uSunColor * 0.32, vec3(1.0, 0.97, 0.92), 0.28);
