@@ -1190,13 +1190,26 @@ object VehiclePhysics {
             racer.rpmRatio += (targetRpm - racer.rpmRatio) * min(1f, rpmRate * dt)
         }
 
+        val steeringOutOfShoulder = if (racer.surfaceType == SurfaceType.SHOULDER && abs(input.steer) > 0.08f) {
+            val shProj = TrackMath.projectPointToTrack(track, racer.x, racer.z, racer.trackIndex, racer.y)
+            val sgn = if (shProj.lateralOffset >= 0f) 1f else -1f
+            val inwardCarSide = (-shProj.rx * sgn) * rx + (-shProj.rz * sgn) * rz
+            input.steer * inwardCarSide > 0.08f
+        } else false
+
         val surfaceRollMult = when (racer.surfaceType) {
-            SurfaceType.SHOULDER -> 1.0f + 0.95f * profile.shoulderPenalty
+            SurfaceType.SHOULDER -> {
+                val penaltyMult = if (steeringOutOfShoulder) 0.35f else 0.72f
+                1.0f + penaltyMult * profile.shoulderPenalty
+            }
             SurfaceType.CURB -> 1.08f + 0.06f * profile.shoulderPenalty
             SurfaceType.ASPHALT -> 1.0f
         }
         val baseSurfaceGrip = when (racer.surfaceType) {
-            SurfaceType.SHOULDER -> max(0.5f, 0.86f - 0.24f * profile.shoulderPenalty)
+            SurfaceType.SHOULDER -> {
+                if (steeringOutOfShoulder) max(0.84f, 0.96f - 0.10f * profile.shoulderPenalty)
+                else max(0.62f, 0.88f - 0.20f * profile.shoulderPenalty)
+            }
             SurfaceType.CURB -> 0.95f
             SurfaceType.ASPHALT -> 1.0f
         }
@@ -1286,16 +1299,24 @@ object VehiclePhysics {
         }
 
         val massNorm = ((metrics.massKg - 1100f) / 700f).coerceIn(-0.25f, 1.3f)
-        val speedRatio = min(1f, abs(forwardSpeed) / 15f)
+        val rawSpeedRatio = min(1f, abs(forwardSpeed) / 15f)
+        // Guarantee crisp low-speed pivot authority when escaping a track edge/barrier or reversing out of a corner
+        val escapingEdge = racer.surfaceType == SurfaceType.SHOULDER &&
+            abs(forwardSpeed) < 18f && abs(input.steer) > 0.08f && (input.throttle > 0.1f || input.brake > 0.1f)
+        val speedRatio = when {
+            escapingEdge && steeringOutOfShoulder -> max(rawSpeedRatio, 0.72f)
+            escapingEdge -> max(rawSpeedRatio, 0.45f)
+            else -> rawSpeedRatio
+        }
         val highSpeedStability = 1f - min(0.54f, max(0f, forwardSpeed / 92f) * 0.52f)
         val reverseSign = if (forwardSpeed >= -0.5f) 1f else -1f
         val driftTurnMult = if (racer.drifting) 1.34f else 1.0f
 
         val targetSteerAngle = input.steer * 0.41f
-        val steerLerpRate = if (abs(input.steer) > 0.05f) {
-            (5.6f - massNorm * 1.15f).coerceIn(3.6f, 6.2f)
-        } else {
-            9.6f
+        val steerLerpRate = when {
+            steeringOutOfShoulder -> 10.5f
+            abs(input.steer) > 0.05f -> (5.6f - massNorm * 1.15f).coerceIn(3.6f, 6.2f)
+            else -> 9.6f
         }
         racer.steerAngle += (targetSteerAngle - racer.steerAngle) * min(1f, steerLerpRate * dt)
         val steerNorm = (racer.steerAngle / 0.41f).coerceIn(-1f, 1f)
@@ -1403,43 +1424,75 @@ object VehiclePhysics {
 
         val barrierLimit = halfRoad + 3.65f
         if (absLat > barrierLimit) {
-            val sgn = sign(proj.lateralOffset)
-            val excess = absLat - barrierLimit
+            val sgn = if (proj.lateralOffset >= 0f) 1f else -1f
+            val excess = absLat - barrierLimit + 0.08f
             racer.x -= proj.rx * sgn * excess
             racer.z -= proj.rz * sgn * excess
             val vAlong = racer.vx * proj.tx + racer.vz * proj.tz
             val vOut = racer.vx * proj.rx + racer.vz * proj.rz
+            val noseOutDot = sin(racer.heading) * proj.rx + cos(racer.heading) * proj.rz
+            val inwardCarSide = (-proj.rx * sgn) * nrx + (-proj.rz * sgn) * nrz
+            val steeringInward = input.steer * inwardCarSide > 0.08f
+            val trackYaw = atan2(proj.tx, proj.tz)
+            // When actively steering away from the rail, glance slightly past parallel so the nose clears the wall cleanly
+            val escapeTargetYaw = if (steeringInward) TrackMath.normalizeAngle(trackYaw - sgn * 0.24f) else trackYaw
+            val yawErr = TrackMath.normalizeAngle(escapeTargetYaw - racer.heading)
+
             if (vOut * sgn > 0f) {
                 val normalImpact = abs(vOut)
                 wallImpact = normalImpact
-                if (normalImpact > 50f && normalImpact > abs(vAlong) * 1.15f) {
+                if (normalImpact > 52f && normalImpact > abs(vAlong) * 1.15f) {
                     rolloverTriggered = triggerRollover(racer, -sgn, normalImpact)
                     racer.vx = proj.tx * (vAlong * 0.58f) - proj.rx * sgn * 8.5f
                     racer.vz = proj.tz * (vAlong * 0.58f) - proj.rz * sgn * 8.5f
                 } else {
-                    val bounceOut = if (normalImpact > 3.0f) -min(normalImpact * 0.16f, 3.8f) * sgn else -0.45f * sgn
-                    val impactRatio = if (normalImpact > 8.5f) min(0.14f, ((normalImpact - 8.5f) / max(32f, abs(vAlong))) * 0.14f) else 0f
-                    val railScrape = exp(-0.42f * dt)
+                    val baseBounce = max(1.8f, min(normalImpact * 0.24f, 4.8f))
+                    val inwardBoost = if (steeringInward) 3.4f else 0f
+                    val bounceOut = -(baseBounce + inwardBoost) * sgn
+                    val impactRatio = if (normalImpact > 9.0f) min(0.10f, ((normalImpact - 9.0f) / max(32f, abs(vAlong))) * 0.10f) else 0f
+                    val railScrape = if (steeringInward) 1.0f else exp(-0.22f * dt)
                     var vAlongAfter = vAlong * (1f - impactRatio) * railScrape
-                    if (vAlong > 0.5f && vAlongAfter < 0f) vAlongAfter = vAlong * 0.14f
+                    if (vAlong > 0.5f && vAlongAfter < 0f) vAlongAfter = vAlong * 0.22f
                     racer.vx = proj.tx * vAlongAfter + proj.rx * bounceOut
                     racer.vz = proj.tz * vAlongAfter + proj.rz * bounceOut
                     if (normalImpact > 4.5f && racer.bumpCooldown <= 0f) {
                         triggerBump(racer, -sgn, min(1.0f, normalImpact / 16f))
                         racer.bumpCooldown = 0.18f
                     }
-                    val noseOutDot = sin(racer.heading) * proj.rx + cos(racer.heading) * proj.rz
-                    if (noseOutDot * sgn > 0f) {
-                        val trackYaw = atan2(proj.tx, proj.tz)
-                        val yawErr = TrackMath.normalizeAngle(trackYaw - racer.heading)
-                        racer.heading = TrackMath.normalizeAngle(racer.heading + yawErr * min(0.55f, 8.2f * dt))
-                        racer.angularVel *= 0.30f
+                    if (noseOutDot * sgn > 0f || (steeringInward && yawErr * sgn < 0f)) {
+                        val alignRate = if (steeringInward) 15.0f else 10.5f
+                        racer.heading = TrackMath.normalizeAngle(racer.heading + yawErr * min(0.68f, alignRate * dt))
+                        // Only damp outward nose rotation; preserve player/AI steering turning inward away from the wall
+                        if (racer.angularVel * sgn > 0f) racer.angularVel *= 0.22f
                     }
                 }
+            } else if (steeringInward || (input.throttle > 0.2f && noseOutDot * sgn > 0.08f)) {
+                // Prevent sliding/stalling flush along the barrier seam when trying to steer back on track
+                val nudge = if (steeringInward) -3.4f * sgn else -1.6f * sgn
+                val vIn = racer.vx * proj.rx + racer.vz * proj.rz
+                if (vIn * (-sgn) < abs(nudge)) {
+                    racer.vx = proj.tx * vAlong + proj.rx * nudge
+                    racer.vz = proj.tz * vAlong + proj.rz * nudge
+                }
+                if (noseOutDot * sgn > 0.05f || (steeringInward && yawErr * sgn < 0f)) {
+                    racer.heading = TrackMath.normalizeAngle(racer.heading + yawErr * min(0.58f, 11.0f * dt))
+                    if (racer.angularVel * sgn > 0f) racer.angularVel *= 0.35f
+                }
+            }
+
+            // Anti-stuck corner recovery: never leave a car pinned nose-first against a wall at low speed
+            val postSpeed = hypot(racer.vx, racer.vz)
+            if (postSpeed < 7.5f && input.throttle > 0.2f && noseOutDot * sgn > 0.10f) {
+                racer.x -= proj.rx * sgn * 0.28f
+                racer.z -= proj.rz * sgn * 0.28f
+                racer.heading = TrackMath.normalizeAngle(racer.heading + yawErr * min(0.62f, 12.0f * dt))
+                val escAlong = max(vAlong, 5.5f)
+                racer.vx = proj.tx * escAlong - proj.rx * sgn * 3.6f
+                racer.vz = proj.tz * escAlong - proj.rz * sgn * 3.6f
             }
         }
 
-        // Gantry & viaduct bridge pillars collision (precise touch + low-loss spark grazing)
+        // Gantry & viaduct bridge pillars collision (anti-wedge deflection + low-loss spark grazing)
         if (track.gantryPillars.isNotEmpty() && racer.airHeight < 5.5f) {
             val carRadius = 0.94f
             val carBottomY = racer.y + racer.airHeight
@@ -1455,9 +1508,20 @@ object VehiclePhysics {
                 val pDist = hypot(pdx, pdz)
                 val minDist = pillar.radius + carRadius
                 if (pDist < minDist) {
-                    val nx = if (pDist > 0.001f) pdx / pDist else -proj.rx
-                    val nz = if (pDist > 0.001f) pdz / pDist else -proj.rz
-                    val overlap = minDist - pDist
+                    val rawNx = if (pDist > 0.001f) pdx / pDist else -proj.rx
+                    val rawNz = if (pDist > 0.001f) pdz / pDist else -proj.rz
+                    // If near the outer barrier, bias push-out inward toward the road so cars never wedge behind a pillar
+                    val pLatSign = if (proj.lateralOffset >= 0f) 1f else -1f
+                    val nearBarrier = absLat > halfRoad + 1.6f
+                    val (nx, nz) = if (nearBarrier && (rawNx * proj.rx + rawNz * proj.rz) * pLatSign > -0.25f) {
+                        val bx = rawNx * 0.35f - proj.rx * pLatSign * 0.90f
+                        val bz = rawNz * 0.35f - proj.rz * pLatSign * 0.90f
+                        val bLen = hypot(bx, bz).let { if (it > 0.001f) it else 1f }
+                        Pair(bx / bLen, bz / bLen)
+                    } else {
+                        Pair(rawNx, rawNz)
+                    }
+                    val overlap = minDist - pDist + 0.06f
                     racer.x += nx * overlap; racer.z += nz * overlap
                     val cX = pillar.x + nx * pillar.radius
                     val cZ = pillar.z + nz * pillar.radius
@@ -1477,7 +1541,7 @@ object VehiclePhysics {
                         val preFwd = racer.vx * preFwdX + racer.vz * preFwdZ
                         if (isGraze) {
                             // Grazing / raspão: slide cleanly off with tiny speed loss & fiery sparks
-                            val restitution = 0.16f
+                            val restitution = 0.20f
                             racer.vx -= (1f + restitution) * vn * nx
                             racer.vz -= (1f + restitution) * vn * nz
                             racer.vx *= 0.96f; racer.vz *= 0.96f
@@ -1489,12 +1553,21 @@ object VehiclePhysics {
                                 racer.bumpCooldown = 0.14f
                             }
                         } else {
-                            // Solid frontal/heavy hit: deflect and slow without reversing backward
-                            val restitution = 0.18f
+                            // Solid frontal/heavy hit: deflect cleanly sideways around the pillar without stalling dead
+                            val restitution = 0.24f
                             racer.vx -= (1f + restitution) * vn * nx
                             racer.vz -= (1f + restitution) * vn * nz
-                            racer.vx *= 0.72f; racer.vz *= 0.72f
+                            racer.vx *= 0.78f; racer.vz *= 0.78f
                             preventReverseOnImpact(racer, preFwdX, preFwdZ, preFwd)
+                            // Steer escape velocity away from the pillar center toward open track
+                            val slideSpeed = hypot(racer.vx, racer.vz)
+                            if (slideSpeed < 6.5f && input.throttle > 0.2f) {
+                                val escSign = if ((racer.x - proj.nearestX) * proj.rx + (racer.z - proj.nearestZ) * proj.rz >= 0f) -1f else 1f
+                                racer.vx = proj.tx * 5.0f + proj.rx * escSign * 3.8f
+                                racer.vz = proj.tz * 5.0f + proj.rz * escSign * 3.8f
+                                val escYaw = atan2(racer.vx, racer.vz)
+                                racer.heading = TrackMath.normalizeAngle(racer.heading + TrackMath.normalizeAngle(escYaw - racer.heading) * 0.35f)
+                            }
                             if (racer.bumpCooldown <= 0f && impact > 2.5f) {
                                 val rightX = cos(racer.heading); val rightZ = -sin(racer.heading)
                                 val ls = sign(nx * rightX + nz * rightZ).let { if (it == 0f) 1f else it }
@@ -1512,6 +1585,20 @@ object VehiclePhysics {
                             pillarContactX = cX
                             pillarContactZ = cZ
                         }
+                    } else if (input.throttle > 0.2f) {
+                        // Stalled touching a pillar while holding gas: slide smoothly off toward the track center
+                        val escSign = if ((racer.x - proj.nearestX) * proj.rx + (racer.z - proj.nearestZ) * proj.rz >= 0f) -1f else 1f
+                        racer.vx += proj.tx * 3.5f + proj.rx * escSign * 2.5f
+                        racer.vz += proj.tz * 3.5f + proj.rz * escSign * 2.5f
+                    }
+                    // Keep the car safely inside the outer barrier so pillar and wall never ping-pong
+                    val postProj = TrackMath.projectPointToTrack(track, racer.x, racer.z, racer.trackIndex, racer.y)
+                    val postAbsLat = abs(postProj.lateralOffset)
+                    if (postAbsLat > barrierLimit - 0.08f) {
+                        val psgn = if (postProj.lateralOffset >= 0f) 1f else -1f
+                        val pExcess = postAbsLat - (barrierLimit - 0.08f)
+                        racer.x -= postProj.rx * psgn * pExcess
+                        racer.z -= postProj.rz * psgn * pExcess
                     }
                 }
             }

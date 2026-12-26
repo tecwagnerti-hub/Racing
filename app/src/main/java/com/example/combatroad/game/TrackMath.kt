@@ -323,21 +323,21 @@ object TrackMath {
             builtLoopZones.add(TrackZoneRange(activeLoopStart.toFloat() / segDenom, (sampleCount - 1).toFloat() / segDenom))
         }
 
-        val pillarOffset = roadWidth * 0.5f + 3.2f
+        val pillarOffset = roadWidth * 0.5f + 5.20f
         val gantryPillars = mutableListOf<GantryPillar>()
         val p2pStartArchIdx = getP2PStartArchIdx(sampleCount)
         val p2pFinishArchIdx = getP2PFinishArchIdx(sampleCount)
         if (isPointToPoint) {
             for (archIdx in listOf(p2pStartArchIdx, p2pFinishArchIdx)) {
                 val archS = samples.getOrNull(archIdx) ?: continue
-                gantryPillars.add(GantryPillar(archS.x - archS.rx * pillarOffset, archS.y, archS.z - archS.rz * pillarOffset, 0.9f))
-                gantryPillars.add(GantryPillar(archS.x + archS.rx * pillarOffset, archS.y, archS.z + archS.rz * pillarOffset, 0.9f))
+                gantryPillars.add(GantryPillar(archS.x - archS.rx * pillarOffset, archS.y, archS.z - archS.rz * pillarOffset, 0.58f))
+                gantryPillars.add(GantryPillar(archS.x + archS.rx * pillarOffset, archS.y, archS.z + archS.rz * pillarOffset, 0.58f))
             }
         } else {
             val s0 = samples.firstOrNull()
             if (s0 != null) {
-                gantryPillars.add(GantryPillar(s0.x - s0.rx * pillarOffset, s0.y, s0.z - s0.rz * pillarOffset, 0.9f))
-                gantryPillars.add(GantryPillar(s0.x + s0.rx * pillarOffset, s0.y, s0.z + s0.rz * pillarOffset, 0.9f))
+                gantryPillars.add(GantryPillar(s0.x - s0.rx * pillarOffset, s0.y, s0.z - s0.rz * pillarOffset, 0.58f))
+                gantryPillars.add(GantryPillar(s0.x + s0.rx * pillarOffset, s0.y, s0.z + s0.rz * pillarOffset, 0.58f))
             }
         }
 

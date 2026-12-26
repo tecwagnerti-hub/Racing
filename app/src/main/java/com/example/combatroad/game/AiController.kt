@@ -269,7 +269,8 @@ object AiController {
         }
 
         val halfRoad = track.roadWidth * 0.5f
-        val safeAsphaltHalf = max(2.4f, halfRoad - 1.65f)
+        // Keep the target racing line safely inside corridorSafeEdge so edge recovery never fights normal cornering
+        val safeAsphaltHalf = max(2.2f, halfRoad - 2.35f)
         val metrics = VehiclePhysics.computeVehicleMetrics(racer.carSpec.stats, racer.carSpec.bodyStyle, racer.carSpec.engineTorqueMult)
 
         if (racer.aiLaunchDelay > 0f) {
@@ -329,14 +330,14 @@ object AiController {
 
         val absLat = abs(curProj.lateralOffset)
         val absActiveLat = abs(activeLat)
-        val corridorSafeEdge = max(2.4f, halfRoad - 1.85f)
+        val corridorSafeEdge = max(2.8f, halfRoad - 1.50f)
         var urgentRecovery = false
         val outwardVel = latVel * latSign
-        if (absActiveLat > corridorSafeEdge && outwardVel > -2.2f) {
+        if (absActiveLat > corridorSafeEdge && outwardVel > -1.4f) {
             val edgeExcess = absActiveLat - corridorSafeEdge
-            val velBias = if (outwardVel > 0f) 1f + min(0.6f, outwardVel * 0.14f) else 0.55f
-            avoidSteer += inwardCarSide * min(0.85f, edgeExcess * 0.34f * velBias)
-            if (edgeExcess > 1.35f) urgentRecovery = true
+            val velBias = if (outwardVel > 0f) 1f + min(0.45f, outwardVel * 0.10f) else 0.40f
+            avoidSteer += inwardCarSide * min(0.68f, edgeExcess * 0.24f * velBias)
+            if (edgeExcess > 1.55f) urgentRecovery = true
         }
 
         // Track free space on left (-rx) vs right (+rx) so pass/dodge decisions stay deterministic and never flip mid-move
@@ -344,13 +345,13 @@ object AiController {
         var rightSpaceScore = safeAsphaltHalf - curProj.lateralOffset
 
         fun pickStableDodgeDir(side: Float, preferInward: Boolean = false): Float {
-            if (racer.aiCommittedPassSide != 0 && abs(side) < 2.2f) {
+            if (racer.aiCommittedPassSide != 0 && abs(side) < 3.0f) {
                 return racer.aiCommittedPassSide.toFloat()
             }
-            if (preferInward && absLat > halfRoad * 0.34f && abs(inwardCarSide) > 0.25f) {
+            if (preferInward && absLat > halfRoad * 0.30f && abs(inwardCarSide) > 0.20f) {
                 return if (inwardCarSide >= 0f) 1f else -1f
             }
-            if (abs(side) < 0.85f) {
+            if (abs(side) < 1.05f) {
                 return if (rightSpaceScore >= leftSpaceScore) 1f else -1f
             }
             return if (side >= 0f) -1f else 1f
@@ -363,24 +364,27 @@ object AiController {
             val along = dx * fx + dz * fz
             if (along < -0.6f || along > lookDist) return
             val side = dx * rx + dz * rz
-            val safeClearance = radius + 2.35f
+            val safeClearance = radius + 1.85f
             if (abs(side) < safeClearance) {
                 val urgency = 1f - max(0f, along) / lookDist
                 val clearanceRatio = (safeClearance - abs(side)) / safeClearance
                 val dodgeDir = pickStableDodgeDir(side, preferInward = true)
-                avoidSteer += dodgeDir * urgency * clearanceRatio * 1.15f
-                if (along > 0f && along < 13f && abs(side) < radius + 1.45f) {
+                avoidSteer += dodgeDir * urgency * clearanceRatio * 0.82f
+                if (along > 0f && along < 13f && abs(side) < radius + 1.35f) {
                     blockedAheadFactor = min(blockedAheadFactor, 0.58f + (along / 13f) * 0.30f)
                 }
             }
         }
 
         for (pillar in track.gantryPillars) {
-            checkObstacleAvoidance(pillar.x, pillar.y, pillar.z, pillar.radius, 36f)
+            // Skip start/finish arch pillars placed safely outside the barrier corridor
+            val pProj = TrackMath.projectPointToTrack(track, pillar.x, pillar.z, curProj.index, pillar.y ?: racer.y)
+            if (abs(pProj.lateralOffset) > halfRoad + 3.85f) continue
+            checkObstacleAvoidance(pillar.x, pillar.y, pillar.z, pillar.radius, 30f)
         }
-        if (absLat > halfRoad * 0.30f) {
+        if (absLat > halfRoad * 0.42f) {
             for (obs in track.roadsideObstacles) {
-                checkObstacleAvoidance(obs.x, obs.y, obs.z, obs.radius, 30f)
+                checkObstacleAvoidance(obs.x, obs.y, obs.z, obs.radius, 24f)
             }
         }
 
@@ -456,11 +460,11 @@ object AiController {
                 }
             }
             // Gentle personal-space buffer strictly when nearly touching door-to-door
-            if (along > -3.4f && along < 4.2f && abs(side) < 2.55f) {
-                val pushStr = (2.55f - abs(side)) / 2.55f
-                val pushDir = if (abs(side) < 0.35f) pickStableDodgeDir(side, preferInward = true)
+            if (along > -3.2f && along < 3.8f && abs(side) < 2.25f) {
+                val pushStr = (2.25f - abs(side)) / 2.25f
+                val pushDir = if (abs(side) < 0.45f) pickStableDodgeDir(side, preferInward = true)
                 else if (side >= 0f) -1f else 1f
-                avoidSteer += pushDir * pushStr * 0.26f
+                avoidSteer += pushDir * pushStr * 0.18f
             }
             if (!isPolice && Catalog.getBeetleSkin(other.carSpec) == BeetleSkin.POLICE &&
                 along > -28f && along < 4f && abs(side) < 4.2f && absLat < corridorSafeEdge - 0.5f
@@ -496,8 +500,8 @@ object AiController {
         }
 
         // Strongly low-pass filter reactive emergency avoidance so cars never twitch left/right
-        val clampedRawAvoid = avoidSteer.coerceIn(-0.68f, 0.68f)
-        val avoidAlpha = min(1f, (if (urgentRecovery) 6.5f else 3.8f) * dt)
+        val clampedRawAvoid = avoidSteer.coerceIn(-0.55f, 0.55f)
+        val avoidAlpha = min(1f, (if (urgentRecovery) 4.2f else 2.2f) * dt)
         racer.aiFilteredAvoid += (clampedRawAvoid - racer.aiFilteredAvoid) * avoidAlpha
         avoidSteer = racer.aiFilteredAvoid
 
@@ -560,11 +564,11 @@ object AiController {
         val apexWeight = smoothRamp(absKappaNear, 0.0045f, 0.0155f)
         val entryWeight = smoothRamp(absKappaMid, 0.0055f, 0.0165f)
         val farWeight = smoothRamp(absKappaFar, 0.0075f, 0.0185f)
-        val apexTarget = -sign(kappaNear) * safeAsphaltHalf * 0.66f * apexWeight
-        val midOpenTarget = sign(kappaMid) * safeAsphaltHalf * 0.56f * entryWeight * (1f - apexWeight * 0.85f)
-        val farOpenTarget = sign(kappaFar) * safeAsphaltHalf * 0.40f * farWeight * (1f - max(apexWeight, entryWeight))
+        val apexTarget = -sign(kappaNear) * safeAsphaltHalf * 0.58f * apexWeight
+        val midOpenTarget = sign(kappaMid) * safeAsphaltHalf * 0.48f * entryWeight * (1f - apexWeight * 0.85f)
+        val farOpenTarget = sign(kappaFar) * safeAsphaltHalf * 0.34f * farWeight * (1f - max(apexWeight, entryWeight))
         var racingLineOffset = (apexTarget + midOpenTarget + farOpenTarget)
-            .coerceIn(-safeAsphaltHalf * 0.78f, safeAsphaltHalf * 0.78f) * lineSkill
+            .coerceIn(-safeAsphaltHalf * 0.72f, safeAsphaltHalf * 0.72f) * lineSkill
 
         // Add subtle boost-arrow attraction strictly on calm straights and close to our current lane
         val arrowCurveCheck = abs(signedKappaCheck(curProj.index, samples, n, segLen, track.isPointToPoint))
@@ -596,38 +600,41 @@ object AiController {
             if (racer.aiCommittedPassSide == 0 || racer.aiPassCommitTimer <= 0f) {
                 // Prefer the side with clearly more room; break ties by current car side (no center flip-flop)
                 val chosen = when {
-                    abs(adjRight - adjLeft) > 0.7f -> if (adjRight > adjLeft) 1 else -1
+                    abs(adjRight - adjLeft) > 1.0f -> if (adjRight > adjLeft) 1 else -1
                     curProj.lateralOffset >= blockingAheadProjLat -> 1
                     else -> -1
                 }
                 racer.aiCommittedPassSide = chosen
-                racer.aiPassCommitTimer = 1.35f
+                racer.aiPassCommitTimer = 1.85f
             } else {
                 // Keep committed side until pass completes, unless that side is genuinely blocked off-road
                 val committedRoom = if (racer.aiCommittedPassSide > 0) rightGap else leftGap
-                if (committedRoom < 2.2f) {
+                if (committedRoom < 1.8f) {
                     racer.aiCommittedPassSide = -racer.aiCommittedPassSide
-                    racer.aiPassCommitTimer = 0.9f
+                    racer.aiPassCommitTimer = 1.25f
                 }
             }
         } else if (racer.aiPassCommitTimer <= 0f) {
             racer.aiCommittedPassSide = 0
         }
 
+        val defenseBlend = smoothRamp(absKappaNear, 0.005f, 0.012f)
         val desiredTargetOffset = when {
-            policeMode == PoliceBehavior.PATROL -> (halfRoad - 1.75f).coerceIn(-safeAsphaltHalf, safeAsphaltHalf)
+            policeMode == PoliceBehavior.PATROL -> (halfRoad - 2.15f).coerceIn(-safeAsphaltHalf, safeAsphaltHalf)
             isPolice && policeTargetLat != null -> policeTargetLat.coerceIn(-safeAsphaltHalf, safeAsphaltHalf)
             blockingAheadCar != null && racer.aiCommittedPassSide != 0 -> {
-                val passLane = blockingAheadProjLat + racer.aiCommittedPassSide * 3.55f
+                val passLane = blockingAheadProjLat + racer.aiCommittedPassSide * 3.45f
                 passLane.coerceIn(-safeAsphaltHalf, safeAsphaltHalf)
             }
             draftTargetSide != null && nearestAheadDist > 16f && profile.draftSeekStrength > 0.25f &&
-                absKappaNear < 0.006f && racer.aiCommittedPassSide == 0 -> {
-                val draftLane = curProj.lateralOffset + draftTargetSide * 0.45f * profile.draftSeekStrength
-                (racingLineOffset * 0.55f + draftLane * 0.45f).coerceIn(-safeAsphaltHalf, safeAsphaltHalf)
+                absKappaNear < 0.0045f && racer.aiCommittedPassSide == 0 -> {
+                val draftLane = curProj.lateralOffset + draftTargetSide * 0.30f * profile.draftSeekStrength
+                (racingLineOffset * 0.70f + draftLane * 0.30f).coerceIn(-safeAsphaltHalf, safeAsphaltHalf)
             }
-            profile.defenseStrength > 0.5f && nearestBehindDist < 12f && absKappaNear > 0.006f ->
-                -sign(kappaNear) * safeAsphaltHalf * 0.48f
+            profile.defenseStrength > 0.5f && nearestBehindDist < 12f && defenseBlend > 0.05f -> {
+                val defLine = -sign(kappaNear) * safeAsphaltHalf * 0.44f
+                racingLineOffset + (defLine - racingLineOffset) * defenseBlend
+            }
             else -> racingLineOffset
         }
 
@@ -647,26 +654,25 @@ object AiController {
             }
         }
 
-        // Smoothly transition lane target offset every frame (calm on straights, decisive in corners)
+        // Smoothly transition lane target offset every frame (no threshold snapping)
+        val cornerBlend = smoothRamp(max(absKappaCar, absKappaNear), 0.004f, 0.015f)
         val targetLerpRate = when {
-            policeMode == PoliceBehavior.PATROL -> 3.0f
-            isPolice && policeTargetLat != null -> 4.2f
-            absKappaNear > 0.010f -> 4.4f
-            blockingAheadCar != null -> 3.4f
-            else -> 2.4f
+            policeMode == PoliceBehavior.PATROL -> 2.4f
+            isPolice && policeTargetLat != null -> 3.4f
+            blockingAheadCar != null -> max(2.4f, 1.9f + cornerBlend * 1.1f)
+            else -> 1.8f + cornerBlend * 1.2f
         }
         racer.aiTargetOffset += (desiredTargetOffset - racer.aiTargetOffset) * min(1f, targetLerpRate * dt)
         if (isPolice && policeTargetSide != null && abs(policeTargetDist) < 12f) {
-            avoidSteer = (avoidSteer + (policeTargetSide * 0.018f).coerceIn(-0.14f, 0.14f)).coerceIn(-0.72f, 0.72f)
+            avoidSteer = (avoidSteer + (policeTargetSide * 0.014f).coerceIn(-0.12f, 0.12f)).coerceIn(-0.55f, 0.55f)
         }
 
-        // Dynamic curvature-aware lookahead: long & stable on straights, tight & accurate on bends/hairpins
+        // Speed- and curvature-aware lookahead kept comfortably ahead of VehiclePhysics steer+yaw phase lag
         val maxCurvAheadShort = max(absKappaCar, max(absKappaNear, absKappaMid * 0.7f))
-        val baseLook = (18f + racer.speed * (if (maxCurvAheadShort > 0.012f) 0.34f else 0.48f))
-            .coerceIn(18f, if (isHard) 48f else 54f)
-        val curveTighten = 1f / (1f + maxCurvAheadShort * 52f)
-        val lookDistMeters = (baseLook * max(0.38f, curveTighten)).coerceIn(14f, 52f)
-        val lookSamples = max(3, (lookDistMeters / segLen).roundToInt())
+        val baseLook = (22f + racer.speed * 0.56f).coerceIn(22f, if (isHard) 58f else 64f)
+        val curveTighten = 1f / (1f + maxCurvAheadShort * 36f)
+        val lookDistMeters = (baseLook * max(0.50f, curveTighten)).coerceIn(20f, 60f)
+        val lookSamples = max(4, (lookDistMeters / segLen).roundToInt())
         val lookIdx = if (track.isPointToPoint) min(n - 1, curProj.index + lookSamples)
         else (curProj.index + lookSamples) % n
         val targetSample = samples[lookIdx]
@@ -676,40 +682,39 @@ object AiController {
 
         val desiredHeading = atan2(tx - racer.x, tz - racer.z)
         val velHeading = if (racer.speed > 10f) atan2(racer.vx, racer.vz) else racer.heading
-        // In a drift, keep nose pointed into the apex instead of fighting slip angle too early
-        val driftHeadingBlend = if (racer.drifting) 0.22f else 0.18f
+        val driftHeadingBlend = if (racer.drifting) 0.20f else 0.14f
         val effectiveHeading = TrackMath.normalizeAngle(
             racer.heading + TrackMath.normalizeAngle(velHeading - racer.heading) * driftHeadingBlend
         )
         val rawAngleDiff = TrackMath.normalizeAngle(desiredHeading - effectiveHeading)
-        val inStraight = absKappaCar < 0.0045f && absKappaNear < 0.0055f && !racer.drifting
-        // Deadband absorbs tiny straight-line noise while preserving instant corner turn-in
-        val deadband = if (inStraight) 0.018f else 0.006f
+        // Continuous deadband eliminates hunting on straights without any corner threshold jump
+        val straightBlend = 1f - smoothRamp(max(absKappaCar, absKappaNear), 0.003f, 0.009f)
+        val deadband = if (racer.drifting) 0.005f else 0.006f + straightBlend * 0.008f
         val angleDiff = if (abs(rawAngleDiff) < deadband) 0f else rawAngleDiff - sign(rawAngleDiff) * deadband
 
-        // Stronger lateral lane tracking when entering/holding the racing line
+        // Light lane-centering term paired with strong lateral-velocity damping to kill S-oscillation
         val laneErr = (effectiveOffset - curProj.lateralOffset).coerceIn(-halfRoad, halfRoad)
-        val crossTrackPull = (laneErr * 0.024f - latVel * 0.016f).coerceIn(-0.26f, 0.26f)
+        val crossTrackPull = (laneErr * 0.011f - latVel * 0.022f).coerceIn(-0.18f, 0.18f)
 
         val kappaImmediate = avgSignedKappaInRange(0, 4)
-        val kappaTurnIn = avgSignedKappaInRange(1, 6)
-        // Predictive curvature feedforward turns the nose INTO the corner as the car arrives
-        val curvFeedForward = (-(kappaImmediate * 0.45f + kappaTurnIn * 0.55f) * (if (isHard) 10.5f else if (isMed) 8.6f else 6.8f))
-            .coerceIn(-0.56f, 0.56f) * max(0.65f, lineSkill)
+        val kappaTurnIn = avgSignedKappaInRange(1, 7)
+        // Smooth predictive curvature feedforward turns smoothly INTO the bend as the car arrives
+        val curvFeedForward = (-(kappaImmediate * 0.35f + kappaTurnIn * 0.65f) * (if (isHard) 8.2f else if (isMed) 6.9f else 5.6f))
+            .coerceIn(-0.48f, 0.48f) * max(0.65f, lineSkill)
 
-        // High-authority PD steering controller matched to VehiclePhysics (steer lerp + speed stability)
-        val cornerBoost = 1f + smoothRamp(max(absKappaCar, absKappaNear), 0.006f, 0.018f) * 0.45f
-        val speedDamp = (1f / (1f + max(0f, racer.speed - 30f) * 0.009f)).coerceIn(0.68f, 1.0f)
+        // Critically-damped PD steering controller tuned to VehiclePhysics steer lerp + yaw inertia
+        val cornerBoost = 1f + smoothRamp(max(absKappaCar, absKappaNear), 0.005f, 0.018f) * 0.22f
+        val speedDamp = (1f / (1f + max(0f, racer.speed - 24f) * 0.011f)).coerceIn(0.60f, 1.0f)
         val baseKp = when {
-            isBackmarker -> 1.15f
-            isHard -> 1.95f
-            isMed -> 1.65f
-            else -> 1.32f
+            isBackmarker -> 0.95f
+            isHard -> 1.36f
+            isMed -> 1.20f
+            else -> 1.04f
         }
         val kD = when {
-            isHard -> 0.26f
-            isMed -> 0.32f
-            else -> 0.38f
+            isHard -> 0.36f
+            isMed -> 0.42f
+            else -> 0.46f
         }
         val roadYawRate = (-kappaImmediate * racer.speed).coerceIn(-1.55f, 1.55f)
         val excessAngularVel = racer.angularVel - roadYawRate
@@ -717,17 +722,18 @@ object AiController {
         val targetSteer = (angleDiff * baseKp * speedDamp * cornerBoost + yawDamping + curvFeedForward + crossTrackPull + avoidSteer)
             .coerceIn(-1f, 1f)
 
-        // Calm slew on straights (no zig-zag!), fast athletic turn-in in corners & recovery
+        // Continuous slew limit: silky straightaways, smooth decisive corner turn-in, rapid spinout recovery
+        val baseSteerRate = 2.4f + cornerBlend * 2.2f
         val maxSteerRate = when {
-            urgentRecovery || abs(rawAngleDiff) > 0.35f -> 9.5f
-            absKappaNear > 0.009f || absKappaCar > 0.009f || racer.drifting -> 7.6f
-            blockingAheadCar != null -> 4.6f
-            else -> 3.0f
+            urgentRecovery || abs(rawAngleDiff) > 0.40f -> 6.2f
+            racer.drifting -> max(baseSteerRate, 4.4f)
+            blockingAheadCar != null -> max(baseSteerRate, 3.3f)
+            else -> baseSteerRate
         }
         val maxDelta = maxSteerRate * dt
         val deltaSteer = (targetSteer - racer.aiFilteredSteer).coerceIn(-maxDelta, maxDelta)
         racer.aiFilteredSteer = (racer.aiFilteredSteer + deltaSteer).coerceIn(-1f, 1f)
-        val steer = if (abs(racer.aiFilteredSteer) < 0.012f && abs(targetSteer) < 0.012f) 0f else racer.aiFilteredSteer
+        val steer = if (abs(racer.aiFilteredSteer) < 0.010f && abs(targetSteer) < 0.010f) 0f else racer.aiFilteredSteer
 
         // Track facing check: if spun/sideways toward a wall, prioritize straightening out
         val headingDotRoad = fx * curProj.tx + fz * curProj.tz
@@ -849,17 +855,18 @@ object AiController {
             brake = max(brake, 0.34f)
         }
 
-        // Real corner drifting: initiate with committed steering on medium/tight bends & hold through apex for redirect boost!
+        // Real corner drifting with edge hysteresis so drift never chatters on/off
         val cornerCurvDrive = max(absKappaCar, max(absKappaNear, absKappaMid * 0.65f))
-        val edgeUnsafeForDrift = absLat > halfRoad - 1.25f && sign(steer) == -sign(curProj.lateralOffset)
+        val edgeGuard = if (racer.drifting) halfRoad - 0.70f else halfRoad - 1.15f
+        val edgeUnsafeForDrift = absLat > edgeGuard && sign(steer) == -sign(curProj.lateralOffset)
         val driftThresholdCurv = when {
-            isHard -> 0.0105f
-            isMed -> 0.0135f
+            isHard -> 0.0110f
+            isMed -> 0.0140f
             else -> 0.0195f
         }
         val driftThresholdSteer = when {
-            isHard -> 0.20f
-            isMed -> 0.25f
+            isHard -> 0.22f
+            isMed -> 0.27f
             else -> 0.34f
         }
         val minDriftSpd = when {
@@ -869,11 +876,11 @@ object AiController {
         }
         val wantStartDrift = cornerCurvDrive > driftThresholdCurv &&
             abs(steer) > driftThresholdSteer &&
-            abs(rawAngleDiff) > (if (isHard) 0.08f else 0.11f)
+            abs(rawAngleDiff) > (if (isHard) 0.09f else 0.12f)
         val wantHoldDrift = racer.drifting &&
-            cornerCurvDrive > 0.0068f &&
-            abs(steer) > 0.16f &&
-            (sign(steer) == racer.driftDir || abs(rawAngleDiff) > 0.14f)
+            cornerCurvDrive > 0.0065f &&
+            abs(steer) > 0.15f &&
+            (sign(steer) == racer.driftDir || abs(rawAngleDiff) > 0.16f)
         val drift = profile.driftSkill > 0.32f &&
             !severelyMisaligned &&
             racer.speed > minDriftSpd &&

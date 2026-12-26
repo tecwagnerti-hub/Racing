@@ -872,11 +872,11 @@ class TrackBuilder(private val textures: TextureManager) {
         for ((aOrder, aIdx) in archIndices.withIndex()) {
             val s = samples[aIdx.coerceIn(0, n - 1)]
             val yaw = atan2(s.tx, s.tz)
-            val pillarSpan = halfW + 3.2f
+            val pillarSpan = halfW + 5.20f
             for (side in floatArrayOf(-1f, 1f)) {
-                archStruct.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createCylinder(0.45f, 0.55f, 9.2f, 10), tx = s.x + s.rx * side * pillarSpan, ty = s.y + 4.5f, tz = s.z + s.rz * side * pillarSpan), 0xFF334155.toInt()))
+                archStruct.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createCylinder(0.48f, 0.58f, 9.2f, 10), tx = s.x + s.rx * side * pillarSpan, ty = s.y + 4.5f, tz = s.z + s.rz * side * pillarSpan), 0xFF334155.toInt()))
             }
-            archStruct.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(track.roadWidth + 7.4f, 0.9f, 1.35f), tx = s.x, ty = s.y + 8.9f, tz = s.z, ry = yaw), 0xFF0F172A.toInt()))
+            archStruct.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(track.roadWidth + 11.8f, 0.9f, 1.35f), tx = s.x, ty = s.y + 8.9f, tz = s.z, ry = yaw), 0xFF0F172A.toInt()))
             val mBanner = FloatArray(16)
             Matrix.setIdentityM(mBanner, 0)
             Matrix.translateM(mBanner, 0, s.x, s.y + 8.9f, s.z)

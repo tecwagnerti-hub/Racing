@@ -301,14 +301,14 @@ object TrackLandmarks {
 
                     // Italian tricolor gantry arches along Monza
                     if (spec.theme == TrackTheme.FOREST && i % 45 == 0) {
-                        val span = halfW + 3.8f
+                        val span = halfW + 5.0f
                         val cols = intArrayOf(0xFF16A34A.toInt(), 0xFFF8FAFC.toInt(), 0xFFDC2626.toInt())
                         for (side in floatArrayOf(-1f, 1f)) {
                             structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(1.1f, 10f, 1.1f), tx = s.x + s.rx * side * span, ty = s.y + 5f, tz = s.z + s.rz * side * span, ry = yaw), 0xFF334155.toInt()))
                         }
                         for (ci in 0..2) {
-                            val ox = (ci - 1) * (span * 0.65f)
-                            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(span * 0.68f, 1.1f, 1.2f), tx = s.x + s.rx * ox, ty = s.y + 9.8f, tz = s.z + s.rz * ox, ry = yaw), cols[ci]))
+                            val ox = (ci - 1) * (span * 0.68f)
+                            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(span * 0.72f, 1.1f, 1.2f), tx = s.x + s.rx * ox, ty = s.y + 9.8f, tz = s.z + s.rz * ox, ry = yaw), cols[ci]))
                         }
                     }
 
