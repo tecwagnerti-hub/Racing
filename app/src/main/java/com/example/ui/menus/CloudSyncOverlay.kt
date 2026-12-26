@@ -43,7 +43,9 @@ import com.example.combatroad.firebase.CloudSyncRepository
 import com.example.combatroad.firebase.CloudSyncViewModel
 import com.example.combatroad.firebase.CloudTrackRecord
 import com.example.combatroad.firebase.CloudUiState
+import com.example.combatroad.firebase.isFirebaseAvailable
 import com.example.combatroad.firebase.onGoogleSignInClicked
+import com.example.combatroad.firebase.safeFirebaseAuth
 import com.example.combatroad.firebase.signOutGoogle
 import com.example.combatroad.game.Catalog
 import com.example.combatroad.model.CareerRecords
@@ -52,9 +54,7 @@ import com.example.ui.theme.CombatColors
 import com.example.ui.theme.InterFamily
 import com.example.ui.theme.OrbitronFamily
 import com.example.ui.theme.RajdhaniFamily
-import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 
 @Composable
@@ -66,13 +66,20 @@ fun CloudSyncOverlay(
 ) {
     BackHandler(onBack = onBack)
 
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
+    val context = LocalContext.current
+    val firebaseAvailable = remember(context) { isFirebaseAvailable(context) }
+    val firebaseAuth = remember(context) { safeFirebaseAuth(context) }
+    var currentUser by remember { mutableStateOf(firebaseAuth?.currentUser) }
+    DisposableEffect(firebaseAuth) {
+        if (firebaseAuth == null) {
+            onDispose { }
+        } else {
+            val listener = FirebaseAuth.AuthStateListener { auth ->
+                currentUser = auth.currentUser
+            }
+            firebaseAuth.addAuthStateListener(listener)
+            onDispose { firebaseAuth.removeAuthStateListener(listener) }
         }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
     Box(
@@ -194,7 +201,8 @@ fun CloudSyncOverlay(
             val user = currentUser
             if (user == null) {
                 CloudAuthGate(
-                    onAuthSuccess = { currentUser = Firebase.auth.currentUser },
+                    firebaseAvailable = firebaseAvailable,
+                    onAuthSuccess = { currentUser = firebaseAuth?.currentUser },
                     modifier = Modifier.weight(1f)
                 )
             } else {
@@ -221,6 +229,7 @@ fun CloudSyncOverlay(
 
 @Composable
 private fun CloudAuthGate(
+    firebaseAvailable: Boolean,
     onAuthSuccess: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -274,6 +283,20 @@ private fun CloudAuthGate(
             modifier = Modifier.widthIn(max = 460.dp)
         )
 
+        if (!firebaseAvailable) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "Modo offline: este build foi compilado sem configuração do Firebase (google-services.json).",
+                color = CombatColors.AmberLight,
+                fontFamily = InterFamily,
+                fontSize = 11.sp,
+                modifier = Modifier
+                    .background(CombatColors.AmberGold.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
+                    .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            )
+        }
+
         errorMessage?.let { msg ->
             Spacer(Modifier.height(10.dp))
             Text(
@@ -311,7 +334,7 @@ private fun CloudAuthGate(
                     }
                 )
             },
-            enabled = !isLoading,
+            enabled = firebaseAvailable && !isLoading,
             colors = ButtonDefaults.buttonColors(
                 containerColor = CombatColors.CyanNeon,
                 contentColor = CombatColors.DeepSpace
@@ -371,7 +394,11 @@ private fun CloudSyncDashboard(
                     "APPLICATION_KEY missing from CreationExtras"
                 }
                 val databaseId = app.getString(R.string.firestore_database_id)
-                val db = FirebaseFirestore.getInstance(databaseId)
+                val db = if (databaseId.isBlank()) {
+                    FirebaseFirestore.getInstance()
+                } else {
+                    FirebaseFirestore.getInstance(databaseId)
+                }
                 CloudSyncViewModel(CloudSyncRepository(db), currentUserId)
             }
         }
@@ -534,7 +561,8 @@ private fun CloudSyncDashboard(
                     signOutGoogle(
                         credentialManager = credentialManager,
                         scope = scope,
-                        onSignOutComplete = onSignedOut
+                        onSignOutComplete = onSignedOut,
+                        context = context
                     )
                 },
                 shape = RoundedCornerShape(12.dp),

@@ -16,8 +16,17 @@ android {
     applicationId = "com.aistudio.combatroad.krmxvp"
     minSdk = 24
     targetSdk = 36
-    versionCode = 17
-    versionName = "0.3.7"
+    versionCode = 18
+    versionName = "0.3.8"
+
+    val hasGoogleServices = file("google-services.json").exists()
+    buildConfigField("boolean", "HAS_GOOGLE_SERVICES", hasGoogleServices.toString())
+    if (!hasGoogleServices) {
+      resValue("string", "default_web_client_id", "")
+    }
+    if (!file("src/main/res/values/firebase_applet_config.xml").exists()) {
+      resValue("string", "firestore_database_id", "")
+    }
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

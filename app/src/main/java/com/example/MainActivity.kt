@@ -62,14 +62,13 @@ import com.example.combatroad.viewmodel.GameViewModel
 import com.example.combatroad.viewmodel.GamepadNavDirection
 import androidx.credentials.CredentialManager
 import com.example.combatroad.firebase.attemptAutoSignIn
+import com.example.combatroad.firebase.safeFirebaseAuth
 import com.example.ui.hud.LanNetworkPingBadge
 import com.example.ui.hud.RacingHudOverlay
 import com.example.ui.hud.SplitScreenHudOverlay
 import com.example.ui.menus.*
 import com.example.ui.theme.CombatRoadTheme
-import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
 import kotlin.math.abs
 
 class MainActivity : ComponentActivity() {
@@ -263,21 +262,26 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
     var lastCrashReport by remember { mutableStateOf(CrashReporter.consumeLastCrash(context)) }
     val appScope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
-    var currentFirebaseUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    val firebaseAuth = remember(context) { safeFirebaseAuth(context) }
+    var currentFirebaseUser by remember { mutableStateOf(firebaseAuth?.currentUser) }
 
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentFirebaseUser = auth.currentUser
+    DisposableEffect(firebaseAuth) {
+        if (firebaseAuth == null) {
+            onDispose { }
+        } else {
+            val listener = FirebaseAuth.AuthStateListener { auth ->
+                currentFirebaseUser = auth.currentUser
+            }
+            firebaseAuth.addAuthStateListener(listener)
+            onDispose { firebaseAuth.removeAuthStateListener(listener) }
         }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
     LaunchedEffect(Unit) {
         attemptAutoSignIn(
             context = context,
             credentialManager = credentialManager,
-            onAuthSuccess = { currentFirebaseUser = Firebase.auth.currentUser },
+            onAuthSuccess = { currentFirebaseUser = firebaseAuth?.currentUser },
             onUnauthenticated = {},
             scope = appScope
         )
