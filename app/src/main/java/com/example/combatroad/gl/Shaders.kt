@@ -35,17 +35,19 @@ uniform mat4 uModelMatrix;
 uniform mat3 uNormalMatrix;
 uniform vec2 uUvScale;
 uniform mat4 uLightSpaceMatrix;
-uniform int uShadowEnabled;
+uniform mediump int uShadowEnabled;
 
 out vec3 vWorldPos;
 out vec3 vWorldNormal;
 out vec2 vTexCoord;
 out vec4 vVertexColor;
-out vec4 vShadowCoord;
+out highp vec4 vShadowCoord;
 
 void main() {
     vec4 worldPos = uModelMatrix * vec4(aPosition, 1.0);
-    vec3 wNorm = normalize(uNormalMatrix * aNormal);
+    vec3 rawN = uNormalMatrix * aNormal;
+    float nLenSq = dot(rawN, rawN);
+    vec3 wNorm = (nLenSq > 0.00001) ? (rawN * inversesqrt(nLenSq)) : vec3(0.0, 1.0, 0.0);
     vWorldPos = worldPos.xyz;
     vWorldNormal = wNorm;
     vTexCoord = aTexCoord * uUvScale;
@@ -107,11 +109,16 @@ uniform int uDetailedLighting;
 uniform float uSilhouette;
 
 uniform highp sampler2D uShadowMap;
-uniform int uShadowEnabled;
+uniform mediump int uShadowEnabled;
 uniform highp float uShadowTexelSize;
 uniform float uShadowStrength;
 
 out vec4 fragColor;
+
+vec3 safeNorm(vec3 v, vec3 fallback) {
+    float lenSq = dot(v, v);
+    return (lenSq > 0.00001) ? (v * inversesqrt(lenSq)) : fallback;
+}
 
 float sampleSunShadow(highp vec4 shadowCoord, float ndl) {
     if (uShadowEnabled != 1 || shadowCoord.w <= 0.0) return 1.0;
@@ -130,12 +137,12 @@ float sampleSunShadow(highp vec4 shadowCoord, float ndl) {
     highp float currentDepth = uv.z - bias;
     highp float texel = uShadowTexelSize * 1.35;
 
-    // Fast rotated 4-tap PCF for crisp yet soft Horizon Chase shadow edges on mobile GPUs
+    // Fast rotated 4-tap PCF using textureLod so derivatives are never undefined in conditional branches
     float lit = 0.0;
-    lit += (currentDepth <= texture(uShadowMap, uv.xy + vec2(-0.37, -0.82) * texel).r) ? 1.0 : 0.0;
-    lit += (currentDepth <= texture(uShadowMap, uv.xy + vec2( 0.82, -0.37) * texel).r) ? 1.0 : 0.0;
-    lit += (currentDepth <= texture(uShadowMap, uv.xy + vec2( 0.37,  0.82) * texel).r) ? 1.0 : 0.0;
-    lit += (currentDepth <= texture(uShadowMap, uv.xy + vec2(-0.82,  0.37) * texel).r) ? 1.0 : 0.0;
+    lit += (currentDepth <= textureLod(uShadowMap, uv.xy + vec2(-0.37, -0.82) * texel, 0.0).r) ? 1.0 : 0.0;
+    lit += (currentDepth <= textureLod(uShadowMap, uv.xy + vec2( 0.82, -0.37) * texel, 0.0).r) ? 1.0 : 0.0;
+    lit += (currentDepth <= textureLod(uShadowMap, uv.xy + vec2( 0.37,  0.82) * texel, 0.0).r) ? 1.0 : 0.0;
+    lit += (currentDepth <= textureLod(uShadowMap, uv.xy + vec2(-0.82,  0.37) * texel, 0.0).r) ? 1.0 : 0.0;
     float shadow = lit * 0.25;
     return mix(1.0, shadow, edgeFade * uShadowStrength);
 }
@@ -150,7 +157,7 @@ vec3 sampleEnvSky(vec3 dir, vec3 sunDir) {
     float ribbon = exp(-abs(dir.y - 0.04) * 14.0);
     env += mix(uSkyHorizonColor, uSunColor, 0.45) * (ribbon * 0.62);
     // Sun corona & tight solar disc reflection
-    float sunDot = max(dot(dir, sunDir), 0.0);
+    float sunDot = max(dot(dir, sunDir), 0.0001);
     env += uSunColor * (pow(sunDot, 14.0) * 0.35 + pow(sunDot, 96.0) * 1.15);
     return env;
 }
@@ -164,13 +171,13 @@ void main() {
     float alpha = base.a * uOpacity;
     if (alpha < 0.02) discard;
 
-    vec3 N = normalize(vWorldNormal);
-    vec3 V = normalize(uCameraPos - vWorldPos);
-    vec3 L = normalize(uSunDir);
+    vec3 N = safeNorm(vWorldNormal, vec3(0.0, 1.0, 0.0));
+    vec3 V = safeNorm(uCameraPos - vWorldPos, vec3(0.0, 0.0, 1.0));
+    vec3 L = safeNorm(uSunDir, vec3(0.5, 0.7, 0.5));
 
     float rawNdl = dot(N, L);
     // Real-time directional shadow factor (1.0 = sunlit, lower = cast shadow)
-    float shadowFactor = (uStudioMode > 0.5) ? 1.0 : sampleSunShadow(vShadowCoord, rawNdl);
+    float shadowFactor = (uStudioMode > 0.5 || uShadowEnabled != 1) ? 1.0 : sampleSunShadow(vShadowCoord, rawNdl);
 
     // Horizon Chase warm-key / cool-shadow hemisphere ambient
     float hemi = smoothstep(-0.35, 0.85, N.y);
@@ -208,8 +215,8 @@ void main() {
 
     if (matteKill > 0.005) {
         // Dual-lobe automotive clearcoat specular (broad satin coat + tight glossy sun pinpoint)
-        vec3 H = normalize(L + V);
-        float ndh = max(dot(N, H), 0.0);
+        vec3 H = safeNorm(L + V, N);
+        float ndh = max(dot(N, H), 0.0001);
         float shininess = mix(128.0, 14.0, clamp(effRoughness, 0.04, 1.0));
         float specRaw = pow(ndh, shininess);
         float clearcoatLobe = (uCarPaintBoost > 0.1 || uWetness > 0.15)
@@ -295,8 +302,8 @@ void main() {
             float beamFactor = beamTotal * distFade * uHeadlightStrength;
             headlightContrib = headCol * (beamFactor * ndlHead * 3.1);
             if (uDetailedLighting == 1 && matteKill > 0.005) {
-                vec3 hHead = normalize(-avgDir + V);
-                float specHead = pow(max(dot(N, hHead), 0.0), mix(56.0, 12.0, clamp(effRoughness, 0.05, 1.0)));
+                vec3 hHead = safeNorm(-avgDir + V, N);
+                float specHead = pow(max(dot(N, hHead), 0.0001), mix(56.0, 12.0, clamp(effRoughness, 0.05, 1.0)));
                 headlightSpec = headCol * specTint * (specHead * beamFactor * specIntensity * (1.6 + uWetness * 1.4));
             }
         }
@@ -320,8 +327,8 @@ void main() {
                 float radialFill = max(ndl, 0.34) * mix(0.50, 1.42, spotDown);
                 tunnelDiffuse += uTunnelLightColor * (atten * radialFill * 3.1);
                 if (uDetailedLighting == 1 && matteKill > 0.005) {
-                    vec3 hT = normalize(lDir + V);
-                    float specT = pow(max(dot(N, hT), 0.0), mix(72.0, 12.0, clamp(effRoughness, 0.05, 1.0)));
+                    vec3 hT = safeNorm(lDir + V, N);
+                    float specT = pow(max(dot(N, hT), 0.0001), mix(72.0, 12.0, clamp(effRoughness, 0.05, 1.0)));
                     tunnelSpec += uTunnelLightColor * specTint * (specT * atten * specIntensity * specBoost);
                 }
             }
@@ -343,7 +350,7 @@ void main() {
     } else {
         // Horizon Chase–inspired punchy arcade vibrancy + soft filmic shoulder to protect highlights
         float luma = dot(litRgb, vec3(0.299, 0.587, 0.114));
-        litRgb = mix(vec3(luma), litRgb, 1.16);
+        litRgb = max(mix(vec3(luma), litRgb, 1.16), vec3(0.0));
         litRgb = (litRgb * (1.02 + litRgb * 0.22)) / (1.0 + litRgb * 0.28);
     }
 
@@ -359,7 +366,7 @@ void main() {
 
     if (uSilhouette > 0.5) {
         float ndvS = clamp(abs(dot(N, V)), 0.0, 1.0);
-        float fresnelS = pow(1.0 - ndvS, 3.8);
+        float fresnelS = pow(max(1.0 - ndvS, 0.0001), 3.8);
         float topWrap = clamp(N.y * 0.5 + 0.5, 0.0, 1.0);
         vec3 coverBase = mix(vec3(0.004, 0.005, 0.008), vec3(0.012, 0.014, 0.020), topWrap);
         vec3 rimGlow = vec3(0.05, 0.06, 0.09) * fresnelS * 0.14;
@@ -474,7 +481,7 @@ void main() {
 
     // Stylized Sun / Moon Disc + Layered Corona & Atmospheric Scatter
     vec3 s = normalize(uSunDir);
-    float sunDot = max(dot(d, s), 0.0);
+    float sunDot = max(dot(d, s), 0.0001);
     float sunOuterScatter = pow(sunDot, 5.5) * 0.26 * uSunIntensity;
     float sunHalo = pow(sunDot, 16.0) * 0.55 * uSunIntensity;
     float sunInnerHalo = pow(sunDot, 100.0) * 0.65 * uSunIntensity;

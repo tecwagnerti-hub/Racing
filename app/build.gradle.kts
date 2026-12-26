@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.combatroad.krmxvp"
     minSdk = 24
     targetSdk = 36
-    versionCode = 22
-    versionName = "0.5.0"
+    versionCode = 23
+    versionName = "0.5.1"
 
     val hasGoogleServices = file("google-services.json").exists()
     buildConfigField("boolean", "HAS_GOOGLE_SERVICES", hasGoogleServices.toString())

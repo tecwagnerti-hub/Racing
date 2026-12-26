@@ -300,11 +300,14 @@ class SceneRenderTarget {
  * reliably across Adreno, Mali, PowerVR, and emulator GPUs.
  */
 class ShadowMap(val size: Int) {
-    val fboId: Int
-    val depthTextureId: Int
+    var fboId: Int = 0
+        private set
+    var depthTextureId: Int = 0
+        private set
     val valid: Boolean
 
     init {
+        while (GLES30.glGetError() != GLES30.GL_NO_ERROR) { /* clear stale GL errors */ }
         val fbos = IntArray(1)
         val texs = IntArray(1)
         GLES30.glGenFramebuffers(1, fbos, 0)
@@ -312,6 +315,7 @@ class ShadowMap(val size: Int) {
         fboId = fbos[0]
         depthTextureId = texs[0]
 
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, depthTextureId)
         GLES30.glTexImage2D(
             GLES30.GL_TEXTURE_2D, 0, GLES30.GL_DEPTH_COMPONENT24,
@@ -331,8 +335,10 @@ class ShadowMap(val size: Int) {
         GLES30.glDrawBuffers(1, intArrayOf(GLES30.GL_NONE), 0)
         GLES30.glReadBuffer(GLES30.GL_NONE)
 
-        var complete = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER) == GLES30.GL_FRAMEBUFFER_COMPLETE
+        var complete = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER) == GLES30.GL_FRAMEBUFFER_COMPLETE &&
+            GLES30.glGetError() == GLES30.GL_NO_ERROR
         if (!complete) {
+            while (GLES30.glGetError() != GLES30.GL_NO_ERROR) { /* clear 24-bit attempt error */ }
             // Fallback to 16-bit depth for older/stricter mobile GPUs
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, depthTextureId)
             GLES30.glTexImage2D(
@@ -343,16 +349,23 @@ class ShadowMap(val size: Int) {
                 GLES30.GL_FRAMEBUFFER, GLES30.GL_DEPTH_ATTACHMENT,
                 GLES30.GL_TEXTURE_2D, depthTextureId, 0
             )
-            complete = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER) == GLES30.GL_FRAMEBUFFER_COMPLETE
+            complete = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER) == GLES30.GL_FRAMEBUFFER_COMPLETE &&
+                GLES30.glGetError() == GLES30.GL_NO_ERROR
         }
-        valid = complete
+
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        valid = complete && fboId != 0 && depthTextureId != 0
+        if (!valid) {
+            dispose()
+        }
     }
 
     fun bind() {
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fboId)
         GLES30.glViewport(0, 0, size, size)
         GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
+        GLES30.glEnable(GLES30.GL_DEPTH_TEST)
         GLES30.glColorMask(false, false, false, false)
         GLES30.glDepthMask(true)
         GLES30.glClear(GLES30.GL_DEPTH_BUFFER_BIT)
@@ -360,11 +373,18 @@ class ShadowMap(val size: Int) {
 
     fun unbind() {
         GLES30.glColorMask(true, true, true, true)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
     }
 
     fun dispose() {
-        GLES30.glDeleteFramebuffers(1, intArrayOf(fboId), 0)
-        GLES30.glDeleteTextures(1, intArrayOf(depthTextureId), 0)
+        if (fboId != 0) {
+            GLES30.glDeleteFramebuffers(1, intArrayOf(fboId), 0)
+            fboId = 0
+        }
+        if (depthTextureId != 0) {
+            GLES30.glDeleteTextures(1, intArrayOf(depthTextureId), 0)
+            depthTextureId = 0
+        }
     }
 }

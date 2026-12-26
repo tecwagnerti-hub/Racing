@@ -1073,4 +1073,62 @@ class CombatRoadCoreTest {
         assertEquals(WheelStyle.OZ_RALLY_WHITE, rs6Bp.wheelStyle)
         assertTrue(rs6Lenses.isNotEmpty())
     }
+
+    @Test
+    fun glslShaderPairsHaveMatchingPrecisionsAndBalancedSyntax() {
+        val pairs = listOf(
+            Triple("Shadow", Shaders.SHADOW_VERTEX, Shaders.SHADOW_FRAGMENT),
+            Triple("Lit", Shaders.LIT_VERTEX, Shaders.LIT_FRAGMENT),
+            Triple("Unlit", Shaders.UNLIT_VERTEX, Shaders.UNLIT_FRAGMENT),
+            Triple("Sky", Shaders.SKY_VERTEX, Shaders.SKY_FRAGMENT),
+            Triple("Quad", Shaders.QUAD_VERTEX, Shaders.QUAD_FRAGMENT),
+            Triple("Present", Shaders.PRESENT_VERTEX, Shaders.PRESENT_FRAGMENT)
+        )
+        val uniformRegex = Regex("""^\s*uniform\s+(?:(lowp|mediump|highp)\s+)?(\w+)\s+(\w+)(?:\[\d+])?\s*;""")
+
+        fun parseUniforms(src: String, isVertex: Boolean): Map<String, Pair<String, String>> {
+            val defaultFloat = if (isVertex) "highp" else "mediump"
+            val defaultInt = if (isVertex) "highp" else "mediump"
+            val map = mutableMapOf<String, Pair<String, String>>()
+            for (line in src.lineSequence()) {
+                val m = uniformRegex.find(line) ?: continue
+                val explicitPrec = m.groupValues[1]
+                val type = m.groupValues[2]
+                val name = m.groupValues[3]
+                val effPrec = when {
+                    explicitPrec.isNotEmpty() -> explicitPrec
+                    type == "int" || type == "ivec2" || type == "ivec3" || type == "ivec4" -> defaultInt
+                    type.startsWith("sampler") -> "lowp"
+                    else -> defaultFloat
+                }
+                map[name] = type to effPrec
+            }
+            return map
+        }
+
+        for ((label, vs, fs) in pairs) {
+            assertEquals("$label VS braces", 0, vs.count { it == '{' } - vs.count { it == '}' })
+            assertEquals("$label FS braces", 0, fs.count { it == '{' } - fs.count { it == '}' })
+            assertEquals("$label VS parens", 0, vs.count { it == '(' } - vs.count { it == ')' })
+            assertEquals("$label FS parens", 0, fs.count { it == '(' } - fs.count { it == ')' })
+            assertTrue("$label VS must start with #version 300 es", vs.startsWith("#version 300 es"))
+            assertTrue("$label FS must start with #version 300 es", fs.startsWith("#version 300 es"))
+
+            val vsU = parseUniforms(vs, isVertex = true)
+            val fsU = parseUniforms(fs, isVertex = false)
+            for ((name, vsInfo) in vsU) {
+                val fsInfo = fsU[name] ?: continue
+                assertEquals(
+                    "$label uniform '$name' type mismatch VS=${vsInfo.first} FS=${fsInfo.first}",
+                    vsInfo.first,
+                    fsInfo.first
+                )
+                assertEquals(
+                    "$label uniform '$name' precision mismatch VS=${vsInfo.second} FS=${fsInfo.second}",
+                    vsInfo.second,
+                    fsInfo.second
+                )
+            }
+        }
+    }
 }

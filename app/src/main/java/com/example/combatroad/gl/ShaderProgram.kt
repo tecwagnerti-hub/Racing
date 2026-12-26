@@ -23,6 +23,7 @@ class ShaderProgram(
         GLES30.glGetProgramiv(prog, GLES30.GL_LINK_STATUS, linkStatus, 0)
         if (linkStatus[0] == 0) {
             val info = GLES30.glGetProgramInfoLog(prog)
+            Log.e("CombatRoadGL", "Shader link error ($label): $info")
             GLES30.glDeleteProgram(prog)
             GLES30.glDeleteShader(vs)
             GLES30.glDeleteShader(fs)

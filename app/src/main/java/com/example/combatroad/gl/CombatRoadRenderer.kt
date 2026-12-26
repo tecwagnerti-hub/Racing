@@ -34,6 +34,7 @@ class CombatRoadRenderer(
     private var mirrorFboH = 0
     private var shadowMap: ShadowMap? = null
     private var shadowMapSize = 0
+    private var shadowMapFailedSize = 0
     private var shadowPassActive = false
     private var sceneTarget: SceneRenderTarget? = null
     private var screenQuad: ScreenQuad? = null
@@ -116,6 +117,7 @@ class CombatRoadRenderer(
         mirrorFboH = 0
         shadowMap = null
         shadowMapSize = 0
+        shadowMapFailedSize = 0
         shadowPassActive = false
         sceneTarget = null
         screenQuad = null
@@ -153,7 +155,9 @@ class CombatRoadRenderer(
                     unlitShader = ShaderProgram(Shaders.UNLIT_VERTEX, Shaders.UNLIT_FRAGMENT, "Unlit")
                     skyShader = ShaderProgram(Shaders.SKY_VERTEX, Shaders.SKY_FRAGMENT, "Sky")
                     presentShader = ShaderProgram(Shaders.PRESENT_VERTEX, Shaders.PRESENT_FRAGMENT, "Present")
-                    shadowShader = ShaderProgram(Shaders.SHADOW_VERTEX, Shaders.SHADOW_FRAGMENT, "Shadow")
+                    shadowShader = runCatching {
+                        ShaderProgram(Shaders.SHADOW_VERTEX, Shaders.SHADOW_FRAGMENT, "Shadow")
+                    }.getOrNull()
                     textures = TextureManager()
                     val q = graphicsSettings.quality
                     textures.applyQuality(q.anisotropyCap, q.trilinearMips)
@@ -208,6 +212,7 @@ class CombatRoadRenderer(
             shadowMap?.dispose()
             shadowMap = null
             shadowMapSize = 0
+            shadowMapFailedSize = 0
             shadowPassActive = false
             carBuilder.clearTemplateCache()
         }
@@ -679,12 +684,21 @@ class CombatRoadRenderer(
         return FrameBufferObject(reqW, reqH).also { mirrorFbo = it }
     }
 
-    private fun ensureShadowMap(reqSize: Int): ShadowMap {
+    private fun ensureShadowMap(reqSize: Int): ShadowMap? {
+        if (shadowMapFailedSize == reqSize) return null
         val existing = shadowMap
         if (existing != null && shadowMapSize == reqSize && existing.valid) return existing
         existing?.dispose()
+        shadowMap = null
         shadowMapSize = reqSize
-        return ShadowMap(reqSize).also { shadowMap = it }
+        val created = runCatching { ShadowMap(reqSize) }.getOrNull()
+        if (created == null || !created.valid) {
+            created?.dispose()
+            shadowMapFailedSize = reqSize
+            return null
+        }
+        shadowMap = created
+        return created
     }
 
     private fun renderShadowPass(
@@ -696,8 +710,7 @@ class CombatRoadRenderer(
         val tm = trackMeshes ?: return false
         val mapSize = quality.shadowMapSize
         if (mapSize <= 0) return false
-        val sm = ensureShadowMap(mapSize)
-        if (!sm.valid) return false
+        val sm = ensureShadowMap(mapSize) ?: return false
 
         val halfExtent = when (quality) {
             GraphicsQuality.ULTRA -> 50f
@@ -739,56 +752,61 @@ class CombatRoadRenderer(
         scratchLightVp[12] = snapX
         scratchLightVp[13] = snapY
 
-        sm.bind()
-        sShader.use()
-        GLES30.glEnable(GLES30.GL_CULL_FACE)
-        GLES30.glCullFace(GLES30.GL_BACK)
-        GLES30.glEnable(GLES30.GL_POLYGON_OFFSET_FILL)
-        GLES30.glPolygonOffset(2.2f, 3.5f)
+        return try {
+            sm.bind()
+            sShader.use()
+            GLES30.glEnable(GLES30.GL_CULL_FACE)
+            GLES30.glCullFace(GLES30.GL_BACK)
+            GLES30.glEnable(GLES30.GL_POLYGON_OFFSET_FILL)
+            GLES30.glPolygonOffset(2.2f, 3.5f)
 
-        val shadowRadius = halfExtent * 1.45f
-        val shadowRadiusSq = shadowRadius * shadowRadius
-        trackBuilder.drawTrackShadows(
-            sShader, tm, scratchLightVp,
-            centerX, centerZ, shadowRadius,
-            brokenObstacles = engine.brokenObstacleIndices,
-            brokenSigns = engine.brokenSignIndices
-        )
+            val shadowRadius = halfExtent * 1.45f
+            val shadowRadiusSq = shadowRadius * shadowRadius
+            trackBuilder.drawTrackShadows(
+                sShader, tm, scratchLightVp,
+                centerX, centerZ, shadowRadius,
+                brokenObstacles = engine.brokenObstacleIndices,
+                brokenSigns = engine.brokenSignIndices
+            )
 
-        val racers = engine.racers
-        for (i in 0 until racers.size) {
-            val r = racers[i]
-            val dx = r.x - centerX; val dz = r.z - centerZ
-            if (dx * dx + dz * dz > shadowRadiusSq) continue
-            carBuilder.drawCarShadow(sShader, r, scratchLightVp)
-        }
-        val traffic = engine.trafficCars
-        for (i in 0 until traffic.size) {
-            val tc = traffic[i]
-            val dx = tc.x - centerX; val dz = tc.z - centerZ
-            if (dx * dx + dz * dz > shadowRadiusSq) continue
-            val fake = scratchTrafficRacers.getOrPut(tc.id) {
-                RacerState(
-                    id = "tc_${tc.id}",
-                    name = "",
-                    isPlayer = false,
-                    carSpec = tc.spec,
-                    colorHex = tc.colorHex
-                )
+            val racers = engine.racers
+            for (i in 0 until racers.size) {
+                val r = racers[i]
+                val dx = r.x - centerX; val dz = r.z - centerZ
+                if (dx * dx + dz * dz > shadowRadiusSq) continue
+                carBuilder.drawCarShadow(sShader, r, scratchLightVp)
             }
-            fake.x = tc.x; fake.y = tc.y; fake.z = tc.z
-            fake.heading = tc.heading
-            fake.bumpTiltZ = tc.bumpTiltZ
-            fake.bumpPitchX = tc.bumpPitchX
-            fake.rolloverAngleZ = tc.rolloverAngleZ
-            fake.rolloverAngleX = tc.rolloverAngleX
-            carBuilder.drawCarShadow(sShader, fake, scratchLightVp)
+            val traffic = engine.trafficCars
+            for (i in 0 until traffic.size) {
+                val tc = traffic[i]
+                val dx = tc.x - centerX; val dz = tc.z - centerZ
+                if (dx * dx + dz * dz > shadowRadiusSq) continue
+                val fake = scratchTrafficRacers.getOrPut(tc.id) {
+                    RacerState(
+                        id = "tc_${tc.id}",
+                        name = "",
+                        isPlayer = false,
+                        carSpec = tc.spec,
+                        colorHex = tc.colorHex
+                    )
+                }
+                fake.x = tc.x; fake.y = tc.y; fake.z = tc.z
+                fake.heading = tc.heading
+                fake.bumpTiltZ = tc.bumpTiltZ
+                fake.bumpPitchX = tc.bumpPitchX
+                fake.rolloverAngleZ = tc.rolloverAngleZ
+                fake.rolloverAngleX = tc.rolloverAngleX
+                carBuilder.drawCarShadow(sShader, fake, scratchLightVp)
+            }
+            true
+        } catch (_: Throwable) {
+            shadowMapFailedSize = mapSize
+            false
+        } finally {
+            GLES30.glDisable(GLES30.GL_POLYGON_OFFSET_FILL)
+            sm.unbind()
+            GLES30.glViewport(0, 0, screenWidth, screenHeight)
         }
-
-        GLES30.glDisable(GLES30.GL_POLYGON_OFFSET_FILL)
-        sm.unbind()
-        GLES30.glViewport(0, 0, screenWidth, screenHeight)
-        return true
     }
 
     private fun blitMirrorOverlay(rect: ScreenRectPx) {
@@ -1123,6 +1141,11 @@ class CombatRoadRenderer(
         mirrorFbo = null
         mirrorFboW = 0
         mirrorFboH = 0
+        shadowMap?.dispose()
+        shadowMap = null
+        shadowMapSize = 0
+        shadowMapFailedSize = 0
+        shadowPassActive = false
         sceneTarget?.dispose()
         sceneTarget = null
         snapshotFbo?.dispose()
@@ -1138,6 +1161,8 @@ class CombatRoadRenderer(
         quadShader = null
         presentShader?.dispose()
         presentShader = null
+        shadowShader?.dispose()
+        shadowShader = null
         initStage = 0
     }
 }
