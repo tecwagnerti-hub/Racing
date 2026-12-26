@@ -1,0 +1,784 @@
+package com.example
+
+import android.os.Bundle
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.combatroad.game.CareerMissions
+import com.example.combatroad.game.Catalog
+import com.example.combatroad.gl.CombatRoadSurfaceView
+import com.example.combatroad.model.GamePhase
+import com.example.combatroad.model.MenuStep
+import com.example.combatroad.model.RaceMode
+import com.example.combatroad.util.CrashReporter
+import com.example.combatroad.viewmodel.GameViewModel
+import com.example.combatroad.viewmodel.GamepadNavDirection
+import com.example.ui.hud.LanNetworkPingBadge
+import com.example.ui.hud.RacingHudOverlay
+import com.example.ui.hud.SplitScreenHudOverlay
+import com.example.ui.menus.*
+import com.example.ui.theme.CombatRoadTheme
+import kotlin.math.abs
+
+class MainActivity : ComponentActivity() {
+
+    private val viewModel: GameViewModel by viewModels()
+    @Volatile private var lastDpadKeyMs: Long = 0L
+    @Volatile private var lastDpadMenuEmitMs: Long = 0L
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        CrashReporter.install(applicationContext)
+        enableEdgeToEdge()
+        configureImmersiveMode()
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
+        setContent {
+            CombatRoadTheme {
+                CombatRoadAppRoot(viewModel = viewModel)
+            }
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            configureImmersiveMode()
+        }
+    }
+
+    private fun configureImmersiveMode() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+    }
+
+    private fun normalizeGamepadKeyCode(keyCode: Int, event: KeyEvent): Int {
+        val isGamepad = (event.source and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD ||
+            (event.source and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
+        if (!isGamepad) return keyCode
+        val vendorId = event.device?.vendorId ?: 0
+        // Nintendo Switch Pro/Joy-Con (vendor 0x057e) report label-mapped A/B and X/Y swapped
+        // relative to PlayStation (Xis/Bola/Quadrado/Triângulo) and Xbox 360 physical positions.
+        if (vendorId == 0x057e) {
+            return when (keyCode) {
+                KeyEvent.KEYCODE_BUTTON_B -> KeyEvent.KEYCODE_BUTTON_A // Bottom physical (Xis)
+                KeyEvent.KEYCODE_BUTTON_A -> KeyEvent.KEYCODE_BUTTON_B // Right physical (Bola)
+                KeyEvent.KEYCODE_BUTTON_Y -> KeyEvent.KEYCODE_BUTTON_X // Left physical (Quadrado)
+                KeyEvent.KEYCODE_BUTTON_X -> KeyEvent.KEYCODE_BUTTON_Y // Top physical (Triângulo)
+                else -> keyCode
+            }
+        }
+        // Generic USB PlayStation-style adapters (DragonRise/ShanWan/Twin-USB/PS2-USB):
+        // BUTTON_1 = Triângulo (top), BUTTON_2 = Bola (right),
+        // BUTTON_3 = Xis (bottom), BUTTON_4 = Quadrado (left).
+        return when (keyCode) {
+            KeyEvent.KEYCODE_BUTTON_1 -> KeyEvent.KEYCODE_BUTTON_Y
+            KeyEvent.KEYCODE_BUTTON_2 -> KeyEvent.KEYCODE_BUTTON_B
+            KeyEvent.KEYCODE_BUTTON_3 -> KeyEvent.KEYCODE_BUTTON_A
+            KeyEvent.KEYCODE_BUTTON_4 -> KeyEvent.KEYCODE_BUTTON_X
+            KeyEvent.KEYCODE_BUTTON_5 -> KeyEvent.KEYCODE_BUTTON_L1
+            KeyEvent.KEYCODE_BUTTON_6 -> KeyEvent.KEYCODE_BUTTON_R1
+            KeyEvent.KEYCODE_BUTTON_7 -> KeyEvent.KEYCODE_BUTTON_L2
+            KeyEvent.KEYCODE_BUTTON_8 -> KeyEvent.KEYCODE_BUTTON_R2
+            KeyEvent.KEYCODE_BUTTON_9 -> KeyEvent.KEYCODE_BUTTON_SELECT
+            KeyEvent.KEYCODE_BUTTON_10 -> KeyEvent.KEYCODE_BUTTON_START
+            else -> keyCode
+        }
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            val isTouch = ev.isFromSource(InputDevice.SOURCE_TOUCHSCREEN) ||
+                ev.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER ||
+                ev.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS
+            if (isTouch) {
+                viewModel.setUsingGamepad(false)
+            }
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val normCode = normalizeGamepadKeyCode(event.keyCode, event)
+        val isDpad = normCode == KeyEvent.KEYCODE_DPAD_LEFT ||
+            normCode == KeyEvent.KEYCODE_DPAD_RIGHT ||
+            normCode == KeyEvent.KEYCODE_DPAD_UP ||
+            normCode == KeyEvent.KEYCODE_DPAD_DOWN
+        val isGamepadKey = isDpad ||
+            normCode == KeyEvent.KEYCODE_DPAD_CENTER ||
+            (event.source and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD ||
+            (event.source and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            if (isGamepadKey) {
+                viewModel.setUsingGamepad(true)
+            }
+            if (isDpad) {
+                val now = SystemClock.elapsedRealtime()
+                lastDpadKeyMs = now
+                // Throttle key repeats for menus/carousels so holding D-Pad steps cleanly 1-by-1
+                if (event.repeatCount > 0 && now - lastDpadMenuEmitMs < 240L) {
+                    if (viewModel.isGenericGamepadMenu()) return true
+                }
+                lastDpadMenuEmitMs = now
+            }
+            if (event.repeatCount == 0 || isDpad) {
+                if (viewModel.onHardwareKeyDown(normCode, event)) return true
+            }
+            if (normCode == KeyEvent.KEYCODE_BUTTON_A && viewModel.shouldTranslateButtonAToConfirm()) {
+                val synthetic = KeyEvent(
+                    event.downTime, event.eventTime, KeyEvent.ACTION_DOWN,
+                    KeyEvent.KEYCODE_DPAD_CENTER, event.repeatCount, event.metaState,
+                    event.deviceId, event.scanCode, event.flags, event.source
+                )
+                return super.dispatchKeyEvent(synthetic)
+            }
+            if (isDpad && viewModel.isGenericGamepadMenu()) {
+                val handled = super.dispatchKeyEvent(event)
+                if (!handled) {
+                    val dir = when (normCode) {
+                        KeyEvent.KEYCODE_DPAD_UP -> GamepadNavDirection.UP
+                        KeyEvent.KEYCODE_DPAD_DOWN -> GamepadNavDirection.DOWN
+                        KeyEvent.KEYCODE_DPAD_LEFT -> GamepadNavDirection.LEFT
+                        else -> GamepadNavDirection.RIGHT
+                    }
+                    viewModel.emitMenuFocusDirection(dir)
+                    return true
+                }
+                return true
+            }
+        } else if (event.action == KeyEvent.ACTION_UP) {
+            if (viewModel.onHardwareKeyUp(normCode)) return true
+            if (normCode == KeyEvent.KEYCODE_BUTTON_A && viewModel.shouldTranslateButtonAToConfirm()) {
+                val synthetic = KeyEvent(
+                    event.downTime, event.eventTime, KeyEvent.ACTION_UP,
+                    KeyEvent.KEYCODE_DPAD_CENTER, event.repeatCount, event.metaState,
+                    event.deviceId, event.scanCode, event.flags, event.source
+                )
+                return super.dispatchKeyEvent(synthetic)
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        val src = event.source
+        val isJoystick = (src and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK ||
+            (src and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD ||
+            (src and InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD
+        if (isJoystick && event.action == MotionEvent.ACTION_MOVE) {
+            val rawX = event.getAxisValue(MotionEvent.AXIS_X)
+            val rawY = event.getAxisValue(MotionEvent.AXIS_Y)
+            val steer = if (abs(rawX) < 0.14f) 0f else rawX
+            val moveY = if (abs(rawY) < 0.14f) 0f else rawY
+            val rt = event.getAxisValue(MotionEvent.AXIS_RTRIGGER)
+                .coerceAtLeast(event.getAxisValue(MotionEvent.AXIS_GAS))
+            val lt = event.getAxisValue(MotionEvent.AXIS_LTRIGGER)
+                .coerceAtLeast(event.getAxisValue(MotionEvent.AXIS_BRAKE))
+            val zAxis = event.getAxisValue(MotionEvent.AXIS_Z)
+            val rzAxis = event.getAxisValue(MotionEvent.AXIS_RZ)
+            val rxAxis = event.getAxisValue(MotionEvent.AXIS_RX)
+            val ryAxis = event.getAxisValue(MotionEvent.AXIS_RY)
+            val rightX = if (abs(zAxis) > 0.05f) zAxis else rxAxis
+            val rightY = if (abs(rzAxis) > 0.05f) rzAxis else ryAxis
+            val suppressHat = (SystemClock.elapsedRealtime() - lastDpadKeyMs) < 240L
+            val hatX = if (suppressHat) 0f else event.getAxisValue(MotionEvent.AXIS_HAT_X)
+            val hatY = if (suppressHat) 0f else event.getAxisValue(MotionEvent.AXIS_HAT_Y)
+            val hasMeaningfulAxis = abs(steer) > 0f || abs(moveY) > 0f || rt > 0.1f || lt > 0.1f ||
+                abs(rightX) > 0.15f || abs(rightY) > 0.15f || abs(hatX) > 0.35f || abs(hatY) > 0.35f
+            if (hasMeaningfulAxis) {
+                viewModel.setUsingGamepad(true)
+            }
+            viewModel.onGamepadAxis(steer, rt, lt, rightX, rightY, hatX, hatY, moveY)
+            return true
+        }
+        return super.dispatchGenericMotionEvent(event)
+    }
+}
+
+@Composable
+fun CombatRoadAppRoot(viewModel: GameViewModel) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val lanState by viewModel.lanState.collectAsStateWithLifecycle()
+    val hud by viewModel.hudSnapshot.collectAsStateWithLifecycle()
+    val currentFps by viewModel.currentFps.collectAsStateWithLifecycle()
+    val isUsingGamepad by viewModel.isUsingGamepad.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val focusManager = LocalFocusManager.current
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    var lastCrashReport by remember { mutableStateOf(CrashReporter.consumeLastCrash(context)) }
+
+    LaunchedEffect(viewModel, focusManager) {
+        viewModel.gamepadFocusEvents.collect { dir ->
+            val fd = when (dir) {
+                GamepadNavDirection.UP -> FocusDirection.Up
+                GamepadNavDirection.DOWN -> FocusDirection.Down
+                GamepadNavDirection.LEFT -> FocusDirection.Left
+                GamepadNavDirection.RIGHT -> FocusDirection.Right
+            }
+            val moved = focusManager.moveFocus(fd)
+            if (!moved) {
+                // Fallback when no element holds focus yet
+                focusManager.moveFocus(FocusDirection.Next)
+            }
+        }
+    }
+
+    var surfaceViewRef by remember { mutableStateOf<CombatRoadSurfaceView?>(null) }
+
+    DisposableEffect(lifecycleOwner, surfaceViewRef) {
+        var glPaused = false
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    if (glPaused) {
+                        surfaceViewRef?.onResume()
+                        glPaused = false
+                    }
+                    viewModel.onHostResume()
+                }
+                Lifecycle.Event.ON_PAUSE -> {
+                    viewModel.onHostPause()
+                    surfaceViewRef?.onPause()
+                    glPaused = true
+                }
+                Lifecycle.Event.ON_DESTROY -> {
+                    surfaceViewRef?.releaseGl()
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    val selectedCar = remember(uiState.selectedCarId, uiState.careerRecords.selectedPalettesByCar) {
+        viewModel.selectedCarSpec()
+    }
+    val selectedTrack = remember(uiState.selectedTrackId) {
+        Catalog.findTrackById(uiState.selectedTrackId)
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // 1. Native OpenGL ES 3.0 Renderer View
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                CombatRoadSurfaceView(ctx, viewModel.engine).also { glView ->
+                    viewModel.attachRenderer(glView.renderer)
+                    surfaceViewRef = glView
+                }
+            }
+        )
+
+        // 2. Compose Overlay Layer (Menus vs Race HUD vs Modals)
+        when (hud.phase) {
+            GamePhase.TITLE -> {
+                AnimatedContent(
+                    targetState = uiState.menuStep,
+                    transitionSpec = {
+                        when {
+                            initialState == MenuStep.TAP_TO_START && targetState == MenuStep.TITLE -> {
+                                (fadeIn(tween(420, easing = FastOutSlowInEasing)) +
+                                    slideInHorizontally(tween(420, easing = FastOutSlowInEasing)) { -it / 6 })
+                                    .togetherWith(fadeOut(tween(300)))
+                            }
+                            initialState == MenuStep.LOADING && targetState == MenuStep.TAP_TO_START -> {
+                                (fadeIn(tween(520)) + scaleIn(tween(520), initialScale = 1.04f))
+                                    .togetherWith(fadeOut(tween(360)))
+                            }
+                            else -> {
+                                fadeIn(tween(240)).togetherWith(fadeOut(tween(180)))
+                            }
+                        }
+                    },
+                    label = "menu_step_transition"
+                ) { step ->
+                    when (step) {
+                        MenuStep.LOADING -> {
+                            LoadingScreenOverlay(
+                                onLoadingFinished = { viewModel.completeLoading() }
+                            )
+                        }
+                        MenuStep.RACE_LOADING -> {
+                            LoadingScreenOverlay(
+                                onLoadingFinished = {},
+                                externalProgress = uiState.raceLoadingProgress
+                            )
+                        }
+                        MenuStep.TAP_TO_START -> {
+                            TapToStartOverlay(
+                                onTapToStart = { viewModel.enterMainMenuFromTap() }
+                            )
+                        }
+                        MenuStep.TITLE -> {
+                            TitleMenuOverlay(
+                                selectedCar = selectedCar,
+                                cashBalance = uiState.careerRecords.cashBalance,
+                                cheatNotice = uiState.cheatNotice,
+                                focusedIndex = uiState.titleMenuFocusIndex,
+                                isCarRevealed = viewModel.isCarRevealed(selectedCar.id),
+                                onFocusedIndexChange = { viewModel.setTitleMenuFocusIndex(it) },
+                                onOrbitShowcase = { dx, dy ->
+                                    viewModel.engine.rotateShowcase(-dx * 0.008f, dy * 0.005f)
+                                },
+                                onQuickRace = { viewModel.startQuickRace() },
+                                onOpenCareer = { viewModel.openMode(RaceMode.CAREER) },
+                                onOpenStreetRace = { viewModel.openMode(RaceMode.STREET) },
+                                onOpenMultiplayer = { viewModel.openMode(RaceMode.SPLIT) },
+                                onOpenLan = { viewModel.openLanMode() },
+                                onOpenStore = { viewModel.setMenuStep(MenuStep.STORE) },
+                                onOpenOptions = { viewModel.setMenuStep(MenuStep.OPTIONS) },
+                                onDismissCheat = { viewModel.dismissCheatNotice() }
+                            )
+                        }
+                        MenuStep.STORE -> {
+                            StoreOverlay(
+                                career = uiState.careerRecords,
+                                onOrbitShowcase = { dx, dy ->
+                                    viewModel.engine.rotateShowcase(-dx * 0.008f, dy * 0.005f)
+                                },
+                                onBuyBundle = { bundle -> viewModel.buyCarBundleWithCash(bundle) },
+                                onBuyPoints = { pack -> viewModel.buyPointPackWithCash(pack) },
+                                onBuyCheatPass = { viewModel.buyCheatPassWithCash() },
+                                onBack = { viewModel.setMenuStep(MenuStep.TITLE) },
+                                menuGamepadActions = viewModel.menuGamepadActions
+                            )
+                        }
+                        MenuStep.OPTIONS -> {
+                            OptionsMenuOverlay(
+                                graphicsSettings = uiState.graphicsSettings,
+                                maxSupportedMsaa = uiState.maxSupportedMsaa,
+                                currentFps = currentFps,
+                                musicVolume = uiState.musicVolume,
+                                sfxVolume = uiState.sfxVolume,
+                                muted = uiState.muted,
+                                musicMuted = uiState.musicMuted,
+                                audioSettings = uiState.audioSettings,
+                                touchMode = uiState.touchMode,
+                                autoAccelerate = uiState.autoAccelerate,
+                                rearviewEnabled = uiState.rearviewEnabled,
+                                career = uiState.careerRecords,
+                                codesUnlocked = uiState.codesMenuUnlocked,
+                                cheatNotice = uiState.cheatNotice,
+                                onOrbitShowcase = { dx, dy ->
+                                    viewModel.engine.rotateShowcase(-dx * 0.008f, dy * 0.005f)
+                                },
+                                onSelectQuality = { viewModel.selectGraphicsQuality(it) },
+                                onSelectAntiAliasing = { viewModel.selectAntiAliasing(it) },
+                                onToggleShowFps = { viewModel.toggleShowFps() },
+                                onMusicVolumeChange = { viewModel.setMusicVolume(it) },
+                                onSfxVolumeChange = { viewModel.setSfxVolume(it) },
+                                onToggleMusicMute = { viewModel.toggleMusicMute() },
+                                onToggleMute = { viewModel.toggleMute() },
+                                onSelectMenuMusic = { viewModel.selectMenuMusic(it) },
+                                onSelectPowerUpPack = { viewModel.selectPowerUpSfxPack(it) },
+                                onSelectCollisionPack = { viewModel.selectCollisionSfxPack(it) },
+                                onPreviewPowerUp = { viewModel.previewPowerUpSfx(it) },
+                                onPreviewPickup = { viewModel.audio.playPickup() },
+                                onPreviewCollision = { viewModel.previewCollisionSfx(it) },
+                                onCycleTouchMode = { viewModel.cycleTouchMode() },
+                                onToggleAutoAccelerate = { viewModel.toggleAutoAccelerate() },
+                                onToggleRearview = { viewModel.toggleRearview() },
+                                onCreditsCompleted = { viewModel.unlockCodesMenu() },
+                                onApplyCheatCode = { code -> viewModel.applyCheatCode(code) },
+                                onClearDataKeepProgress = { viewModel.clearDataKeepingProgress() },
+                                onBack = { viewModel.setMenuStep(MenuStep.TITLE) },
+                                menuGamepadActions = viewModel.menuGamepadActions
+                            )
+                        }
+                        MenuStep.HUB -> {
+                            ModeHubOverlay(
+                                career = uiState.careerRecords,
+                                onSelectMode = { mode -> viewModel.openMode(mode) },
+                                onOpenRecords = { viewModel.setMenuStep(MenuStep.RECORDS) },
+                                onBackToTitle = { viewModel.setMenuStep(MenuStep.TITLE) }
+                            )
+                        }
+                        MenuStep.STEP_CAR -> {
+                            CarSelectOverlay(
+                                raceMode = uiState.raceMode,
+                                selectedCategory = uiState.selectedCategory,
+                                selectedCar = selectedCar,
+                                careerPoints = uiState.careerRecords.careerPoints,
+                                cashBalance = uiState.careerRecords.cashBalance,
+                                focusZone = uiState.carSelectFocusZone,
+                                externalFeedback = uiState.carUnlockFeedback,
+                                unlockedCheck = { id -> viewModel.isCarUnlocked(id) },
+                                revealedCheck = { id -> viewModel.isCarRevealed(id) },
+                                onOrbitShowcase = { dx, dy ->
+                                    viewModel.engine.rotateShowcase(-dx * 0.008f, dy * 0.005f)
+                                },
+                                onSelectCategory = { cat -> viewModel.selectCategory(cat) },
+                                onSelectCar = { carId -> viewModel.selectCar(carId) },
+                                onSelectPalette = { carId, palId -> viewModel.selectCarPalette(carId, palId) },
+                                onUnlockWithPoints = { carId -> viewModel.unlockCarWithPoints(carId) },
+                                onUnlockWithCash = { carId -> viewModel.unlockCarWithCash(carId) },
+                                onBack = { viewModel.setMenuStep(MenuStep.TITLE) },
+                                onNext = { viewModel.setMenuStep(MenuStep.STEP_TRACK) }
+                            )
+                        }
+                        MenuStep.STEP_TRACK -> {
+                            TrackSelectOverlay(
+                                raceMode = uiState.raceMode,
+                                selectedCar = selectedCar,
+                                selectedTrack = selectedTrack,
+                                builtTrack = uiState.builtTrack,
+                                laps = uiState.laps,
+                                difficulty = uiState.difficulty,
+                                selectedWeather = uiState.selectedWeather,
+                                trafficEnabled = uiState.trafficEnabled,
+                                policeEnabled = uiState.policeEnabled,
+                                animalsEnabled = uiState.animalsEnabled,
+                                career = uiState.careerRecords,
+                                onSelectTrack = { id -> viewModel.selectTrack(id) },
+                                onSetLaps = { l -> viewModel.setLaps(l) },
+                                onSetDifficulty = { d -> viewModel.setDifficulty(d) },
+                                onSetWeather = { w -> viewModel.setWeather(w) },
+                                onToggleTraffic = { viewModel.toggleTraffic() },
+                                onTogglePolice = { viewModel.togglePolice() },
+                                onToggleAnimals = { viewModel.toggleAnimals() },
+                                onBack = { viewModel.setMenuStep(MenuStep.STEP_CAR) },
+                                onStartRace = { viewModel.startConfiguredRace() }
+                            )
+                        }
+                        MenuStep.SPLIT_SETUP -> {
+                            SplitSetupOverlay(
+                                config = uiState.splitConfig,
+                                builtTrack = uiState.builtTrack,
+                                onChangeConfig = { cfg -> viewModel.updateSplitConfig(cfg) },
+                                onBack = { viewModel.setMenuStep(MenuStep.TITLE) },
+                                onNext = { viewModel.setMenuStep(MenuStep.SPLIT_CAR_SELECT) }
+                            )
+                        }
+                        MenuStep.SPLIT_CAR_SELECT -> {
+                            SplitCarSelectOverlay(
+                                config = uiState.splitConfig,
+                                focusedPlayerIndex = uiState.splitCarFocusPlayerIndex,
+                                onFocusPlayer = { idx -> viewModel.selectSplitCarFocusPlayer(idx) },
+                                onChangeConfig = { cfg -> viewModel.updateSplitConfig(cfg) },
+                                onBackToSetup = { viewModel.setMenuStep(MenuStep.SPLIT_SETUP) },
+                                onStartSplitRace = { viewModel.startSplitScreenRace() }
+                            )
+                        }
+                        MenuStep.LAN_LOBBY -> {
+                            LanLobbyOverlay(
+                                lanState = lanState,
+                                onCreateRoom = { rn, pn, pw -> viewModel.createLanRoom(rn, pn, pw) },
+                                onJoinRoom = { ip, port, pn, pw -> viewModel.joinLanRoom(ip, port, pn, pw) },
+                                onJoinByCode = { code, pn, pw -> viewModel.joinLanRoomByCode(code, pn, pw) },
+                                onRefreshScan = { viewModel.refreshLanRooms() },
+                                onUpdateConfig = { cfg -> viewModel.updateLanConfig(cfg) },
+                                onSelectCar = { cid, pid -> viewModel.selectLanCar(cid, pid) },
+                                onKickPlayer = { slot -> viewModel.kickLanPlayer(slot) },
+                                onToggleReady = { viewModel.toggleLanReady() },
+                                onStartRace = { viewModel.startLanRace() },
+                                onDisbandOrLeave = { viewModel.disbandOrLeaveLanLobby() },
+                                onDismissError = { viewModel.dismissLanError() },
+                                onBack = { viewModel.exitLanBrowserToTitle() },
+                                menuGamepadActions = viewModel.menuGamepadActions
+                            )
+                        }
+                        MenuStep.RECORDS -> {
+                            RecordsOverlay(
+                                career = uiState.careerRecords,
+                                cheatNotice = uiState.cheatNotice,
+                                onApplyCheatCode = { code -> viewModel.applyCheatCode(code) },
+                                onBack = { viewModel.setMenuStep(MenuStep.TITLE) },
+                                onQuickStart = { viewModel.startQuickRace() }
+                            )
+                        }
+                    }
+                }
+            }
+
+            GamePhase.PLAYING, GamePhase.PAUSED, GamePhase.FINISHING -> {
+                if (hud.isSplitScreen) {
+                    SplitScreenHudOverlay(
+                        hud = hud,
+                        builtTrack = uiState.builtTrack,
+                        trackSpec = selectedTrack,
+                        splitConfig = uiState.splitConfig,
+                        touchStates = viewModel.engine.touchStates,
+                        isUsingGamepad = isUsingGamepad,
+                        onTapBlurBag = { nx, ny, pIdx ->
+                            viewModel.engine.handleMirrorOrBagTap(nx, ny, pIdx)
+                            true
+                        },
+                        onCycleCamera = { pIdx -> viewModel.engine.cycleCamera(pIdx) },
+                        onTogglePause = { viewModel.engine.togglePause() }
+                    )
+                } else {
+                    RacingHudOverlay(
+                        hud = hud,
+                        builtTrack = uiState.builtTrack,
+                        trackSpec = selectedTrack,
+                        touchMode = uiState.touchMode,
+                        autoAccelerate = uiState.autoAccelerate,
+                        rearviewEnabled = uiState.rearviewEnabled,
+                        touchState = viewModel.engine.touchStates[0],
+                        isUsingGamepad = isUsingGamepad,
+                        onUpdateMirrorRect = { rect -> viewModel.engine.mirrorRectPx = rect },
+                        onTapBlurBag = { nx, ny ->
+                            val hit = hud.slots.any { s ->
+                                s.visible && s.type != null &&
+                                    kotlin.math.hypot((nx - s.normX).toDouble(), (ny - s.normY).toDouble()) < 0.11
+                            }
+                            if (hit) {
+                                viewModel.engine.handleMirrorOrBagTap(nx, ny, 0)
+                                true
+                            } else false
+                        },
+                        onSelectPowerUpSlot = { slot -> viewModel.queueLanSelectSlot(slot) },
+                        onFirePowerUp = { back -> viewModel.queueLanPowerUpTrigger(back) },
+                        onDropPowerUp = { viewModel.queueLanDropPowerUp() },
+                        onCycleSlot = { viewModel.queueLanCyclePowerUp() },
+                        onCycleCamera = { viewModel.engine.cycleCamera(0) },
+                        onTogglePause = {
+                            if (uiState.raceMode == RaceMode.LAN) viewModel.requestLanPauseToggle()
+                            else viewModel.engine.togglePause()
+                        }
+                    )
+                }
+
+                // Floating LAN status banner (e.g. when a peer leaves and AI takes over)
+                hud.lanStatusBanner?.let { banner ->
+                    Text(
+                        text = banner,
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 48.dp)
+                            .background(Color(0xD80A1526), RoundedCornerShape(10.dp))
+                            .border(1.dp, Color(0xFF22D3EE).copy(alpha = 0.7f), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                    )
+                }
+
+                if (uiState.raceMode == RaceMode.LAN && lanState.canReconnect) {
+                    LanReconnectOverlay(
+                        lanState = lanState,
+                        onReconnect = { viewModel.attemptLanReconnect() },
+                        onExitToMenu = { viewModel.abandonLanReconnectToMenu() }
+                    )
+                } else if (hud.phase == GamePhase.PAUSED) {
+                    val isLan = uiState.raceMode == RaceMode.LAN
+                    PauseModalOverlay(
+                        cameraMode = hud.cameraMode,
+                        muted = uiState.muted,
+                        musicMuted = uiState.musicMuted,
+                        musicVolume = uiState.musicVolume,
+                        sfxVolume = uiState.sfxVolume,
+                        touchMode = uiState.touchMode,
+                        autoAccelerate = uiState.autoAccelerate,
+                        rearviewEnabled = uiState.rearviewEnabled,
+                        isSplitScreen = hud.isSplitScreen,
+                        powerUpSfxPack = uiState.audioSettings.powerUpSfxPack,
+                        collisionSfxPack = uiState.audioSettings.collisionSfxPack,
+                        onCycleCamera = { viewModel.engine.cycleCamera(0) },
+                        onToggleMute = { viewModel.toggleMute() },
+                        onToggleMusicMute = { viewModel.toggleMusicMute() },
+                        onMusicVolumeChange = { viewModel.setMusicVolume(it) },
+                        onSfxVolumeChange = { viewModel.setSfxVolume(it) },
+                        onCyclePowerUpPack = {
+                            viewModel.selectPowerUpSfxPack(uiState.audioSettings.powerUpSfxPack.next())
+                        },
+                        onCycleCollisionPack = {
+                            viewModel.selectCollisionSfxPack(uiState.audioSettings.collisionSfxPack.next())
+                        },
+                        onCycleTouchMode = { viewModel.cycleTouchMode() },
+                        onToggleAutoAccelerate = { viewModel.toggleAutoAccelerate() },
+                        onToggleRearview = { viewModel.toggleRearview() },
+                        graphicsSummary = "${uiState.graphicsSettings.quality.label} · ${uiState.graphicsSettings.antiAliasing.label}",
+                        onOpenGraphics = { viewModel.setGraphicsModalVisible(true) },
+                        onResume = {
+                            if (isLan) viewModel.requestLanPauseToggle()
+                            else viewModel.engine.togglePause()
+                        },
+                        onRestart = { viewModel.restartCurrentRace() },
+                        onBackToHub = { viewModel.returnToHub() },
+                        isLanMode = isLan,
+                        isLanHost = lanState.isHost,
+                        pausedByName = hud.pausedByName ?: lanState.pausedByName,
+                        onDisbandLanRoom = { viewModel.leaveLanRaceMidGame() },
+                        onLeaveLanRace = { viewModel.leaveLanRaceMidGame() }
+                    )
+                } else if (hud.phase == GamePhase.FINISHING) {
+                    FinishCelebrationOverlay(
+                        hud = hud,
+                        trackName = selectedTrack.name,
+                        onSkipToResults = { viewModel.engine.skipFinishCelebration() }
+                    )
+                }
+            }
+
+            GamePhase.GAMEOVER -> {
+                if (uiState.pendingRevealCars.isNotEmpty()) {
+                    CarUnlockRevealOverlay(
+                        cars = uiState.pendingRevealCars,
+                        onComplete = { viewModel.dismissRevealCars() }
+                    )
+                } else {
+                    val nextCareerTrack = if (uiState.raceMode == RaceMode.CAREER) {
+                        CareerMissions.getNextCareerTrack(uiState.selectedTrackId)
+                    } else null
+
+                    ResultsModalOverlay(
+                        hud = hud,
+                        trackName = selectedTrack.name,
+                        raceMode = uiState.raceMode,
+                        earnedCareerPoints = uiState.lastEarnedCareerPoints,
+                        newlyUnlockedCarNames = uiState.newlyUnlockedCarNames,
+                        careerStageResult = uiState.lastCareerStageResult,
+                        nextCareerTrackName = nextCareerTrack?.name,
+                        tournament = uiState.tournamentState,
+                        bonusBreakdown = uiState.lastBonusBreakdown,
+                        onNextCupStage = { viewModel.startNextTournamentStage() },
+                        onNextCareerStage = { viewModel.startNextCareerStage() },
+                        onRestart = { viewModel.restartCurrentRace() },
+                        onBackToHub = { viewModel.returnToHub() },
+                        isLanHost = lanState.isHost,
+                        onReturnLanToLobby = { viewModel.returnLanToLobby() },
+                        onLeaveLanRoom = { viewModel.leaveLanRaceMidGame() }
+                    )
+                }
+            }
+        }
+
+        // 3. Optional Live FPS Counter Pill (tiny non-intrusive badge)
+        if (uiState.graphicsSettings.showFps && currentFps > 0) {
+            val fpsColor = when {
+                currentFps >= 52 -> Color(0xFF34D399)
+                currentFps >= 30 -> Color(0xFFFBBF24)
+                else -> Color(0xFFF87171)
+            }
+            Text(
+                text = "$currentFps FPS · ${uiState.graphicsSettings.quality.label}",
+                color = fpsColor,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 12.dp, bottom = 10.dp)
+                    .background(Color(0xB8040814), RoundedCornerShape(6.dp))
+                    .border(1.dp, fpsColor.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 7.dp, vertical = 3.dp)
+            )
+        }
+
+        // 3b. Live LAN Ping & Signal Bars (active whenever connected to any peer; disappears otherwise)
+        val isRacingActive = hud.phase == GamePhase.PLAYING
+        LanNetworkPingBadge(
+            visible = lanState.isConnectedToPeers,
+            pingMs = lanState.pingMs,
+            modifier = if (isRacingActive) {
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(top = 12.dp, end = 126.dp)
+            } else {
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 10.dp)
+            }
+        )
+
+        // 4. Graphics Settings Modal Overlay
+        if (uiState.showGraphicsModal) {
+            GraphicsSettingsModalOverlay(
+                settings = uiState.graphicsSettings,
+                maxSupportedMsaa = uiState.maxSupportedMsaa,
+                currentFps = currentFps,
+                onSelectQuality = { viewModel.selectGraphicsQuality(it) },
+                onSelectAntiAliasing = { viewModel.selectAntiAliasing(it) },
+                onToggleShowFps = { viewModel.toggleShowFps() },
+                onDismiss = { viewModel.setGraphicsModalVisible(false) }
+            )
+        }
+
+        // 5. Last crash diagnostic dialog (shown once after an unexpected close)
+        lastCrashReport?.let { report ->
+            AlertDialog(
+                onDismissRequest = { lastCrashReport = null },
+                title = { Text("Diagnóstico de Erro") },
+                text = {
+                    Text(
+                        text = report,
+                        fontSize = 10.sp,
+                        lineHeight = 13.sp,
+                        modifier = Modifier
+                            .heightIn(max = 220.dp)
+                            .verticalScroll(rememberScrollState())
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        clipboard.setText(AnnotatedString(report))
+                        lastCrashReport = null
+                    }) {
+                        Text("COPIAR E FECHAR")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { lastCrashReport = null }) {
+                        Text("FECHAR")
+                    }
+                }
+            )
+        }
+    }
+}

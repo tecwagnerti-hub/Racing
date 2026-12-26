@@ -1,0 +1,1839 @@
+package com.example.ui.menus
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.combatroad.game.CareerMissions
+import com.example.combatroad.game.Catalog
+import com.example.combatroad.game.CheatCodeId
+import com.example.combatroad.model.*
+import com.example.ui.hud.CareerMedalBadge
+import com.example.ui.hud.formatRaceTime
+import com.example.ui.theme.CombatColors
+import com.example.ui.theme.InterFamily
+import com.example.ui.theme.OrbitronFamily
+import com.example.ui.theme.RajdhaniFamily
+import com.example.combatroad.viewmodel.MenuGamepadAction
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharedFlow
+import kotlin.math.roundToInt
+
+private enum class OptionsTab(val label: String, val icon: ImageVector) {
+    GRAPHICS("GRÁFICOS", Icons.Filled.Tune),
+    SOUND("SOM", Icons.AutoMirrored.Filled.VolumeUp),
+    CONTROLS("CONTROLES", Icons.Filled.SportsEsports),
+    RECORDS("RECORDES", Icons.Filled.EmojiEvents),
+    CREDITS("CRÉDITOS", Icons.Filled.Favorite),
+    CODES("CÓDIGOS", Icons.Filled.Key)
+}
+
+private val OptionSlantShape = GenericShape { size, _ ->
+    val slant = size.height * 0.2f
+    moveTo(slant, 0f)
+    lineTo(size.width, 0f)
+    lineTo(size.width - slant, size.height)
+    lineTo(0f, size.height)
+    close()
+}
+
+@Composable
+fun OptionsMenuOverlay(
+    graphicsSettings: GraphicsSettings,
+    maxSupportedMsaa: Int,
+    currentFps: Int,
+    musicVolume: Float,
+    sfxVolume: Float,
+    muted: Boolean,
+    musicMuted: Boolean,
+    audioSettings: AudioSettings,
+    touchMode: TouchControlMode,
+    autoAccelerate: Boolean,
+    rearviewEnabled: Boolean,
+    career: CareerRecords,
+    codesUnlocked: Boolean,
+    cheatNotice: String?,
+    onOrbitShowcase: (dx: Float, dy: Float) -> Unit,
+    onSelectQuality: (GraphicsQuality) -> Unit,
+    onSelectAntiAliasing: (AntiAliasingMode) -> Unit,
+    onToggleShowFps: () -> Unit,
+    onMusicVolumeChange: (Float) -> Unit,
+    onSfxVolumeChange: (Float) -> Unit,
+    onToggleMusicMute: () -> Unit,
+    onToggleMute: () -> Unit,
+    onSelectMenuMusic: (MenuMusicTrack) -> Unit,
+    onSelectPowerUpPack: (PowerUpSfxPack) -> Unit,
+    onSelectCollisionPack: (CollisionSfxPack) -> Unit,
+    onPreviewPowerUp: (PowerUpType) -> Unit,
+    onPreviewPickup: () -> Unit,
+    onPreviewCollision: (String) -> Unit,
+    onCycleTouchMode: () -> Unit,
+    onToggleAutoAccelerate: () -> Unit,
+    onToggleRearview: () -> Unit,
+    onCreditsCompleted: () -> Unit,
+    onApplyCheatCode: (String) -> Boolean,
+    onClearDataKeepProgress: () -> String,
+    onBack: () -> Unit,
+    menuGamepadActions: SharedFlow<MenuGamepadAction>? = null,
+    modifier: Modifier = Modifier
+) {
+    BackHandler(onBack = onBack)
+
+    var activeTab by remember { mutableStateOf(OptionsTab.GRAPHICS) }
+    val initialTabFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        delay(80L)
+        runCatching { initialTabFocus.requestFocus() }
+    }
+    LaunchedEffect(menuGamepadActions, codesUnlocked) {
+        menuGamepadActions?.collect { action ->
+            val tabs = if (codesUnlocked) OptionsTab.entries else OptionsTab.entries.filter { it != OptionsTab.CODES }
+            val idx = tabs.indexOf(activeTab).coerceAtLeast(0)
+            when (action) {
+                MenuGamepadAction.TAB_PREV -> activeTab = tabs[(idx - 1 + tabs.size) % tabs.size]
+                MenuGamepadAction.TAB_NEXT -> activeTab = tabs[(idx + 1) % tabs.size]
+                else -> {}
+            }
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("options_menu_overlay")
+    ) {
+        // Free drag area behind panel to keep garage alive
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            Color(0xEB05070C),
+                            Color(0xC8070A10),
+                            Color(0x6605070C)
+                        )
+                    )
+                )
+                .pointerInput(Unit) {
+                    detectDragGestures { change, dragAmount ->
+                        change.consume()
+                        onOrbitShowcase(dragAmount.x, dragAmount.y)
+                    }
+                }
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding()
+                .padding(horizontal = 22.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            // Left Need for Speed Most Wanted-style vertical selector
+            Column(
+                modifier = Modifier
+                    .widthIn(min = 200.dp, max = 238.dp)
+                    .fillMaxHeight()
+            ) {
+                Text(
+                    text = "OPÇÕES",
+                    color = Color.White,
+                    fontFamily = RajdhaniFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 24.sp,
+                    letterSpacing = 3.sp
+                )
+                Box(
+                    modifier = Modifier
+                        .padding(top = 2.dp, bottom = 10.dp)
+                        .width(46.dp)
+                        .height(2.5.dp)
+                        .background(CombatColors.AmberGold)
+                )
+
+                // Scrollable list of option tabs so nothing clips on compact landscape phones
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    OptionRowItem(
+                        tab = OptionsTab.GRAPHICS,
+                        selected = activeTab == OptionsTab.GRAPHICS,
+                        modifier = Modifier.focusRequester(initialTabFocus)
+                    ) {
+                        activeTab = OptionsTab.GRAPHICS
+                    }
+                    OptionRowItem(OptionsTab.SOUND, activeTab == OptionsTab.SOUND) {
+                        activeTab = OptionsTab.SOUND
+                    }
+                    OptionRowItem(OptionsTab.CONTROLS, activeTab == OptionsTab.CONTROLS) {
+                        activeTab = OptionsTab.CONTROLS
+                    }
+                    OptionRowItem(OptionsTab.RECORDS, activeTab == OptionsTab.RECORDS) {
+                        activeTab = OptionsTab.RECORDS
+                    }
+                    OptionRowItem(OptionsTab.CREDITS, activeTab == OptionsTab.CREDITS) {
+                        activeTab = OptionsTab.CREDITS
+                    }
+
+                    // Hidden option strictly positioned BETWEEN Créditos and Voltar once unlocked
+                    if (codesUnlocked) {
+                        OptionRowItem(
+                            tab = OptionsTab.CODES,
+                            selected = activeTab == OptionsTab.CODES,
+                            accent = CombatColors.AmberGold
+                        ) {
+                            activeTab = OptionsTab.CODES
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Pinned Voltar button — always visible regardless of screen height or Códigos unlock
+                var backFocused by remember { mutableStateOf(false) }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .onFocusChanged { backFocused = it.isFocused }
+                        .clip(OptionSlantShape)
+                        .background(if (backFocused) CombatColors.AmberGold else Color(0xE01A2230))
+                        .border(
+                            width = if (backFocused) 2.5.dp else 1.dp,
+                            color = if (backFocused) Color.White else Color.White.copy(alpha = 0.2f),
+                            shape = OptionSlantShape
+                        )
+                        .clickable(onClick = onBack)
+                        .padding(horizontal = 18.dp)
+                        .testTag("options_back_button"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Voltar",
+                        tint = CombatColors.AmberGold,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "VOLTAR",
+                        color = Color.White,
+                        fontFamily = RajdhaniFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        letterSpacing = 1.4.sp
+                    )
+                }
+                Text(
+                    text = "L1/R1 ABAS  ·  ▲▼◄► NAVEGAR / AJUSTAR  ·  A OK  ·  B VOLTAR",
+                    color = CombatColors.SlateMuted.copy(alpha = 0.85f),
+                    fontFamily = OrbitronFamily,
+                    fontSize = 8.sp,
+                    letterSpacing = 0.6.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+            }
+
+            // Right sleek detail pane
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .background(Color(0xCC0A0E15), RoundedCornerShape(14.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
+                    .padding(18.dp)
+            ) {
+                Crossfade(targetState = activeTab, label = "options_tab_fade") { tab ->
+                    when (tab) {
+                        OptionsTab.GRAPHICS -> GraphicsOptionsPane(
+                            settings = graphicsSettings,
+                            maxSupportedMsaa = maxSupportedMsaa,
+                            currentFps = currentFps,
+                            onSelectQuality = onSelectQuality,
+                            onSelectAntiAliasing = onSelectAntiAliasing,
+                            onToggleShowFps = onToggleShowFps
+                        )
+                        OptionsTab.SOUND -> SoundOptionsPane(
+                            musicVolume = musicVolume,
+                            sfxVolume = sfxVolume,
+                            muted = muted,
+                            musicMuted = musicMuted,
+                            audioSettings = audioSettings,
+                            onMusicVolumeChange = onMusicVolumeChange,
+                            onSfxVolumeChange = onSfxVolumeChange,
+                            onToggleMusicMute = onToggleMusicMute,
+                            onToggleMute = onToggleMute,
+                            onSelectMenuMusic = onSelectMenuMusic,
+                            onSelectPowerUpPack = onSelectPowerUpPack,
+                            onSelectCollisionPack = onSelectCollisionPack,
+                            onPreviewPowerUp = onPreviewPowerUp,
+                            onPreviewPickup = onPreviewPickup,
+                            onPreviewCollision = onPreviewCollision
+                        )
+                        OptionsTab.CONTROLS -> ControlsOptionsPane(
+                            touchMode = touchMode,
+                            autoAccelerate = autoAccelerate,
+                            rearviewEnabled = rearviewEnabled,
+                            onCycleTouchMode = onCycleTouchMode,
+                            onToggleAutoAccelerate = onToggleAutoAccelerate,
+                            onToggleRearview = onToggleRearview,
+                            onClearDataKeepProgress = onClearDataKeepProgress
+                        )
+                        OptionsTab.RECORDS -> RecordsOptionsPane(career = career)
+                        OptionsTab.CREDITS -> CreditsOptionsPane(
+                            alreadyUnlocked = codesUnlocked,
+                            onReachedEnd = onCreditsCompleted
+                        )
+                        OptionsTab.CODES -> CodesOptionsPane(
+                            career = career,
+                            cheatNotice = cheatNotice,
+                            onApplyCheatCode = onApplyCheatCode
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OptionRowItem(
+    tab: OptionsTab,
+    selected: Boolean,
+    accent: Color = CombatColors.AmberGold,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    val bright = focused || selected
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .onFocusChanged { fs ->
+                focused = fs.isFocused
+                if (fs.isFocused && !selected) {
+                    onClick()
+                }
+            }
+            .clip(OptionSlantShape)
+            .background(if (bright) accent else Color(0xB80A0E15))
+            .border(
+                width = if (focused) 2.5.dp else 0.dp,
+                color = if (focused) Color.White else Color.Transparent,
+                shape = OptionSlantShape
+            )
+            .clickable(onClick = onClick)
+            .testTag("options_tab_${tab.name.lowercase()}"),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .width(if (selected) 0.dp else 3.dp)
+                .fillMaxHeight()
+                .background(if (tab == OptionsTab.CODES) CombatColors.AmberGold else Color.White.copy(alpha = 0.25f))
+        )
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = tab.icon,
+                contentDescription = tab.label,
+                tint = if (selected) Color(0xFF06080C) else accent,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = tab.label,
+                color = if (selected) Color(0xFF06080C) else Color.White,
+                fontFamily = RajdhaniFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
+                letterSpacing = 1.4.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun PaneHeader(title: String, subtitle: String? = null) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = title,
+            color = CombatColors.AmberGold,
+            fontFamily = OrbitronFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 11.sp,
+            letterSpacing = 1.6.sp
+        )
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                color = CombatColors.SlateMuted,
+                fontFamily = InterFamily,
+                fontSize = 11.5.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun GraphicsOptionsPane(
+    settings: GraphicsSettings,
+    maxSupportedMsaa: Int,
+    currentFps: Int,
+    onSelectQuality: (GraphicsQuality) -> Unit,
+    onSelectAntiAliasing: (AntiAliasingMode) -> Unit,
+    onToggleShowFps: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            PaneHeader("GRÁFICOS", "Ajuste o equilíbrio entre nitidez e desempenho")
+            if (currentFps > 0) {
+                Text(
+                    text = "$currentFps FPS",
+                    color = CombatColors.EmeraldGo,
+                    fontFamily = OrbitronFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp
+                )
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = "QUALIDADE GERAL",
+                color = Color.White.copy(alpha = 0.72f),
+                fontFamily = OrbitronFamily,
+                fontSize = 9.sp,
+                letterSpacing = 1.2.sp
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                GraphicsQuality.entries.forEach { q ->
+                    val active = settings.quality == q
+                    var focused by remember { mutableStateOf(false) }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 48.dp)
+                            .onFocusChanged { focused = it.isFocused }
+                            .onPreviewKeyEvent { ev ->
+                                if (ev.type == KeyEventType.KeyDown) {
+                                    val items = GraphicsQuality.entries
+                                    val cur = items.indexOf(settings.quality).coerceAtLeast(0)
+                                    when (ev.key) {
+                                        Key.DirectionLeft -> {
+                                            if (cur > 0) onSelectQuality(items[cur - 1])
+                                            true
+                                        }
+                                        Key.DirectionRight -> {
+                                            if (cur < items.lastIndex) onSelectQuality(items[cur + 1])
+                                            true
+                                        }
+                                        else -> false
+                                    }
+                                } else false
+                            }
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(
+                                when {
+                                    focused -> CombatColors.AmberGold
+                                    active -> CombatColors.AmberGold.copy(alpha = 0.85f)
+                                    else -> Color(0xFF141B26)
+                                }
+                            )
+                            .border(
+                                width = if (focused) 2.5.dp else 1.dp,
+                                color = when {
+                                    focused -> Color.White
+                                    active -> CombatColors.AmberGold
+                                    else -> Color.White.copy(alpha = 0.14f)
+                                },
+                                shape = RoundedCornerShape(8.dp)
+                            )
+                            .clickable { onSelectQuality(q) }
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = q.label.uppercase(),
+                            color = if (active || focused) Color(0xFF06080C) else Color.White,
+                            fontFamily = RajdhaniFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+            }
+            Text(
+                text = settings.quality.subtitle,
+                color = CombatColors.SlateMuted,
+                fontFamily = InterFamily,
+                fontSize = 11.sp
+            )
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = "ANTI-SERRILHADO",
+                color = Color.White.copy(alpha = 0.72f),
+                fontFamily = OrbitronFamily,
+                fontSize = 9.sp,
+                letterSpacing = 1.2.sp
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val supportedAa = AntiAliasingMode.entries.filter {
+                    it.msaaSamples == 0 || maxSupportedMsaa == 0 || maxSupportedMsaa >= it.msaaSamples
+                }
+                AntiAliasingMode.entries.forEach { aa ->
+                    val supported = aa.msaaSamples == 0 || maxSupportedMsaa == 0 || maxSupportedMsaa >= aa.msaaSamples
+                    val active = settings.antiAliasing == aa
+                    var focused by remember { mutableStateOf(false) }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 48.dp)
+                            .onFocusChanged { focused = it.isFocused }
+                            .onPreviewKeyEvent { ev ->
+                                if (ev.type == KeyEventType.KeyDown && supportedAa.isNotEmpty()) {
+                                    val cur = supportedAa.indexOf(settings.antiAliasing).coerceAtLeast(0)
+                                    when (ev.key) {
+                                        Key.DirectionLeft -> {
+                                            if (cur > 0) onSelectAntiAliasing(supportedAa[cur - 1])
+                                            true
+                                        }
+                                        Key.DirectionRight -> {
+                                            if (cur < supportedAa.lastIndex) onSelectAntiAliasing(supportedAa[cur + 1])
+                                            true
+                                        }
+                                        else -> false
+                                    }
+                                } else false
+                            }
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(
+                                when {
+                                    focused -> CombatColors.CyanNeon
+                                    active -> CombatColors.CyanNeon.copy(alpha = 0.85f)
+                                    supported -> Color(0xFF141B26)
+                                    else -> Color(0xFF0D1118)
+                                }
+                            )
+                            .border(
+                                width = if (focused) 2.5.dp else 1.dp,
+                                color = when {
+                                    focused -> Color.White
+                                    active -> CombatColors.CyanNeon
+                                    supported -> Color.White.copy(alpha = 0.14f)
+                                    else -> Color.White.copy(alpha = 0.05f)
+                                },
+                                shape = RoundedCornerShape(8.dp)
+                            )
+                            .clickable(enabled = supported) { onSelectAntiAliasing(aa) }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = aa.label.uppercase(),
+                            color = when {
+                                active || focused -> Color(0xFF06080C)
+                                supported -> Color.White
+                                else -> CombatColors.SlateMuted.copy(alpha = 0.45f)
+                            },
+                            fontFamily = OrbitronFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 10.5.sp
+                        )
+                    }
+                }
+            }
+        }
+
+        OptionToggleRow(
+            label = "Mostrar contador de FPS",
+            checked = settings.showFps,
+            onToggle = onToggleShowFps,
+            tag = "options_fps_toggle"
+        )
+    }
+}
+
+@Composable
+private fun SoundOptionsPane(
+    musicVolume: Float,
+    sfxVolume: Float,
+    muted: Boolean,
+    musicMuted: Boolean,
+    audioSettings: AudioSettings,
+    onMusicVolumeChange: (Float) -> Unit,
+    onSfxVolumeChange: (Float) -> Unit,
+    onToggleMusicMute: () -> Unit,
+    onToggleMute: () -> Unit,
+    onSelectMenuMusic: (MenuMusicTrack) -> Unit,
+    onSelectPowerUpPack: (PowerUpSfxPack) -> Unit,
+    onSelectCollisionPack: (CollisionSfxPack) -> Unit,
+    onPreviewPowerUp: (PowerUpType) -> Unit,
+    onPreviewPickup: () -> Unit,
+    onPreviewCollision: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        PaneHeader("SOM", "Escolha a música do menu e os estilos de efeitos")
+
+        // Volume sliders
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF121822), RoundedCornerShape(10.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    IconButton(onClick = onToggleMusicMute) {
+                        Icon(
+                            imageVector = if (musicMuted) Icons.Filled.MusicOff else Icons.Filled.MusicNote,
+                            contentDescription = "Alternar Música",
+                            tint = if (musicMuted) CombatColors.SlateMuted else CombatColors.AmberGold
+                        )
+                    }
+                    Text(
+                        text = "MÚSICA",
+                        color = Color.White,
+                        fontFamily = RajdhaniFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    )
+                }
+                Text(
+                    text = if (musicMuted) "MUDO" else "${(musicVolume * 100f).roundToInt()}%",
+                    color = CombatColors.AmberGold,
+                    fontFamily = OrbitronFamily,
+                    fontSize = 10.sp
+                )
+            }
+            var musicSliderFocused by remember { mutableStateOf(false) }
+            Slider(
+                value = if (musicMuted) 0f else musicVolume,
+                onValueChange = onMusicVolumeChange,
+                valueRange = 0f..1.2f,
+                colors = SliderDefaults.colors(
+                    thumbColor = if (musicSliderFocused) Color.White else CombatColors.AmberGold,
+                    activeTrackColor = CombatColors.AmberGold
+                ),
+                modifier = Modifier
+                    .onFocusChanged { musicSliderFocused = it.isFocused }
+                    .onPreviewKeyEvent { ev ->
+                        if (ev.type == KeyEventType.KeyDown) {
+                            when (ev.key) {
+                                Key.DirectionLeft -> {
+                                    onMusicVolumeChange((musicVolume - 0.05f).coerceIn(0f, 1.2f))
+                                    true
+                                }
+                                Key.DirectionRight -> {
+                                    onMusicVolumeChange((musicVolume + 0.05f).coerceIn(0f, 1.2f))
+                                    true
+                                }
+                                else -> false
+                            }
+                        } else false
+                    }
+                    .border(
+                        width = if (musicSliderFocused) 2.dp else 0.dp,
+                        color = if (musicSliderFocused) CombatColors.AmberGold else Color.Transparent,
+                        shape = RoundedCornerShape(8.dp)
+                    )
+                    .padding(horizontal = 4.dp)
+                    .testTag("options_music_slider")
+            )
+            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    IconButton(onClick = onToggleMute) {
+                        Icon(
+                            imageVector = if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                            contentDescription = "Alternar Efeitos",
+                            tint = if (muted) CombatColors.RoseAlert else CombatColors.CyanNeon
+                        )
+                    }
+                    Text(
+                        text = "EFEITOS & MOTOR",
+                        color = Color.White,
+                        fontFamily = RajdhaniFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    )
+                }
+                Text(
+                    text = if (muted) "MUDO" else "${(sfxVolume * 100f).roundToInt()}%",
+                    color = CombatColors.CyanNeon,
+                    fontFamily = OrbitronFamily,
+                    fontSize = 10.sp
+                )
+            }
+            var sfxSliderFocused by remember { mutableStateOf(false) }
+            Slider(
+                value = if (muted) 0f else sfxVolume,
+                onValueChange = onSfxVolumeChange,
+                valueRange = 0f..1.2f,
+                colors = SliderDefaults.colors(
+                    thumbColor = if (sfxSliderFocused) Color.White else CombatColors.CyanNeon,
+                    activeTrackColor = CombatColors.CyanNeon
+                ),
+                modifier = Modifier
+                    .onFocusChanged { sfxSliderFocused = it.isFocused }
+                    .onPreviewKeyEvent { ev ->
+                        if (ev.type == KeyEventType.KeyDown) {
+                            when (ev.key) {
+                                Key.DirectionLeft -> {
+                                    onSfxVolumeChange((sfxVolume - 0.05f).coerceIn(0f, 1.2f))
+                                    true
+                                }
+                                Key.DirectionRight -> {
+                                    onSfxVolumeChange((sfxVolume + 0.05f).coerceIn(0f, 1.2f))
+                                    true
+                                }
+                                else -> false
+                            }
+                        } else false
+                    }
+                    .border(
+                        width = if (sfxSliderFocused) 2.dp else 0.dp,
+                        color = if (sfxSliderFocused) CombatColors.CyanNeon else Color.Transparent,
+                        shape = RoundedCornerShape(8.dp)
+                    )
+                    .padding(horizontal = 4.dp)
+                    .testTag("options_sfx_slider")
+            )
+        }
+
+        // Section 1: Menu Music Selector
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF121822), RoundedCornerShape(10.dp))
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "MÚSICA DO MENU",
+                    color = CombatColors.AmberGold,
+                    fontFamily = OrbitronFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 10.sp,
+                    letterSpacing = 1.4.sp
+                )
+                Text(
+                    text = "TOQUE PARA OUVIR",
+                    color = CombatColors.SlateMuted,
+                    fontFamily = InterFamily,
+                    fontSize = 10.sp
+                )
+            }
+
+            val musicTracks = MenuMusicTrack.entries
+            musicTracks.chunked(2).forEach { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    rowItems.forEach { track ->
+                        val selected = audioSettings.menuMusic == track
+                        AudioChoiceCard(
+                            title = track.label,
+                            subtitle = track.subtitle,
+                            selected = selected,
+                            accent = CombatColors.AmberGold,
+                            icon = if (track == MenuMusicTrack.OFF) Icons.Filled.MusicOff else Icons.Filled.MusicNote,
+                            badge = if (selected) (if (track == MenuMusicTrack.OFF) "OFF" else "ATIVA") else null,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("options_menu_music_${track.key}"),
+                            onClick = { onSelectMenuMusic(track) }
+                        )
+                    }
+                    if (rowItems.size == 1) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+
+        // Section 2: Power-Up SFX Pack Selector + Live Preview
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF121822), RoundedCornerShape(10.dp))
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "EFEITOS DE POWER-UPS",
+                color = CombatColors.CyanNeon,
+                fontFamily = OrbitronFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 10.sp,
+                letterSpacing = 1.4.sp
+            )
+            Text(
+                text = audioSettings.powerUpSfxPack.subtitle,
+                color = CombatColors.SlateMuted,
+                fontFamily = InterFamily,
+                fontSize = 11.sp
+            )
+
+            PowerUpSfxPack.entries.chunked(3).forEach { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    rowItems.forEach { pack ->
+                        AudioPackChip(
+                            label = pack.label,
+                            selected = audioSettings.powerUpSfxPack == pack,
+                            accent = CombatColors.CyanNeon,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("options_pu_pack_${pack.id}"),
+                            onClick = { onSelectPowerUpPack(pack) }
+                        )
+                    }
+                    repeat(3 - rowItems.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+
+            if (audioSettings.powerUpSfxPack != PowerUpSfxPack.OFF) {
+                Text(
+                    text = "TESTAR SOM",
+                    color = CombatColors.SlateText,
+                    fontFamily = RajdhaniFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp,
+                    letterSpacing = 1.sp,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+                val previewItems = listOf(
+                    Triple("Nitro", Icons.Filled.Bolt) { onPreviewPowerUp(PowerUpType.NITRO) },
+                    Triple("Descarga", Icons.Filled.Whatshot) { onPreviewPowerUp(PowerUpType.SHUNT) },
+                    Triple("Mina", Icons.Filled.Brightness7) { onPreviewPowerUp(PowerUpType.MINE) },
+                    Triple("Choque", Icons.Filled.WifiTethering) { onPreviewPowerUp(PowerUpType.BARGE) },
+                    Triple("Neve", Icons.Filled.AcUnit) { onPreviewPowerUp(PowerUpType.SNOWBALL) },
+                    Triple("Coleta", Icons.Filled.AutoAwesome) { onPreviewPickup() }
+                )
+                previewItems.chunked(3).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        rowItems.forEach { (label, icon, action) ->
+                            AudioPreviewButton(
+                                label = label,
+                                icon = icon,
+                                accent = CombatColors.CyanNeon,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("options_preview_pu_${label.lowercase()}"),
+                                onClick = action
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Section 3: Collision & Impact SFX Pack Selector + Live Preview
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF121822), RoundedCornerShape(10.dp))
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "COLISÕES & IMPACTOS",
+                color = CombatColors.RoseAlert,
+                fontFamily = OrbitronFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 10.sp,
+                letterSpacing = 1.4.sp
+            )
+            Text(
+                text = audioSettings.collisionSfxPack.subtitle,
+                color = CombatColors.SlateMuted,
+                fontFamily = InterFamily,
+                fontSize = 11.sp
+            )
+
+            CollisionSfxPack.entries.chunked(3).forEach { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    rowItems.forEach { pack ->
+                        AudioPackChip(
+                            label = pack.label,
+                            selected = audioSettings.collisionSfxPack == pack,
+                            accent = CombatColors.RoseAlert,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("options_col_pack_${pack.id}"),
+                            onClick = { onSelectCollisionPack(pack) }
+                        )
+                    }
+                    repeat(3 - rowItems.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+
+            if (audioSettings.collisionSfxPack != CollisionSfxPack.OFF) {
+                Text(
+                    text = "TESTAR IMPACTO",
+                    color = CombatColors.SlateText,
+                    fontFamily = RajdhaniFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp,
+                    letterSpacing = 1.sp,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    AudioPreviewButton(
+                        label = "Leve",
+                        icon = Icons.Filled.CarCrash,
+                        accent = CombatColors.RoseAlert,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("options_preview_col_light"),
+                        onClick = { onPreviewCollision("light") }
+                    )
+                    AudioPreviewButton(
+                        label = "Pesada",
+                        icon = Icons.Filled.LocalFireDepartment,
+                        accent = CombatColors.RoseAlert,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("options_preview_col_heavy"),
+                        onClick = { onPreviewCollision("heavy") }
+                    )
+                    AudioPreviewButton(
+                        label = "Raspão",
+                        icon = Icons.Filled.Waves,
+                        accent = CombatColors.RoseAlert,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("options_preview_col_scrape"),
+                        onClick = { onPreviewCollision("scrape") }
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+    }
+}
+
+@Composable
+private fun AudioChoiceCard(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    accent: Color,
+    icon: ImageVector,
+    badge: String?,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    Row(
+        modifier = modifier
+            .defaultMinSize(minHeight = 48.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .clip(RoundedCornerShape(8.dp))
+            .background(
+                when {
+                    focused -> accent.copy(alpha = 0.34f)
+                    selected -> accent.copy(alpha = 0.18f)
+                    else -> Color(0xFF0A0F17)
+                }
+            )
+            .border(
+                width = if (focused) 2.5.dp else if (selected) 1.5.dp else 1.dp,
+                color = when {
+                    focused -> Color.White
+                    selected -> accent
+                    else -> Color.White.copy(alpha = 0.1f)
+                },
+                shape = RoundedCornerShape(8.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = title,
+            tint = if (selected) accent else CombatColors.SlateMuted,
+            modifier = Modifier.size(16.dp)
+        )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(
+                text = title,
+                color = if (selected) Color.White else CombatColors.SlateText,
+                fontFamily = RajdhaniFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                color = CombatColors.SlateMuted,
+                fontFamily = InterFamily,
+                fontSize = 10.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (badge != null) {
+            Text(
+                text = badge,
+                color = Color(0xFF06080C),
+                fontFamily = OrbitronFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 8.sp,
+                modifier = Modifier
+                    .background(accent, RoundedCornerShape(4.dp))
+                    .padding(horizontal = 5.dp, vertical = 2.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun AudioPackChip(
+    label: String,
+    selected: Boolean,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        modifier = modifier
+            .defaultMinSize(minHeight = 48.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .clip(RoundedCornerShape(8.dp))
+            .background(
+                when {
+                    focused -> accent
+                    selected -> accent.copy(alpha = 0.85f)
+                    else -> Color(0xFF0A0F17)
+                }
+            )
+            .border(
+                width = if (focused) 2.5.dp else 1.dp,
+                color = when {
+                    focused -> Color.White
+                    selected -> accent
+                    else -> Color.White.copy(alpha = 0.14f)
+                },
+                shape = RoundedCornerShape(8.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            color = if (selected || focused) Color(0xFF06080C) else Color.White,
+            fontFamily = RajdhaniFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 12.5.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun AudioPreviewButton(
+    label: String,
+    icon: ImageVector,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    Row(
+        modifier = modifier
+            .defaultMinSize(minHeight = 48.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (focused) accent.copy(alpha = 0.28f) else accent.copy(alpha = 0.10f))
+            .border(
+                width = if (focused) 2.5.dp else 1.dp,
+                color = if (focused) Color.White else accent.copy(alpha = 0.38f),
+                shape = RoundedCornerShape(8.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = "Testar $label",
+            tint = accent,
+            modifier = Modifier.size(14.dp)
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(
+            text = label,
+            color = Color.White,
+            fontFamily = RajdhaniFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 12.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun ControlsOptionsPane(
+    touchMode: TouchControlMode,
+    autoAccelerate: Boolean,
+    rearviewEnabled: Boolean,
+    onCycleTouchMode: () -> Unit,
+    onToggleAutoAccelerate: () -> Unit,
+    onToggleRearview: () -> Unit,
+    onClearDataKeepProgress: () -> String
+) {
+    var showConfirmReset by remember { mutableStateOf(false) }
+    var resetMessage by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        PaneHeader("CONTROLES", "Personalize o estilo de direção na tela")
+
+        var touchModeFocused by remember { mutableStateOf(false) }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 52.dp)
+                .onFocusChanged { touchModeFocused = it.isFocused }
+                .onPreviewKeyEvent { ev ->
+                    if (ev.type == KeyEventType.KeyDown &&
+                        (ev.key == Key.DirectionLeft || ev.key == Key.DirectionRight)
+                    ) {
+                        onCycleTouchMode()
+                        true
+                    } else false
+                }
+                .clip(RoundedCornerShape(10.dp))
+                .background(if (touchModeFocused) CombatColors.CyanNeon.copy(alpha = 0.2f) else Color(0xFF121822))
+                .border(
+                    width = if (touchModeFocused) 2.5.dp else 1.dp,
+                    color = if (touchModeFocused) Color.White else CombatColors.CyanNeon.copy(alpha = 0.35f),
+                    shape = RoundedCornerShape(10.dp)
+                )
+                .clickable(onClick = onCycleTouchMode)
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+                .testTag("options_touch_mode_row"),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text(
+                    text = "MODO DE DIREÇÃO",
+                    color = Color.White,
+                    fontFamily = RajdhaniFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
+                )
+                Text(
+                    text = "Toque usa botões laterais e painel de power-up à direita",
+                    color = CombatColors.SlateMuted,
+                    fontFamily = InterFamily,
+                    fontSize = 10.5.sp
+                )
+            }
+            Text(
+                text = touchMode.label.uppercase(),
+                color = CombatColors.CyanNeon,
+                fontFamily = OrbitronFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 9.5.sp
+            )
+        }
+
+        OptionToggleRow(
+            label = "Aceleração automática",
+            checked = autoAccelerate,
+            onToggle = onToggleAutoAccelerate,
+            tag = "options_auto_accel_toggle"
+        )
+
+        OptionToggleRow(
+            label = "Espelho retrovisor",
+            checked = rearviewEnabled,
+            onToggle = onToggleRearview,
+            tag = "options_rearview_toggle"
+        )
+
+        HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+
+        var clearFocused by remember { mutableStateOf(false) }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 56.dp)
+                .onFocusChanged { clearFocused = it.isFocused }
+                .clip(RoundedCornerShape(10.dp))
+                .background(if (clearFocused) CombatColors.RoseAlert.copy(alpha = 0.28f) else CombatColors.RoseAlert.copy(alpha = 0.12f))
+                .border(
+                    width = if (clearFocused) 2.5.dp else 1.dp,
+                    color = if (clearFocused) Color.White else CombatColors.RoseAlert.copy(alpha = 0.5f),
+                    shape = RoundedCornerShape(10.dp)
+                )
+                .clickable { showConfirmReset = true }
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+                .testTag("options_clear_data_keep_progress"),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "LIMPAR DADOS E CACHE (MANTER PROGRESSO)",
+                    color = CombatColors.RoseAlert,
+                    fontFamily = RajdhaniFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 13.sp
+                )
+                Text(
+                    text = "Corrige bugs de controle ou rede sem apagar pontos, cash, carros ou troféus",
+                    color = CombatColors.SlateText,
+                    fontFamily = InterFamily,
+                    fontSize = 10.sp
+                )
+            }
+            Icon(
+                imageVector = Icons.Filled.CleaningServices,
+                contentDescription = "Limpar dados mantendo progresso",
+                tint = CombatColors.RoseAlert,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+
+        resetMessage?.let { msg ->
+            Text(
+                text = msg,
+                color = CombatColors.EmeraldGo,
+                fontFamily = InterFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.5.sp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(CombatColors.EmeraldGo.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
+                    .border(1.dp, CombatColors.EmeraldGo.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            )
+        }
+    }
+
+    if (showConfirmReset) {
+        AlertDialog(
+            onDismissRequest = { showConfirmReset = false },
+            title = { Text("Limpar dados e cache?") },
+            text = {
+                Text(
+                    "Isso restaura controles, áudio, gráficos, cache e sessão de rede local para corrigir travamentos. Seus pontos, Cash, carros desbloqueados, estrelas, medalhas, troféus e pacotes ficam 100% salvos."
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showConfirmReset = false
+                        resetMessage = onClearDataKeepProgress()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = CombatColors.RoseAlert, contentColor = Color.White),
+                    modifier = Modifier.testTag("options_confirm_clear_data")
+                ) {
+                    Text("LIMPAR AGORA", fontWeight = FontWeight.ExtraBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirmReset = false }) {
+                    Text("CANCELAR")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun OptionToggleRow(
+    label: String,
+    checked: Boolean,
+    onToggle: () -> Unit,
+    tag: String
+) {
+    var focused by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .onPreviewKeyEvent { ev ->
+                if (ev.type == KeyEventType.KeyDown &&
+                    (ev.key == Key.DirectionLeft || ev.key == Key.DirectionRight)
+                ) {
+                    onToggle()
+                    true
+                } else false
+            }
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (focused) CombatColors.AmberGold.copy(alpha = 0.18f) else Color(0xFF121822))
+            .border(
+                width = if (focused) 2.5.dp else 1.dp,
+                color = if (focused) Color.White else Color.Transparent,
+                shape = RoundedCornerShape(10.dp)
+            )
+            .clickable(onClick = onToggle)
+            .padding(horizontal = 14.dp, vertical = 6.dp)
+            .testTag(tag),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            color = Color.White,
+            fontFamily = RajdhaniFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 14.sp
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = { onToggle() },
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color(0xFF06080C),
+                checkedTrackColor = CombatColors.AmberGold
+            )
+        )
+    }
+}
+
+@Composable
+private fun RecordsOptionsPane(career: CareerRecords) {
+    val passedCount = CareerMissions.getCareerPassedCount(career)
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        PaneHeader("RECORDES", "Melhores voltas e progresso da carreira")
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            RecordMetricBox("PONTOS", "${career.careerPoints}", CombatColors.AmberGold, Modifier.weight(1f))
+            RecordMetricBox("VITÓRIAS", "${career.totalWins}/${career.totalRaces}", CombatColors.EmeraldGo, Modifier.weight(1f))
+            RecordMetricBox("PISTAS", "$passedCount/${CareerMissions.CAREER_TRACK_ORDER.size}", CombatColors.CyanNeon, Modifier.weight(1f))
+            RecordMetricBox("TROFÉUS", "${career.trophies.size}", CombatColors.PurpleCareer, Modifier.weight(1f))
+        }
+
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            items(Catalog.TRACKS_CATALOG, key = { it.id }) { trk ->
+                val rec = career.bestLapsByTrack[trk.id]
+                val medal = career.careerMedalsByTrack[trk.id] ?: CareerMedal.NONE
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF121822), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = trk.name,
+                                color = Color.White,
+                                fontFamily = RajdhaniFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.5.sp
+                            )
+                            if (medal != CareerMedal.NONE) {
+                                CareerMedalBadge(medal = medal, compact = true)
+                            }
+                        }
+                        Text(
+                            text = rec?.carName ?: trk.location,
+                            color = CombatColors.SlateMuted,
+                            fontFamily = InterFamily,
+                            fontSize = 10.sp
+                        )
+                    }
+                    Text(
+                        text = rec?.let { formatRaceTime(it.timeSec) } ?: "--:--.-",
+                        color = if (rec != null) CombatColors.AmberLight else CombatColors.SlateMuted,
+                        fontFamily = OrbitronFamily,
+                        fontSize = 11.sp
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecordMetricBox(label: String, value: String, accent: Color, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .background(Color(0xFF121822), RoundedCornerShape(8.dp))
+            .border(1.dp, accent.copy(alpha = 0.28f), RoundedCornerShape(8.dp))
+            .padding(vertical = 8.dp, horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = value,
+            color = accent,
+            fontFamily = OrbitronFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 13.sp,
+            maxLines = 1
+        )
+        Text(
+            text = label,
+            color = CombatColors.SlateMuted,
+            fontFamily = OrbitronFamily,
+            fontSize = 7.5.sp,
+            letterSpacing = 0.8.sp
+        )
+    }
+}
+
+@Composable
+private fun CreditsOptionsPane(
+    alreadyUnlocked: Boolean,
+    onReachedEnd: () -> Unit
+) {
+    val scrollState = rememberScrollState()
+    var triggeredUnlock by remember { mutableStateOf(alreadyUnlocked) }
+
+    LaunchedEffect(scrollState.value, scrollState.maxValue) {
+        if (!triggeredUnlock && scrollState.maxValue > 0 && scrollState.value >= scrollState.maxValue - 16) {
+            triggeredUnlock = true
+            onReachedEnd()
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(scrollState)
+            .padding(horizontal = 8.dp)
+            .testTag("options_credits_scroll"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "COMBAT ROAD",
+            color = Color.White,
+            fontFamily = RajdhaniFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 28.sp,
+            letterSpacing = 4.sp
+        )
+        Text(
+            text = APP_VERSION_LABEL,
+            color = CombatColors.AmberGold,
+            fontFamily = OrbitronFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 10.sp,
+            letterSpacing = 2.sp
+        )
+
+        Box(
+            modifier = Modifier
+                .width(80.dp)
+                .height(2.dp)
+                .background(CombatColors.AmberGold.copy(alpha = 0.7f))
+        )
+
+        Text(
+            text = "Somos um projeto independente criado com paixão por corridas arcade, física divertida e disputas intensas em cada curva.",
+            color = Color(0xFFE2E8F0),
+            fontFamily = InterFamily,
+            fontSize = 13.sp,
+            textAlign = TextAlign.Center,
+            lineHeight = 19.sp
+        )
+
+        Text(
+            text = "DEDICATÓRIA & INSPIRAÇÃO",
+            color = CombatColors.CyanNeon,
+            fontFamily = OrbitronFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 10.sp,
+            letterSpacing = 1.6.sp
+        )
+
+        Text(
+            text = "Este jogo presta homenagem aos clássicos que marcaram gerações e inspiraram nossa visão de velocidade e combate:",
+            color = CombatColors.SlateMuted,
+            fontFamily = InterFamily,
+            fontSize = 12.sp,
+            textAlign = TextAlign.Center,
+            lineHeight = 18.sp
+        )
+
+        val inspirations = listOf(
+            "Blur (Vitality)",
+            "Horizon Chase",
+            "Top Gear",
+            "Need for Speed",
+            "Asphalt"
+        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            inspirations.forEach { title ->
+                Text(
+                    text = title.uppercase(),
+                    color = Color.White,
+                    fontFamily = RajdhaniFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    letterSpacing = 2.sp
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Text(
+            text = "Obrigado por jogar a fase Beta.\nCada corrida, feedback e derrapada ajuda a construir a próxima atualização.",
+            color = CombatColors.SlateMuted,
+            fontFamily = InterFamily,
+            fontSize = 11.5.sp,
+            textAlign = TextAlign.Center,
+            lineHeight = 17.sp
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        Text(
+            text = "TRILHA SONORA (CC0 · OPENGAMEART)",
+            color = CombatColors.CyanNeon,
+            fontFamily = OrbitronFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 10.sp,
+            letterSpacing = 1.4.sp
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            com.example.combatroad.game.AudioSynthesizer.SOUNDTRACK_CREDITS.forEach { line ->
+                Text(
+                    text = line,
+                    color = CombatColors.SlateMuted,
+                    fontFamily = InterFamily,
+                    fontSize = 10.5.sp,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        Text(
+            text = if (triggeredUnlock) {
+                "ACESSO LIBERADO · OPÇÃO CÓDIGOS DISPONÍVEL"
+            } else {
+                "Role até o fim para concluir os créditos"
+            },
+            color = if (triggeredUnlock) CombatColors.AmberGold else CombatColors.SlateMuted.copy(alpha = 0.65f),
+            fontFamily = OrbitronFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 9.sp,
+            letterSpacing = 1.2.sp,
+            textAlign = TextAlign.Center
+        )
+
+        // Explicit bottom sentinel button ensures unlock works even on large tablet displays where scroll maxValue == 0
+        if (!triggeredUnlock) {
+            Spacer(modifier = Modifier.height(4.dp))
+            TextButton(
+                onClick = {
+                    triggeredUnlock = true
+                    onReachedEnd()
+                },
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("credits_finish_button")
+            ) {
+                Text(
+                    text = "FIM DOS CRÉDITOS",
+                    color = CombatColors.AmberGold,
+                    fontFamily = OrbitronFamily,
+                    fontSize = 9.5.sp,
+                    letterSpacing = 1.2.sp
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun CodesOptionsPane(
+    career: CareerRecords,
+    cheatNotice: String?,
+    onApplyCheatCode: (String) -> Boolean
+) {
+    var codeInput by remember { mutableStateOf("") }
+    var feedback by remember { mutableStateOf<String?>(null) }
+    var feedbackOk by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        PaneHeader("CÓDIGOS SECRETOS", "Digite um código para ativar bônus especiais")
+
+        if (!career.cheatPassPurchased) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(CombatColors.AmberGold.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
+                    .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                    .padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(Icons.Filled.Lock, contentDescription = null, tint = CombatColors.AmberGold, modifier = Modifier.size(18.dp))
+                Text(
+                    text = "Ative o Passe de Códigos Secretos na Loja do Menu Principal para liberar o uso dos códigos.",
+                    color = CombatColors.AmberLight,
+                    fontFamily = InterFamily,
+                    fontSize = 11.sp
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                value = codeInput,
+                onValueChange = { codeInput = it.uppercase() },
+                enabled = career.cheatPassPurchased,
+                placeholder = { Text("Ex.: UNLEASH", fontSize = 12.sp) },
+                singleLine = true,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("options_cheat_input")
+            )
+            Button(
+                onClick = {
+                    val ok = onApplyCheatCode(codeInput)
+                    feedbackOk = ok
+                    feedback = if (ok) "Código ativado!" else "Código inválido ou passe inativo."
+                    if (ok) codeInput = ""
+                },
+                enabled = career.cheatPassPurchased,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CombatColors.AmberGold,
+                    contentColor = Color(0xFF06080C)
+                ),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier
+                    .height(52.dp)
+                    .testTag("options_cheat_apply_button")
+            ) {
+                Text(
+                    text = "ATIVAR",
+                    fontFamily = RajdhaniFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
+                )
+            }
+        }
+
+        val status = feedback ?: cheatNotice
+        if (status != null) {
+            Text(
+                text = status,
+                color = if (feedbackOk || feedback == null) CombatColors.EmeraldGo else CombatColors.RoseAlert,
+                fontFamily = OrbitronFamily,
+                fontSize = 10.sp
+            )
+        }
+
+        Text(
+            text = "CÓDIGOS ATIVOS",
+            color = Color.White.copy(alpha = 0.72f),
+            fontFamily = OrbitronFamily,
+            fontSize = 9.sp,
+            letterSpacing = 1.2.sp
+        )
+
+        if (career.unlockedCheats.isEmpty()) {
+            Text(
+                text = "Nenhum código ativado ainda.",
+                color = CombatColors.SlateMuted,
+                fontFamily = InterFamily,
+                fontSize = 11.5.sp
+            )
+        } else {
+            CheatCodeId.entries
+                .filter { career.unlockedCheats.contains(it.code) }
+                .forEach { cheat ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFF121822), RoundedCornerShape(8.dp))
+                            .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = cheat.title,
+                                color = Color.White,
+                                fontFamily = RajdhaniFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.5.sp
+                            )
+                            Text(
+                                text = cheat.description,
+                                color = CombatColors.SlateMuted,
+                                fontFamily = InterFamily,
+                                fontSize = 10.sp
+                            )
+                        }
+                        Text(
+                            text = cheat.code,
+                            color = CombatColors.AmberGold,
+                            fontFamily = OrbitronFamily,
+                            fontSize = 9.5.sp
+                        )
+                    }
+                }
+        }
+    }
+}

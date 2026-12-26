@@ -1,0 +1,966 @@
+package com.example.combatroad.gl
+
+import android.graphics.Bitmap
+import android.opengl.GLES30
+import android.opengl.GLSurfaceView
+import android.opengl.Matrix
+import android.os.SystemClock
+import com.example.combatroad.game.*
+import com.example.combatroad.model.*
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
+import kotlin.math.cos
+import kotlin.math.sin
+
+class CombatRoadRenderer(
+    private val engine: CombatRoadEngine
+) : GLSurfaceView.Renderer {
+
+    private lateinit var litShader: ShaderProgram
+    private lateinit var unlitShader: ShaderProgram
+    private lateinit var skyShader: ShaderProgram
+    private var quadShader: ShaderProgram? = null
+    private var presentShader: ShaderProgram? = null
+
+    private lateinit var textures: TextureManager
+    private lateinit var carBuilder: CarBuilder
+    private lateinit var trackBuilder: TrackBuilder
+    private var powerUpVisuals: PowerUpVisualBuilder? = null
+    private var mirrorFbo: FrameBufferObject? = null
+    private var mirrorFboW = 0
+    private var mirrorFboH = 0
+    private var sceneTarget: SceneRenderTarget? = null
+    private var screenQuad: ScreenQuad? = null
+    private var snapshotFbo: FrameBufferObject? = null
+    private var snapshotReadBuf: ByteBuffer? = null
+    private var snapshotFlipBuf: ByteArray? = null
+    private val snapshotProj = FloatArray(16)
+    private val snapshotView = FloatArray(16)
+    private val snapshotVp = FloatArray(16)
+
+    private var trackMeshes: BuiltTrackMeshes? = null
+    @Volatile private var pendingTrackRebuild: Pair<TrackSpec, BuiltTrack>? = null
+    @Volatile private var pendingMenuRelease = false
+    @Volatile private var pendingRaceRelease = false
+    @Volatile private var suspendWorldRender = false
+    @Volatile var graphicsSettings: GraphicsSettings = GraphicsSettings()
+    @Volatile var maxSupportedMsaaSamples: Int = 0
+        private set
+    @Volatile var onFpsUpdated: ((Int) -> Unit)? = null
+    @Volatile var onGlCapabilities: ((Int) -> Unit)? = null
+    @Volatile var onTrackMeshesReady: (() -> Unit)? = null
+
+    private var screenWidth = 1280
+    private var screenHeight = 720
+    private var lastFrameNs = 0L
+    private var frameCounter = 0
+    private var fpsAccumNs = 0L
+    private var fpsFrames = 0
+    // Progressive GL init avoids blocking the first eglSwapBuffers() past Android's 1000ms SurfaceSyncGroup timeout.
+    private var initStage = 0
+
+    // Zero-allocation per-frame scratch buffers
+    private val scratchCamPos = FloatArray(3)
+    private val scratchCamRight = FloatArray(3)
+    private val scratchCamUp = FloatArray(3)
+    private val scratchTrafficRacers = HashMap<Int, RacerState>(24)
+    private val scratchShowcaseRacers = HashMap<String, RacerState>(8)
+    private val scratchLightDists = FloatArray(6)
+    private val scratchLightPtrs = arrayOfNulls<FloatArray>(6)
+
+    fun requestTrackMeshesRebuild(spec: TrackSpec, track: BuiltTrack) {
+        pendingTrackRebuild = spec to track
+    }
+
+    fun requestPrepareForRace(spec: TrackSpec, track: BuiltTrack) {
+        suspendWorldRender = true
+        pendingRaceRelease = false
+        pendingMenuRelease = true
+        pendingTrackRebuild = spec to track
+    }
+
+    fun requestReleaseRaceAssets() {
+        suspendWorldRender = false
+        pendingTrackRebuild = null
+        pendingMenuRelease = false
+        pendingRaceRelease = true
+    }
+
+    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        GLES30.glEnable(GLES30.GL_DEPTH_TEST)
+        GLES30.glEnable(GLES30.GL_CULL_FACE)
+        GLES30.glCullFace(GLES30.GL_BACK)
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+
+        val maxSampBuf = IntArray(1)
+        GLES30.glGetIntegerv(GLES30.GL_MAX_SAMPLES, maxSampBuf, 0)
+        maxSupportedMsaaSamples = maxSampBuf[0].coerceAtLeast(0)
+        onGlCapabilities?.invoke(maxSupportedMsaaSamples)
+
+        // Reset stage so a fast initial clear+swap completes immediately (and handles EGL context loss cleanly).
+        initStage = 0
+        quadShader = null
+        presentShader = null
+        mirrorFbo = null
+        mirrorFboW = 0
+        mirrorFboH = 0
+        sceneTarget = null
+        screenQuad = null
+        snapshotFbo = null
+        snapshotReadBuf = null
+        snapshotFlipBuf = null
+        powerUpVisuals = null
+        trackMeshes = null
+        lastFrameNs = SystemClock.elapsedRealtimeNanos()
+        fpsAccumNs = 0L
+        fpsFrames = 0
+    }
+
+    override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
+        screenWidth = width.coerceAtLeast(1)
+        screenHeight = height.coerceAtLeast(1)
+        engine.surfaceWidthPx = screenWidth
+        engine.surfaceHeightPx = screenHeight
+        GLES30.glViewport(0, 0, screenWidth, screenHeight)
+    }
+
+    override fun onDrawFrame(gl: GL10?) {
+        GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
+        GLES30.glClearColor(0.04f, 0.06f, 0.1f, 1f)
+        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
+
+        if (initStage < 3) {
+            when (initStage) {
+                0 -> {
+                    // Swap an immediate dark frame so SurfaceSyncGroup finishes in <16ms on launch.
+                    initStage = 1
+                }
+                1 -> {
+                    litShader = ShaderProgram(Shaders.LIT_VERTEX, Shaders.LIT_FRAGMENT, "Lit")
+                    unlitShader = ShaderProgram(Shaders.UNLIT_VERTEX, Shaders.UNLIT_FRAGMENT, "Unlit")
+                    skyShader = ShaderProgram(Shaders.SKY_VERTEX, Shaders.SKY_FRAGMENT, "Sky")
+                    presentShader = ShaderProgram(Shaders.PRESENT_VERTEX, Shaders.PRESENT_FRAGMENT, "Present")
+                    textures = TextureManager()
+                    val q = graphicsSettings.quality
+                    textures.applyQuality(q.anisotropyCap, q.trilinearMips)
+                    initStage = 2
+                }
+                2 -> {
+                    carBuilder = CarBuilder(textures)
+                    trackBuilder = TrackBuilder(textures)
+                    if (!engine.showcaseMode) {
+                        powerUpVisuals = PowerUpVisualBuilder(textures)
+                        trackMeshes = trackBuilder.buildTrackMeshes(engine.currentTrackSpec, engine.builtTrack)
+                    }
+                    lastFrameNs = SystemClock.elapsedRealtimeNanos()
+                    initStage = 3
+                }
+            }
+            return
+        }
+
+        val nowNs = SystemClock.elapsedRealtimeNanos()
+        val rawDtNs = if (lastFrameNs == 0L) 16_000_000L else (nowNs - lastFrameNs).coerceAtLeast(1L)
+        val dt = (rawDtNs / 1_000_000_000f).coerceIn(0.001f, 0.05f)
+        lastFrameNs = nowNs
+        frameCounter++
+
+        fpsAccumNs += rawDtNs
+        fpsFrames++
+        if (fpsAccumNs >= 500_000_000L) {
+            val fps = ((fpsFrames * 1_000_000_000L) / fpsAccumNs).toInt().coerceIn(1, 240)
+            onFpsUpdated?.invoke(fps)
+            fpsAccumNs = 0L
+            fpsFrames = 0
+        }
+
+        val gfx = graphicsSettings
+        val quality = gfx.quality
+        val aa = gfx.antiAliasing
+        textures.applyQuality(quality.anisotropyCap, quality.trilinearMips)
+
+        engine.stepFrame(dt)
+
+        if (pendingRaceRelease) {
+            pendingRaceRelease = false
+            trackMeshes?.dispose()
+            trackMeshes = null
+            powerUpVisuals?.dispose()
+            powerUpVisuals = null
+            mirrorFbo?.dispose()
+            mirrorFbo = null
+            mirrorFboW = 0
+            mirrorFboH = 0
+            carBuilder.clearTemplateCache()
+        }
+
+        if (pendingMenuRelease) {
+            pendingMenuRelease = false
+            carBuilder.clearTemplateCache()
+            trackMeshes?.dispose()
+            trackMeshes = null
+        }
+
+        val rebuild = pendingTrackRebuild
+        if (rebuild != null) {
+            pendingTrackRebuild = null
+            if (powerUpVisuals == null) {
+                powerUpVisuals = PowerUpVisualBuilder(textures)
+            }
+            trackMeshes?.dispose()
+            trackMeshes = trackBuilder.buildTrackMeshes(rebuild.first, rebuild.second)
+            suspendWorldRender = false
+            onTrackMeshesReady?.invoke()
+            return
+        }
+
+        if (suspendWorldRender) {
+            return
+        }
+
+        if (!engine.showcaseMode && engine.builtTrack.samples.isNotEmpty()) {
+            if (powerUpVisuals == null) {
+                powerUpVisuals = PowerUpVisualBuilder(textures)
+            }
+            if (trackMeshes == null) {
+                trackMeshes = trackBuilder.buildTrackMeshes(engine.currentTrackSpec, engine.builtTrack)
+            }
+        }
+
+        val effResScale = if (engine.showcaseMode) {
+            when (quality) {
+                GraphicsQuality.LOW -> minOf(quality.resolutionScale, 0.62f)
+                GraphicsQuality.MEDIUM -> minOf(quality.resolutionScale, 0.78f)
+                else -> quality.resolutionScale
+            }
+        } else quality.resolutionScale
+        val useOffscreenTarget = effResScale < 0.99f || aa != AntiAliasingMode.OFF
+        val targetW = (screenWidth * effResScale).toInt().coerceAtLeast(128)
+        val targetH = (screenHeight * effResScale).toInt().coerceAtLeast(128)
+
+        // Bake up to 2 real 3D car studio snapshots per frame into CarSnapshotCache (LAN lobby, car cards)
+        if (CarSnapshotCache.hasPending()) {
+            renderPendingCarSnapshots()
+        }
+
+        // Render rearview mirror FBO BEFORE binding sceneTarget so mirror never overwrites sceneTarget
+        var drawMirror = false
+        val mirrorRect = engine.mirrorRectPx
+        val p0 = if (engine.raceMode == RaceMode.LAN) {
+            engine.racers.firstOrNull { it.playerIndex == engine.localPlayerIndex && !it.isPolice }
+                ?: engine.racers.firstOrNull { it.isPlayer && it.playerIndex == 0 }
+        } else {
+            engine.racers.firstOrNull { it.isPlayer && it.playerIndex == 0 }
+        }
+        if (!engine.showcaseMode && engine.raceMode != RaceMode.SPLIT) {
+            drawMirror = p0 != null && engine.phase == GamePhase.PLAYING && mirrorRect.width > 12f && mirrorRect.height > 12f
+            if (drawMirror && p0 != null) {
+                val fbo = ensureMirrorFbo(quality.mirrorWidth, quality.mirrorHeight)
+                val shouldUpdateMirror = quality.mirrorInterval <= 1 || (frameCounter % quality.mirrorInterval == 0) || frameCounter < 4
+                if (shouldUpdateMirror) {
+                    val env = engine.getEnvironmentLighting(p0)
+                    fbo.bind()
+                    GLES30.glEnable(GLES30.GL_SCISSOR_TEST)
+                    GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
+                    val mAspect = fbo.width.toFloat() / fbo.height.toFloat()
+                    val mirrorCam = engine.computeRearviewMirrorCamera(p0, mAspect)
+                    renderWorldPass(mirrorCam, env, activePlayer = p0, isMirrorPass = true, quality = quality)
+                    GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
+                    fbo.unbind(screenWidth, screenHeight)
+                }
+            }
+        }
+
+        var usingTarget = false
+        val activeW: Int
+        val activeH: Int
+        if (useOffscreenTarget) {
+            val st = sceneTarget ?: SceneRenderTarget().also { sceneTarget = it }
+            if (st.ensure(targetW, targetH, aa.msaaSamples)) {
+                st.bindForScene()
+                GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
+                GLES30.glClearColor(0.04f, 0.06f, 0.1f, 1f)
+                GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
+                activeW = st.width
+                activeH = st.height
+                usingTarget = true
+            } else {
+                GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+                GLES30.glViewport(0, 0, screenWidth, screenHeight)
+                activeW = screenWidth
+                activeH = screenHeight
+            }
+        } else {
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+            GLES30.glViewport(0, 0, screenWidth, screenHeight)
+            activeW = screenWidth
+            activeH = screenHeight
+        }
+
+        if (engine.showcaseMode) {
+            renderShowcaseFrame(activeW, activeH, quality)
+        } else if (engine.raceMode == RaceMode.SPLIT) {
+            renderSplitScreenFrame(dt, activeW, activeH, quality)
+        } else {
+            renderSinglePlayerFrame(dt, activeW, activeH, p0, quality)
+        }
+
+        if (usingTarget) {
+            val st = sceneTarget
+            if (st != null) {
+                st.resolveIfNeeded()
+                presentSceneTexture(st.resolveColorTexId, st.width, st.height, useFxaa = aa.usesFxaa)
+            }
+        }
+
+        // Composite sharp rearview mirror overlay at native screen resolution after AA/upscale
+        if (drawMirror) {
+            blitMirrorOverlay(mirrorRect)
+        }
+    }
+
+    private fun presentSceneTexture(texId: Int, srcW: Int, srcH: Int, useFxaa: Boolean) {
+        val shader = presentShader ?: return
+        val qMesh = screenQuad ?: ScreenQuad().also { screenQuad = it }
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
+        GLES30.glDisable(GLES30.GL_DEPTH_TEST)
+        GLES30.glDisable(GLES30.GL_CULL_FACE)
+        GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glViewport(0, 0, screenWidth, screenHeight)
+        shader.use()
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texId)
+        shader.setInt("uTexture", 0)
+        shader.setVec2("uTexelSize", 1f / srcW.coerceAtLeast(1), 1f / srcH.coerceAtLeast(1))
+        shader.setInt("uUseFxaa", if (useFxaa) 1 else 0)
+        qMesh.draw()
+        GLES30.glEnable(GLES30.GL_CULL_FACE)
+        GLES30.glEnable(GLES30.GL_DEPTH_TEST)
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+    }
+
+    private fun renderShowcaseFrame(rtWidth: Int, rtHeight: Int, quality: GraphicsQuality) {
+        val cars = engine.showcaseCars.toList()
+        if (cars.isEmpty()) return
+        val count = if (engine.showcaseSplitMode) cars.size.coerceIn(2, 4) else 1
+        val dummyVps = if (count == 1) {
+            listOf(SplitScreenHelper.ViewportRect(0, 0f, 0f, 1f, 1f, false))
+        } else {
+            SplitScreenHelper.buildGlViewports(engine.splitConfig.copy(playerCount = count, mobileTabletopNoGamepad = false))
+        }
+        val t = SystemClock.uptimeMillis() / 1000f
+
+        GLES30.glEnable(GLES30.GL_SCISSOR_TEST)
+        for (vpIdx in dummyVps.indices) {
+            val vp = dummyVps[vpIdx]
+            val vx = (vp.normLeft * rtWidth).toInt()
+            val vy = (vp.normTop * rtHeight).toInt()
+            val vw = (vp.normWidth * rtWidth).toInt().coerceAtLeast(1)
+            val vh = (vp.normHeight * rtHeight).toInt().coerceAtLeast(1)
+            GLES30.glViewport(vx, vy, vw, vh)
+            GLES30.glScissor(vx, vy, vw, vh)
+            GLES30.glClearColor(0.032f, 0.044f, 0.068f, 1f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
+
+            val aspect = vw.toFloat() / vh.toFloat()
+            val cam = engine.computeShowcaseCamera(aspect, vpIdx, count)
+            val spec = cars.getOrElse(vpIdx) { cars.first() }
+            val env = engine.getEnvironmentLighting(null)
+            bindLightingUniforms(env, cam, activePlayer = null, quality = quality)
+
+            // Enclosed studio garage: skip procedural sky shader overdraw and run lightweight lighting on room meshes
+            val studioLightCount = if (quality == GraphicsQuality.LOW) 1 else 2
+            val turnRad = engine.showcaseTurntableAngle
+            litShader.use()
+            litShader.setFloat("uStudioMode", 0.0f)
+            litShader.setFloat("uSilhouette", 0.0f)
+            litShader.setInt("uTunnelLightCount", 0)
+            litShader.setInt("uDetailedLighting", 0)
+            litShader.setFloat("uAmbientIntensity", env.ambientIntensity * 1.28f)
+            trackBuilder.drawStudioGarage(litShader, cam.viewProjMatrix, turnRad, if (engine.showcaseSilhouette) 0xFF334155.toInt() else spec.accentHex)
+
+            // Restore showroom reflections & key/rim lights solely for the hero car
+            litShader.setFloat("uStudioMode", 1.0f)
+            litShader.setInt("uTunnelLightCount", studioLightCount)
+            litShader.setInt("uDetailedLighting", if (quality.detailedLighting) 1 else 0)
+            litShader.setFloat("uAmbientIntensity", env.ambientIntensity)
+
+            val scKey = "${spec.id}_${spec.primaryHex}"
+            val fakeRacer = scratchShowcaseRacers.getOrPut(scKey) {
+                RacerState(
+                    id = "showcase_$scKey",
+                    name = spec.name,
+                    isPlayer = true,
+                    carSpec = spec,
+                    colorHex = spec.primaryHex,
+                    y = 0.15f
+                )
+            }
+            fakeRacer.x = 0f
+            fakeRacer.y = 0.15f
+            fakeRacer.z = 0f
+            fakeRacer.heading = turnRad
+            fakeRacer.bumblebeeBotRatio = 0f
+
+            var beeFlash = 0f
+            if (Catalog.getBeetleSkin(spec) == BeetleSkin.BUMBLEBEE) {
+                val cyc = engine.showcaseTime % 20.0f
+                fakeRacer.bumblebeeBotRatio = when {
+                    cyc < 12.6f -> 0f
+                    cyc < 14.0f -> smoothstep01((cyc - 12.6f) / 1.4f)
+                    cyc < 17.6f -> 1f
+                    cyc < 18.85f -> 1f - smoothstep01((cyc - 17.6f) / 1.25f)
+                    else -> 0f
+                }
+                beeFlash = when {
+                    cyc in 19.00f..19.24f -> sin(((cyc - 19.00f) / 0.24f) * kotlin.math.PI.toFloat())
+                    cyc in 19.40f..19.64f -> sin(((cyc - 19.40f) / 0.24f) * kotlin.math.PI.toFloat())
+                    else -> 0f
+                }
+            }
+            val drawSil = engine.showcaseSilhouette && count == 1
+            litShader.setFloat("uSilhouette", if (drawSil) 1.0f else 0.0f)
+            carBuilder.drawCar(
+                litShader, unlitShader, fakeRacer,
+                cam.viewProjMatrix, engine.showcaseBrake > 0.05f, engine.showcaseWheelSpin, 0.16f, t,
+                bumblebeeRatio = if (drawSil) 0f else fakeRacer.bumblebeeBotRatio,
+                isInTunnelOrNight = false,
+                isBumblebeeDashing = false,
+                headlightFlash = if (drawSil) 0f else beeFlash,
+                drawGroundGlowPools = false
+            )
+            litShader.setFloat("uSilhouette", 0.0f)
+        }
+        GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
+    }
+
+    private fun renderSinglePlayerFrame(dt: Float, rtWidth: Int, rtHeight: Int, p0: RacerState?, quality: GraphicsQuality) {
+        val env = engine.getEnvironmentLighting(p0)
+        GLES30.glViewport(0, 0, rtWidth, rtHeight)
+        val aspect = rtWidth.toFloat() / rtHeight.toFloat()
+        val mainCam = engine.computeViewportCamera(0, aspect, flipped180 = false, dt = dt)
+        renderWorldPass(mainCam, env, activePlayer = p0, isMirrorPass = false, quality = quality)
+    }
+
+    private fun renderSplitScreenFrame(dt: Float, rtWidth: Int, rtHeight: Int, quality: GraphicsQuality) {
+        val glVps = SplitScreenHelper.buildGlViewports(engine.splitConfig)
+        GLES30.glEnable(GLES30.GL_SCISSOR_TEST)
+        for (vp in glVps) {
+            val player = engine.racers.firstOrNull { it.isPlayer && it.playerIndex == vp.playerIndex }
+            val env = engine.getEnvironmentLighting(player)
+            val vx = (vp.normLeft * rtWidth).toInt()
+            val vy = (vp.normTop * rtHeight).toInt()
+            val vw = (vp.normWidth * rtWidth).toInt().coerceAtLeast(1)
+            val vh = (vp.normHeight * rtHeight).toInt().coerceAtLeast(1)
+            GLES30.glViewport(vx, vy, vw, vh)
+            GLES30.glScissor(vx, vy, vw, vh)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
+
+            val aspect = vw.toFloat() / vh.toFloat()
+            val cam = engine.computeViewportCamera(vp.playerIndex, aspect, vp.flipped180, dt)
+            renderWorldPass(cam, env, activePlayer = player, isMirrorPass = false, quality = quality)
+        }
+        GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
+    }
+
+    private fun renderWorldPass(
+        cam: CameraTransform,
+        env: EnvironmentLighting,
+        activePlayer: RacerState?,
+        isMirrorPass: Boolean,
+        quality: GraphicsQuality
+    ) {
+        bindLightingUniforms(env, cam, activePlayer, quality)
+
+        trackBuilder.drawSky(
+            skyShader, cam.viewProjMatrix,
+            cam.posX, cam.posY, cam.posZ,
+            env.skyTopHex, env.skyHorizonHex,
+            env.sunDirX, env.sunDirY, env.sunDirZ,
+            env.sunColorHex, env.sunIntensity, env.nightFactor
+        )
+
+        val baseDrawDist = when {
+            isMirrorPass -> 215f
+            engine.currentWeather == WeatherType.FOG -> 165f
+            engine.currentWeather == WeatherType.SANDSTORM || engine.currentWeather == WeatherType.STORM -> 240f
+            engine.currentTrackSpec.theme == TrackTheme.CYBERPUNK -> 950f
+            engine.currentTrackSpec.theme == TrackTheme.FARM -> 780f
+            engine.currentTrackSpec.theme == TrackTheme.NEON -> 620f
+            else -> 420f
+        }
+        val maxDrawDist = (baseDrawDist * quality.drawDistScale).coerceIn(115f, 1180f)
+
+        trackMeshes?.let { tm ->
+            trackBuilder.drawTrack(
+                litShader, unlitShader, tm, cam.viewProjMatrix,
+                engine.countdownStep, engine.countdownLabel, engine.raceTime,
+                camX = cam.posX, camY = cam.posY, camZ = cam.posZ,
+                fwdX = cam.fwdX, fwdY = cam.fwdY, fwdZ = cam.fwdZ,
+                maxDrawDist = maxDrawDist, hasCamFilter = true,
+                brokenObstacles = engine.brokenObstacleIndices,
+                brokenSigns = engine.brokenSignIndices,
+                knockedProps = engine.knockedProps
+            )
+        }
+
+        scratchCamPos[0] = cam.posX; scratchCamPos[1] = cam.posY; scratchCamPos[2] = cam.posZ
+        scratchCamRight[0] = cam.rightX; scratchCamRight[1] = cam.rightY; scratchCamRight[2] = cam.rightZ
+        scratchCamUp[0] = cam.upX; scratchCamUp[1] = cam.upY; scratchCamUp[2] = cam.upZ
+
+        val puv = powerUpVisuals
+        puv?.drawPickups(litShader, unlitShader, engine.pickups, cam.viewProjMatrix, scratchCamPos, engine.raceTime)
+        puv?.drawCareerRings(litShader, engine.careerRings, cam.viewProjMatrix, engine.raceTime)
+        puv?.drawRuralAnimals(litShader, engine.ruralAnimals, cam.viewProjMatrix)
+
+        val darkRoad = env.headlightStrength > 0.25f
+        val maxCarDistSq = maxDrawDist * maxDrawDist
+        val traffic = engine.trafficCars
+        for (i in 0 until traffic.size) {
+            val tc = traffic[i]
+            val dx = tc.x - cam.posX; val dz = tc.z - cam.posZ
+            if (dx * dx + dz * dz > maxCarDistSq) continue
+            val fake = scratchTrafficRacers.getOrPut(tc.id) {
+                RacerState(
+                    id = "tc_${tc.id}",
+                    name = "",
+                    isPlayer = false,
+                    carSpec = tc.spec,
+                    colorHex = tc.colorHex
+                )
+            }
+            fake.x = tc.x; fake.y = tc.y; fake.z = tc.z
+            fake.heading = tc.heading
+            fake.wheelSpin = tc.wheelSpin
+            fake.bumpTiltZ = tc.bumpTiltZ
+            fake.bumpPitchX = tc.bumpPitchX
+            fake.hitFlashTimer = tc.hitFlashTimer
+            fake.wreckTimer = tc.wreckTimer
+            fake.rolloverAngleZ = tc.rolloverAngleZ
+            fake.rolloverAngleX = tc.rolloverAngleX
+            carBuilder.drawCar(
+                litShader, unlitShader, fake, cam.viewProjMatrix, false,
+                tc.wheelSpin, 0f, engine.raceTime,
+                isInTunnelOrNight = darkRoad && tc.wreckTimer <= 0f,
+                drawGroundGlowPools = quality.aiGroundGlows && !isMirrorPass,
+                sunDirX = env.sunDirX,
+                sunDirZ = env.sunDirZ,
+                sunShadowShift = (1f - env.nightFactor).coerceIn(0f, 1f)
+            )
+        }
+
+        val racers = engine.racers
+        for (i in 0 until racers.size) {
+            val r = racers[i]
+            if (isMirrorPass && activePlayer != null && r.id == activePlayer.id) continue
+            val camSlotIdx = if (engine.raceMode == RaceMode.LAN) 0 else activePlayer?.playerIndex?.coerceIn(0, 3) ?: 0
+            if (!isMirrorPass && activePlayer != null && r.id == activePlayer.id &&
+                engine.cameraModes[camSlotIdx] == CameraMode.BUMPER
+            ) continue
+            val dx = r.x - cam.posX; val dz = r.z - cam.posZ
+            if (dx * dx + dz * dz > maxCarDistSq) continue
+            val pTouchIdx = r.playerIndex.coerceIn(0, 3)
+            val braking = r.isPlayer && (engine.touchStates[pTouchIdx].brake || engine.splitTouchButtons[pTouchIdx].brake)
+            val isBee = Catalog.getBeetleSkin(r.carSpec) == BeetleSkin.BUMBLEBEE
+            val isBeeDashing = isBee && r.beeDashTimer > 0f && r.wreckTimer <= 0f
+            val beeFlash = if (isBee && r.headlightFlashTimer > 0f) {
+                val elapsed = (0.85f - r.headlightFlashTimer).coerceIn(0f, 0.85f)
+                when {
+                    elapsed in 0.08f..0.32f -> sin(((elapsed - 0.08f) / 0.24f) * kotlin.math.PI.toFloat())
+                    elapsed in 0.46f..0.70f -> sin(((elapsed - 0.46f) / 0.24f) * kotlin.math.PI.toFloat())
+                    else -> 0f
+                }
+            } else 0f
+            carBuilder.drawCar(
+                litShader, unlitShader, r, cam.viewProjMatrix, braking,
+                r.wheelSpin, r.steerAngle, engine.raceTime, r.bumblebeeBotRatio,
+                isInTunnelOrNight = darkRoad && r.wreckTimer <= 0f,
+                isBumblebeeDashing = isBeeDashing,
+                headlightFlash = beeFlash,
+                drawGroundGlowPools = r.isPlayer || (quality.aiGroundGlows && !isMirrorPass),
+                sunDirX = env.sunDirX,
+                sunDirZ = env.sunDirZ,
+                sunShadowShift = (1f - env.nightFactor).coerceIn(0f, 1f)
+            )
+        }
+
+        puv?.let { visual ->
+            for (i in 0 until racers.size) {
+                val r = racers[i]
+                if (r.radioactiveTimer > 0f || r.fireEffectTimer > 0f) {
+                    val dx = r.x - cam.posX; val dz = r.z - cam.posZ
+                    if (dx * dx + dz * dz <= maxCarDistSq) {
+                        visual.drawRadioactiveCarAura(litShader, r, cam.viewProjMatrix, engine.raceTime)
+                    }
+                }
+            }
+        }
+
+        puv?.drawProjectiles(litShader, unlitShader, engine.projectiles, cam.viewProjMatrix, engine.raceTime)
+
+        if (!isMirrorPass && activePlayer != null && engine.phase == GamePhase.PLAYING && puv != null) {
+            val target = engine.getTargetForPlayer(activePlayer)
+            val activeSlotType = activePlayer.slots[activePlayer.activeSlot]
+            if (target != null && activeSlotType == PowerUpType.SHUNT) {
+                puv.drawTargetReticle(litShader, target, cam.viewProjMatrix, engine.raceTime)
+            }
+            if (activeSlotType == PowerUpType.BOLT) {
+                puv.drawBoltGuideBeam(
+                    activePlayer, target, cam.viewProjMatrix, unlitShader,
+                    cam.rightX, cam.rightY, cam.rightZ
+                )
+            }
+            puv.drawBlur3DBag(
+                unlitShader, activePlayer, cam.viewProjMatrix,
+                scratchCamPos, scratchCamRight, scratchCamUp, engine.raceTime,
+                updateScreenAnchors = true
+            )
+        }
+
+        puv?.drawShockwaves(litShader, engine.shockwaves, cam.viewProjMatrix)
+        puv?.drawLightningBolts(unlitShader, engine.lightningBolts, cam.viewProjMatrix)
+        puv?.drawParticlesSmokeAndSkids(
+            engine.particles, engine.smokeParticles, engine.skidMarks,
+            scratchCamRight, scratchCamUp, unlitShader, cam.viewProjMatrix,
+            maxParticles = quality.maxParticles,
+            maxSmoke = quality.maxSmoke,
+            maxSkids = quality.maxSkids
+        )
+        if (!isMirrorPass || quality != GraphicsQuality.LOW) {
+            puv?.drawWeatherFlakes(
+                engine.currentWeather, engine.weatherFlakes,
+                scratchCamPos, scratchCamRight, scratchCamUp, unlitShader, cam.viewProjMatrix,
+                maxFlakes = if (isMirrorPass) quality.maxWeatherFlakes / 2 else quality.maxWeatherFlakes
+            )
+        }
+    }
+
+    private fun smoothstep01(t: Float): Float {
+        val x = t.coerceIn(0f, 1f)
+        return x * x * (3f - 2f * x)
+    }
+
+    private fun ensureMirrorFbo(reqW: Int, reqH: Int): FrameBufferObject {
+        val existing = mirrorFbo
+        if (existing != null && mirrorFboW == reqW && mirrorFboH == reqH) return existing
+        existing?.dispose()
+        mirrorFboW = reqW
+        mirrorFboH = reqH
+        return FrameBufferObject(reqW, reqH).also { mirrorFbo = it }
+    }
+
+    private fun blitMirrorOverlay(rect: ScreenRectPx) {
+        val fbo = mirrorFbo ?: return
+        val qShader = quadShader ?: ShaderProgram(Shaders.QUAD_VERTEX, Shaders.QUAD_FRAGMENT, "Quad").also { quadShader = it }
+        val qMesh = screenQuad ?: ScreenQuad().also { screenQuad = it }
+
+        val vx = rect.left.toInt().coerceIn(0, screenWidth - 1)
+        val vy = (screenHeight - rect.top - rect.height).toInt().coerceIn(0, screenHeight - 1)
+        val vw = rect.width.toInt().coerceIn(1, screenWidth - vx)
+        val vh = rect.height.toInt().coerceIn(1, screenHeight - vy)
+
+        GLES30.glDisable(GLES30.GL_DEPTH_TEST)
+        GLES30.glDisable(GLES30.GL_CULL_FACE)
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        GLES30.glEnable(GLES30.GL_SCISSOR_TEST)
+        GLES30.glScissor(vx, vy, vw, vh)
+        GLES30.glViewport(vx, vy, vw, vh)
+        qShader.use()
+        qShader.setInt("uMirrorX", 1)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, fbo.colorTextureId)
+        qShader.setInt("uTexture", 0)
+        qMesh.draw()
+        GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
+        GLES30.glViewport(0, 0, screenWidth, screenHeight)
+        GLES30.glEnable(GLES30.GL_CULL_FACE)
+        GLES30.glEnable(GLES30.GL_DEPTH_TEST)
+    }
+
+    private fun bindLightingUniforms(
+        env: EnvironmentLighting,
+        cam: CameraTransform,
+        activePlayer: RacerState? = null,
+        quality: GraphicsQuality = graphicsSettings.quality
+    ) {
+        litShader.use()
+        litShader.setVec3("uSunDir", env.sunDirX, env.sunDirY, env.sunDirZ)
+        litShader.setVec3Color("uSunColor", env.sunColorHex, env.sunIntensity)
+        litShader.setVec3Color("uHemiSkyColor", env.hemiSkyHex)
+        litShader.setVec3Color("uHemiGroundColor", env.hemiGroundHex)
+        litShader.setFloat("uAmbientIntensity", env.ambientIntensity)
+        litShader.setVec3("uCameraPos", cam.posX, cam.posY, cam.posZ)
+        litShader.setVec3Color("uFogColor", env.fogHex)
+        litShader.setFloat("uFogNear", env.fogNear)
+        litShader.setFloat("uFogFar", env.fogFar)
+        litShader.setFloat("uFogExpDensity", env.fogExpDensity)
+        litShader.setInt("uDetailedLighting", if (quality.detailedLighting) 1 else 0)
+
+        val pLight = activePlayer ?: if (engine.raceMode == RaceMode.LAN) {
+            engine.racers.firstOrNull { it.playerIndex == engine.localPlayerIndex && !it.isPolice }
+        } else {
+            engine.racers.firstOrNull { it.isPlayer && it.playerIndex == 0 }
+        }
+        if (pLight != null && env.headlightStrength > 0.01f) {
+            val fx = if (pLight.useBasis3D) pLight.fwdX else sin(pLight.heading)
+            val fy = if (pLight.useBasis3D) (pLight.fwdY - 0.03f) else -0.055f
+            val fz = if (pLight.useBasis3D) pLight.fwdZ else cos(pLight.heading)
+            val ux = if (pLight.useBasis3D) pLight.upX else 0f
+            val uy = if (pLight.useBasis3D) pLight.upY else 1f
+            val uz = if (pLight.useBasis3D) pLight.upZ else 0f
+            litShader.setVec3(
+                "uHeadlightPos",
+                pLight.x + fx * 1.9f + ux * 0.85f,
+                pLight.y + fy * 1.9f + uy * 0.85f,
+                pLight.z + fz * 1.9f + uz * 0.85f
+            )
+            litShader.setVec3("uHeadlightDir", fx, fy, fz)
+            litShader.setFloat("uHeadlightStrength", env.headlightStrength)
+        } else {
+            litShader.setFloat("uHeadlightStrength", 0f)
+        }
+
+        litShader.setFloat("uStudioMode", if (engine.showcaseMode) 1.0f else 0.0f)
+        litShader.setFloat("uSilhouette", 0.0f)
+
+        if (engine.showcaseMode) {
+            if (quality == GraphicsQuality.LOW) {
+                litShader.setInt("uTunnelLightCount", 1)
+                litShader.setVec3("uTunnelLightColor", 0.30f, 0.31f, 0.34f)
+                litShader.setVec3("uTunnelLights[0]", 0.0f, 6.2f, 4.2f)
+            } else {
+                litShader.setInt("uTunnelLightCount", 2)
+                litShader.setVec3("uTunnelLightColor", 0.21f, 0.22f, 0.245f)
+                litShader.setVec3("uTunnelLights[0]", 0.0f, 6.2f, 4.2f)
+                litShader.setVec3("uTunnelLights[1]", -4.0f, 3.2f, -4.4f)
+            }
+        } else {
+            val maxLights = quality.maxTunnelLights.coerceIn(0, 6)
+            val tunLights = trackMeshes?.tunnelLightPositions.orEmpty()
+            val streetLights = if (env.nightFactor > 0.25f || env.headlightStrength > 0.75f) {
+                trackMeshes?.streetLightPositions.orEmpty()
+            } else {
+                emptyList()
+            }
+            if (maxLights > 0 && (tunLights.isNotEmpty() || streetLights.isNotEmpty())) {
+                val focusX = cam.posX + cam.fwdX * 26f
+                val focusY = cam.posY + cam.fwdY * 26f
+                val focusZ = cam.posZ + cam.fwdZ * 26f
+                val maxDistSq = 78f * 78f
+                var chosenCount = 0
+
+                fun consider(lp: FloatArray) {
+                    val dx = lp[0] - focusX; val dy = lp[1] - focusY; val dz = lp[2] - focusZ
+                    val d2 = dx * dx + dy * dy + dz * dz
+                    if (d2 > maxDistSq) return
+                    if (chosenCount < maxLights) {
+                        var pos = chosenCount
+                        while (pos > 0 && scratchLightDists[pos - 1] > d2) {
+                            scratchLightDists[pos] = scratchLightDists[pos - 1]
+                            scratchLightPtrs[pos] = scratchLightPtrs[pos - 1]
+                            pos--
+                        }
+                        scratchLightDists[pos] = d2
+                        scratchLightPtrs[pos] = lp
+                        chosenCount++
+                    } else if (d2 < scratchLightDists[maxLights - 1]) {
+                        var pos = maxLights - 1
+                        while (pos > 0 && scratchLightDists[pos - 1] > d2) {
+                            scratchLightDists[pos] = scratchLightDists[pos - 1]
+                            scratchLightPtrs[pos] = scratchLightPtrs[pos - 1]
+                            pos--
+                        }
+                        scratchLightDists[pos] = d2
+                        scratchLightPtrs[pos] = lp
+                    }
+                }
+                for (i in 0 until tunLights.size) consider(tunLights[i])
+                for (i in 0 until streetLights.size) consider(streetLights[i])
+
+                litShader.setInt("uTunnelLightCount", chosenCount)
+                if (chosenCount > 0) {
+                    val theme = engine.currentTrackSpec.theme
+                    if (theme == TrackTheme.CYBERPUNK || theme == TrackTheme.NEON) {
+                        val ac = engine.currentTrackSpec.accentLightHex
+                        val ar = ((ac ushr 16) and 0xFF) / 255f
+                        val ag = ((ac ushr 8) and 0xFF) / 255f
+                        val ab = (ac and 0xFF) / 255f
+                        litShader.setVec3("uTunnelLightColor", 0.50f + ar * 0.50f, 0.50f + ag * 0.50f, 0.55f + ab * 0.45f)
+                    } else {
+                        litShader.setVec3("uTunnelLightColor", 1.0f, 0.94f, 0.80f)
+                    }
+                    for (i in 0 until chosenCount) {
+                        val lp = scratchLightPtrs[i] ?: continue
+                        litShader.setVec3("uTunnelLights[$i]", lp[0], lp[1], lp[2])
+                    }
+                }
+            } else {
+                litShader.setInt("uTunnelLightCount", 0)
+            }
+        }
+    }
+
+    private fun renderPendingCarSnapshots() {
+        val batch = CarSnapshotCache.pollBatch(maxCount = 2)
+        if (batch.isEmpty()) return
+
+        val snapW = 384
+        val snapH = 216
+        val fbo = snapshotFbo ?: FrameBufferObject(snapW, snapH).also { snapshotFbo = it }
+        val rowBytes = snapW * 4
+        val totalBytes = rowBytes * snapH
+        val readBuf = snapshotReadBuf?.takeIf { it.capacity() >= totalBytes }
+            ?: ByteBuffer.allocateDirect(totalBytes).order(ByteOrder.nativeOrder()).also { snapshotReadBuf = it }
+        val flipBytes = snapshotFlipBuf?.takeIf { it.size >= totalBytes }
+            ?: ByteArray(totalBytes).also { snapshotFlipBuf = it }
+
+        val aspect = snapW.toFloat() / snapH.toFloat()
+        Matrix.perspectiveM(snapshotProj, 0, 32f, aspect, 0.5f, 60f)
+
+        GLES30.glEnable(GLES30.GL_DEPTH_TEST)
+        GLES30.glEnable(GLES30.GL_CULL_FACE)
+        GLES30.glCullFace(GLES30.GL_BACK)
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFuncSeparate(
+            GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA,
+            GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA
+        )
+
+        fbo.bind()
+        GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
+
+        for (req in batch) {
+            try {
+                val spec = req.carSpec
+                val distMult = when (spec.bodyStyle) {
+                    CarBodyStyle.KOMBI, CarBodyStyle.SUV, CarBodyStyle.PICKUP,
+                    CarBodyStyle.OFFROAD, CarBodyStyle.RANGER_POLICE -> 1.14f
+                    CarBodyStyle.OPENWHEEL, CarBodyStyle.HYPER, CarBodyStyle.WINGCAR -> 1.06f
+                    CarBodyStyle.BEETLE, CarBodyStyle.BRASILIA, CarBodyStyle.POPULAR -> 0.94f
+                    else -> 1.02f
+                }
+                val yawRad = Math.toRadians(req.angleDeg.toDouble())
+                val dist = 6.25f * distMult
+                val targetY = if (spec.bodyStyle == CarBodyStyle.KOMBI) 0.90f
+                else if (spec.bodyStyle == CarBodyStyle.SUV || spec.bodyStyle == CarBodyStyle.OFFROAD || spec.bodyStyle == CarBodyStyle.PICKUP || spec.bodyStyle == CarBodyStyle.RANGER_POLICE) 0.80f
+                else 0.62f
+                val camX = (sin(yawRad) * dist).toFloat()
+                val camZ = (cos(yawRad) * dist).toFloat()
+                val camY = targetY + 1.18f * distMult
+
+                Matrix.setLookAtM(
+                    snapshotView, 0,
+                    camX, camY, camZ,
+                    0f, targetY, 0.08f,
+                    0f, 1f, 0f
+                )
+                Matrix.multiplyMM(snapshotVp, 0, snapshotProj, 0, snapshotView, 0)
+
+                GLES30.glClearColor(0f, 0f, 0f, 0f)
+                GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
+
+                // Bright crisp three-point showroom studio lighting
+                litShader.use()
+                litShader.setVec3("uSunDir", 0.48f, 0.72f, 0.52f)
+                litShader.setVec3Color("uSunColor", 0xFFFFF8EC.toInt(), 1.38f)
+                litShader.setVec3Color("uHemiSkyColor", 0xFFB8D4F8.toInt())
+                litShader.setVec3Color("uHemiGroundColor", 0xFF283244.toInt())
+                litShader.setFloat("uAmbientIntensity", 0.78f)
+                litShader.setVec3("uCameraPos", camX, camY, camZ)
+                litShader.setVec3Color("uFogColor", 0xFF0A1221.toInt())
+                litShader.setFloat("uFogNear", 400f)
+                litShader.setFloat("uFogFar", 800f)
+                litShader.setFloat("uFogExpDensity", 0f)
+                litShader.setFloat("uHeadlightStrength", 0f)
+                litShader.setFloat("uStudioMode", 1.0f)
+                litShader.setFloat("uSilhouette", 0.0f)
+                litShader.setInt("uDetailedLighting", 1)
+                litShader.setInt("uTunnelLightCount", 2)
+                litShader.setVec3("uTunnelLightColor", 0.34f, 0.37f, 0.42f)
+                litShader.setVec3("uTunnelLights[0]", 3.8f, 4.8f, 4.4f)
+                litShader.setVec3("uTunnelLights[1]", -4.2f, 3.0f, -3.8f)
+
+                val fakeRacer = RacerState(
+                    id = "snap_${req.key}",
+                    name = spec.name,
+                    isPlayer = true,
+                    carSpec = spec,
+                    colorHex = spec.primaryHex,
+                    y = 0f,
+                    airHeight = 0f
+                )
+                carBuilder.drawCar(
+                    litShader, unlitShader, fakeRacer,
+                    snapshotVp,
+                    isBraking = false,
+                    wheelSpin = 0f,
+                    steerAngle = 0.20f,
+                    raceTime = 0f,
+                    bumblebeeRatio = 0f,
+                    isInTunnelOrNight = false,
+                    isBumblebeeDashing = false,
+                    headlightFlash = 0.35f,
+                    drawGroundGlowPools = false,
+                    sunShadowShift = 0.2f
+                )
+
+                readBuf.clear()
+                GLES30.glPixelStorei(GLES30.GL_PACK_ALIGNMENT, 1)
+                GLES30.glReadPixels(0, 0, snapW, snapH, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, readBuf)
+                readBuf.rewind()
+
+                // Flip vertically from OpenGL bottom-up origin to Android top-down Bitmap
+                for (y in 0 until snapH) {
+                    val dstRow = (snapH - 1 - y) * rowBytes
+                    readBuf.get(flipBytes, dstRow, rowBytes)
+                }
+
+                val bmp = Bitmap.createBitmap(snapW, snapH, Bitmap.Config.ARGB_8888)
+                val packed = ByteBuffer.wrap(flipBytes)
+                packed.rewind()
+                bmp.copyPixelsFromBuffer(packed)
+                CarSnapshotCache.complete(req.key, bmp)
+            } catch (_: Throwable) {
+                CarSnapshotCache.complete(req.key, null)
+            }
+        }
+
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        fbo.unbind(screenWidth, screenHeight)
+    }
+
+    fun dispose() {
+        trackMeshes?.dispose()
+        trackMeshes = null
+        if (::carBuilder.isInitialized) carBuilder.dispose()
+        if (::trackBuilder.isInitialized) trackBuilder.dispose()
+        powerUpVisuals?.dispose()
+        powerUpVisuals = null
+        if (::textures.isInitialized) textures.dispose()
+        mirrorFbo?.dispose()
+        mirrorFbo = null
+        mirrorFboW = 0
+        mirrorFboH = 0
+        sceneTarget?.dispose()
+        sceneTarget = null
+        snapshotFbo?.dispose()
+        snapshotFbo = null
+        snapshotReadBuf = null
+        snapshotFlipBuf = null
+        screenQuad?.dispose()
+        screenQuad = null
+        if (::litShader.isInitialized) litShader.dispose()
+        if (::unlitShader.isInitialized) unlitShader.dispose()
+        if (::skyShader.isInitialized) skyShader.dispose()
+        quadShader?.dispose()
+        quadShader = null
+        presentShader?.dispose()
+        presentShader = null
+        initStage = 0
+    }
+}
