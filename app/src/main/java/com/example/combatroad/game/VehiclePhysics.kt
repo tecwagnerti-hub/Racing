@@ -171,6 +171,7 @@ object VehiclePhysics {
         CarBodyStyle.CORSA_WIND to 5, CarBodyStyle.PALIO_BR to 5, CarBodyStyle.FIESTA_CHORAO to 5,
         CarBodyStyle.CLIO_BR to 5, CarBodyStyle.PEUGEOT_206 to 5, CarBodyStyle.CELTA_BR to 5,
         CarBodyStyle.PUNTO_BR to 5, CarBodyStyle.PREMIO_BR to 5, CarBodyStyle.SAVEIRO_PAREDAO to 5,
+        CarBodyStyle.OMEGA_V6 to 5,
         CarBodyStyle.TORO to 6, CarBodyStyle.OFFROAD to 6, CarBodyStyle.PICKUP to 6,
         CarBodyStyle.AUDITTS to 6, CarBodyStyle.RALLY to 6, CarBodyStyle.DRIFT to 6,
         CarBodyStyle.TOURING to 6, CarBodyStyle.FORDGT to 6, CarBodyStyle.RANGER_POLICE to 6,
@@ -199,7 +200,8 @@ object VehiclePhysics {
         CarBodyStyle.CORSA_WIND to 915f, CarBodyStyle.PALIO_BR to 950f, CarBodyStyle.FIESTA_CHORAO to 955f,
         CarBodyStyle.CLIO_BR to 910f, CarBodyStyle.PEUGEOT_206 to 960f, CarBodyStyle.CELTA_BR to 845f,
         CarBodyStyle.PUNTO_BR to 1020f, CarBodyStyle.PREMIO_BR to 940f,
-        CarBodyStyle.SAVEIRO_PAREDAO to 1220f, CarBodyStyle.RANGER_POLICE to 1760f
+        CarBodyStyle.SAVEIRO_PAREDAO to 1220f, CarBodyStyle.RANGER_POLICE to 1760f,
+        CarBodyStyle.OMEGA_V6 to 1460f
     )
 
     private val STYLE_TORQUE_BIAS = mapOf(
@@ -221,7 +223,8 @@ object VehiclePhysics {
         CarBodyStyle.CORSA_WIND to 1.0f, CarBodyStyle.PALIO_BR to 1.01f, CarBodyStyle.FIESTA_CHORAO to 1.0f,
         CarBodyStyle.CLIO_BR to 1.02f, CarBodyStyle.PEUGEOT_206 to 1.04f, CarBodyStyle.CELTA_BR to 1.01f,
         CarBodyStyle.PUNTO_BR to 1.04f, CarBodyStyle.PREMIO_BR to 1.0f,
-        CarBodyStyle.SAVEIRO_PAREDAO to 1.04f, CarBodyStyle.RANGER_POLICE to 1.16f
+        CarBodyStyle.SAVEIRO_PAREDAO to 1.04f, CarBodyStyle.RANGER_POLICE to 1.16f,
+        CarBodyStyle.OMEGA_V6 to 1.18f
     )
 
     private val STYLE_DRAG_AREA = mapOf(
@@ -243,7 +246,8 @@ object VehiclePhysics {
         CarBodyStyle.CORSA_WIND to 0.95f, CarBodyStyle.PALIO_BR to 0.97f, CarBodyStyle.FIESTA_CHORAO to 0.96f,
         CarBodyStyle.CLIO_BR to 0.96f, CarBodyStyle.PEUGEOT_206 to 0.94f, CarBodyStyle.CELTA_BR to 0.95f,
         CarBodyStyle.PUNTO_BR to 0.95f, CarBodyStyle.PREMIO_BR to 0.98f,
-        CarBodyStyle.SAVEIRO_PAREDAO to 1.05f, CarBodyStyle.RANGER_POLICE to 1.07f
+        CarBodyStyle.SAVEIRO_PAREDAO to 1.05f, CarBodyStyle.RANGER_POLICE to 1.07f,
+        CarBodyStyle.OMEGA_V6 to 0.90f
     )
 
     private val STYLE_HANDLING_PROFILE = mapOf(
@@ -301,7 +305,8 @@ object VehiclePhysics {
         CarBodyStyle.PUNTO_BR to StyleHandlingProfile(1.09f, 1.08f, 14.3f, 1.12f, 0.82f, 0.027f, 0.08f),
         CarBodyStyle.PREMIO_BR to StyleHandlingProfile(1.05f, 1.01f, 13.3f, 0.98f, 0.76f, 0.034f, 0.05f),
         CarBodyStyle.SAVEIRO_PAREDAO to StyleHandlingProfile(1.08f, 0.75f, 11.8f, 0.68f, 0.5f, 0.035f, 0.05f),
-        CarBodyStyle.RANGER_POLICE to StyleHandlingProfile(1.03f, 1.02f, 12.4f, 0.94f, 0.35f, 0.036f, 0.06f)
+        CarBodyStyle.RANGER_POLICE to StyleHandlingProfile(1.03f, 1.02f, 12.4f, 0.94f, 0.35f, 0.036f, 0.06f),
+        CarBodyStyle.OMEGA_V6 to StyleHandlingProfile(1.09f, 0.88f, 13.6f, 0.82f, 0.96f, 0.030f, 0.09f)
     )
 
     fun getCarGearCount(car: CarSpec): Int = car.gearCount?.coerceAtLeast(1) ?: (STYLE_DEFAULT_GEARS[car.bodyStyle] ?: 6)

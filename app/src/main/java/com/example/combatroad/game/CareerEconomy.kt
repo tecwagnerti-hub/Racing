@@ -120,17 +120,17 @@ object CareerEconomy {
     )
 
     fun buildCarBundles(): List<StoreCarBundle> {
-        val brazuka = Catalog.getCarsByCategory(CarCategoryId.BRAZUKA).take(6).map { it.id }
+        val classD = Catalog.getCarsByCategory(CarCategoryId.D).take(5).map { it.id }
         val muscle = Catalog.getCarsByCategory(CarCategoryId.C).take(5).map { it.id }
         val gtRally = Catalog.getCarsByCategory(CarCategoryId.B).take(5).map { it.id }
         val hyper = Catalog.getCarsByCategory(CarCategoryId.A).take(4).map { it.id }
         return listOf(
             StoreCarBundle(
                 id = "bundle_brazuka_street",
-                title = "Pack Rua & Brazuka",
-                subtitle = "${brazuka.size} clássicos brasileiros liberados na Carreira",
+                title = "Pack Rua Classe D",
+                subtitle = "${classD.size} carros de rua da Classe D liberados na Carreira",
                 cashCost = 220,
-                carIds = brazuka,
+                carIds = classD,
                 accentHex = 0xFF10B981.toInt()
             ),
             StoreCarBundle(
@@ -179,7 +179,9 @@ object CareerEconomy {
         val baseId = carId.substringBefore("_rival_")
         val queue = getUnifiedCareerQueue()
         val idx = queue.indexOfFirst { it.id == baseId }.coerceAtLeast(0)
-        if (idx < FREE_STARTER_CARS) {
+        val spec = queue.getOrNull(idx)
+        // All Brazuka class cars are always free and unlocked from the start
+        if (spec?.category == CarCategoryId.BRAZUKA || idx < FREE_STARTER_CARS) {
             return CarUnlockCost(pointsCost = 0, cashCost = 0, queuePosition = idx + 1)
         }
         val step = idx - FREE_STARTER_CARS + 1
@@ -188,9 +190,12 @@ object CareerEconomy {
         return CarUnlockCost(pointsCost = points, cashCost = cash, queuePosition = idx + 1)
     }
 
-    /** Owned and immediately drivable in Career mode (starters, purchased cars, or Cheat Pass turbo). */
+    /** Owned and immediately drivable in Career mode (all Brazuka, starters, purchased cars, or Cheat Pass turbo). */
     fun isCarUnlocked(carId: String, records: CareerRecords): Boolean {
         val baseId = carId.substringBefore("_rival_")
+        if (Catalog.CARS_CATALOG.any { it.id == baseId && it.category == CarCategoryId.BRAZUKA }) {
+            return true
+        }
         if (records.cheatPassPurchased && records.unlockedCheats.contains(CheatCodeId.TURBO_ALL.code)) {
             return true
         }

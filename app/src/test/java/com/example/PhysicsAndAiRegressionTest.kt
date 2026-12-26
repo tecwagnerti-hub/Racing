@@ -157,4 +157,35 @@ class PhysicsAndAiRegressionTest {
         assertTrue("Expected few steer sign flips (<= 14 in 12s), got $steerSignFlips", steerSignFlips <= 14)
         assertTrue("Expected AI to stay inside barrier corridor (maxLat=$maxLatAbs)", maxLatAbs <= built.roadWidth * 0.5f + 3.66f)
     }
+
+    @Test
+    fun allBrazukaCarsAreUnlockedByDefaultAtZeroCost() {
+        val freshRecords = CareerRecords()
+        val brazukas = Catalog.CARS_CATALOG.filter { it.category == CarCategoryId.BRAZUKA }
+        assertTrue("Expected Brazuka cars in catalog", brazukas.isNotEmpty())
+        for (car in brazukas) {
+            assertTrue(
+                "Expected ${car.id} to be unlocked by default",
+                CareerEconomy.isCarUnlocked(car.id, freshRecords)
+            )
+            val cost = CareerEconomy.getUnlockCost(car.id)
+            assertEquals("Expected zero pointsCost for ${car.id}", 0, cost.pointsCost)
+            assertEquals("Expected zero cashCost for ${car.id}", 0, cost.cashCost)
+        }
+    }
+
+    @Test
+    fun chevyOmegaV6IsConfiguredInClassCWithFiveColorsAndV6Audio() {
+        val omega = Catalog.CARS_CATALOG.firstOrNull { it.id == "chevy-omega-v6" }
+        assertNotNull("Expected chevy-omega-v6 in catalog", omega)
+        omega!!
+        assertEquals(CarCategoryId.C, omega.category)
+        assertEquals(CarBodyStyle.OMEGA_V6, omega.bodyStyle)
+        assertEquals(EngineArchitecture.V6_EXECUTIVE, EngineSoundProfiles.forCar(omega).arch)
+
+        val palettes = Catalog.getCarColorPalettes(omega)
+        assertEquals("Expected 5 colors for Omega V6", 5, palettes.size)
+        val paletteIds = palettes.map { it.id }.toSet()
+        assertTrue(paletteIds.containsAll(listOf("omega-preto", "omega-branco", "omega-vermelho", "omega-prata", "omega-amarelo")))
+    }
 }

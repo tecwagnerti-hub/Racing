@@ -152,8 +152,12 @@ fun RacingHudOverlay(
             PlayerNameplatesOverlay(nameplates = hud.playerNameplates)
         }
 
-        // 2. Projected 3D Blur Bag Badges + Right-Side Power-Up Panel (Touch mode only while not on gamepad)
-        if (touchMode == TouchControlMode.TOUCH && hud.phase == GamePhase.PLAYING && !isUsingGamepad && controlSettings.showPowerUpControls) {
+        // 2. Projected 3D Blur Bag Badges (Touch & Tilt) + Right-Side Power-Up Panel (Touch only)
+        if ((touchMode == TouchControlMode.TOUCH || touchMode == TouchControlMode.TILT) &&
+            hud.phase == GamePhase.PLAYING &&
+            !isUsingGamepad &&
+            controlSettings.showPowerUpControls
+        ) {
             BlurBagOverlayTargets(
                 slots = hud.slots,
                 activeSlot = hud.activeSlot,
@@ -161,16 +165,18 @@ fun RacingHudOverlay(
                 onFireActive = { onFirePowerUp(null) }
             )
 
-            TouchPowerUpPanel(
-                slots = hud.slots,
-                activeSlot = hud.activeSlot,
-                controlsLocked = hud.countdown > 0,
-                onCycleSlot = onCycleSlot,
-                onFirePowerUp = onFirePowerUp,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 10.dp, top = 20.dp)
-            )
+            if (touchMode == TouchControlMode.TOUCH) {
+                TouchPowerUpPanel(
+                    slots = hud.slots,
+                    activeSlot = hud.activeSlot,
+                    controlsLocked = hud.countdown > 0,
+                    onCycleSlot = onCycleSlot,
+                    onFirePowerUp = onFirePowerUp,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 10.dp, top = 20.dp)
+                )
+            }
         }
 
         // 3. Top-Left: Top Gear Tachometer, Speed, Gear & Blindagem HP
@@ -504,17 +510,16 @@ fun RacingHudOverlay(
             }
         }
 
-        // 9. Power-Up Weapon Bay (Bottom-Center in Joystick Mode or above Tilt Inclinometer in Tilt Mode)
-        if ((touchMode == TouchControlMode.JOYSTICK || touchMode == TouchControlMode.TILT) &&
+        // 9. Power-Up Weapon Bay (Bottom-Center in Joystick Mode only; Tilt mode uses floating 3D bags only)
+        if (touchMode == TouchControlMode.JOYSTICK &&
             hud.phase == GamePhase.PLAYING &&
             controlSettings.showPowerUpControls
         ) {
-            val rackBottomPad = if (touchMode == TouchControlMode.TILT) 70.dp else 14.dp
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(bottom = rackBottomPad)
+                    .padding(bottom = 14.dp)
                     .aaaCarbonGlassPanel(
                         accent = CombatColors.CyanNeon,
                         shape = chamferShape(12f, topLeftBottomRightOnly = true),

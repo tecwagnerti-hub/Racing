@@ -36,6 +36,7 @@ object BrazukaSedanGeometry {
         return when (spec.bodyStyle) {
             CarBodyStyle.PREMIO_BR -> buildFiatPremio(spec, c, extraDecals)
             CarBodyStyle.VOYAGE -> buildVwVoyage(spec, c, extraDecals)
+            CarBodyStyle.OMEGA_V6 -> buildChevyOmegaV6(spec, c, extraDecals)
             else -> buildChevyPrisma(spec, c, extraDecals)
         }
     }
@@ -309,6 +310,141 @@ object BrazukaSedanGeometry {
         return CarBlueprint(
             CarBodyStyle.SEDAN_BR, WheelStyle.MULTI_SPOKE_EURO,
             wheelR, 0.265f, trackX, frontAz, rearAz, roofY = roofY + 0.02f, hoodY = 0.89f, lengthZ = 4.26f
+        )
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // 1995 CHEVROLET OMEGA CD 3.8 V6 — Long low executive RWD sedan, classic Brazilian icon
+    // -----------------------------------------------------------------------------------------
+    private fun buildChevyOmegaV6(
+        spec: CarSpec, c: CarMeshCollector, extraDecals: MutableList<Pair<Int, MeshData>>
+    ): CarBlueprint {
+        val p = spec.primaryHex
+        val dark = 0xFF12161E.toInt()
+        val grilleDark = 0xFF0A0D12.toInt()
+        val chrome = 0xFFE2E8F0.toInt()
+        val amber = 0xFFF59E0B.toInt()
+
+        val hl = 2.34f
+        val halfW = 0.895f
+        val wheelR = 0.355f
+        val frontAz = 1.44f
+        val rearAz = -1.36f
+        val trackX = 0.90f
+        val roofY = 1.355f
+
+        BrazukaShared.addUnderbodyAndLiners(
+            c, 1.54f, 0.23f, -hl + 0.10f, 0.88f, -1.36f, 0.86f, 0.82f, 0.85f, hl - 0.10f, 0.63f, 0.11f,
+            frontAz, rearAz, wheelR, trackX
+        )
+
+        // Long sleek executive hood with subtle power-dome center rib
+        c.addBody(
+            BrazukaShared.buildSculptedHood(
+                zCowl = 0.82f, yCowl = 0.87f, hwCowl = 0.82f,
+                zFront = 2.30f, yFront = 0.635f, hwFront = 0.74f,
+                crownY = 0.026f, noseDropY = 0.055f, centerRib = 0.014f, wrapZ = 0.072f
+            ), p
+        )
+        // Long squared-off executive trunk deck
+        c.addBody(
+            BrazukaShared.buildFlatDeck(
+                zStart = -1.28f, yStart = 0.91f, hwStart = 0.81f,
+                zEnd = -2.30f, yEnd = 0.85f, hwEnd = 0.75f,
+                crownY = 0.020f, dropY = 0.055f, dirZ = -1f
+            ), p
+        )
+
+        for (side in floatArrayOf(-1f, 1f)) {
+            c.addBody(
+                BrazukaShared.buildChamferedFlank(
+                    side, 2.30f, -2.30f, frontAz, rearAz, wheelR, 0.052f, halfW,
+                    0.23f, 0.89f, 0.875f, 0.855f, 0.63f, 0.82f,
+                    bulge = 0.030f, noseTaper = 0.088f, tailTaper = 0.068f, creaseRatio = 0.69f, creaseRow = 3
+                ), p
+            )
+            c.addBody(BrazukaShared.buildArchLip(side, frontAz, wheelR, 0.048f, halfW - 0.006f, 0.040f), p)
+            c.addBody(BrazukaShared.buildArchLip(side, rearAz, wheelR, 0.048f, halfW - 0.006f, 0.040f), p)
+            // Classic CD chrome side rub-strip accent
+            c.addChrome(
+                MeshBuilder.createBox(0.016f, 0.014f, 2.18f), chrome,
+                tx = side * (halfW + 0.024f), ty = 0.48f, tz = 0.04f
+            )
+        }
+
+        // Body-colored mirrors, 4-door handles, dark rub-strips, wipers
+        BrazukaShared.addMirrorsAndDoors(
+            c, halfW, p, dark, p,
+            yMirror = 0.90f, zMirror = 0.64f,
+            isFourDoor = true, rubStripCol = dark, rubStripY = 0.46f
+        )
+        BrazukaShared.addWipers(c, 0.88f, 0.81f)
+
+        // Wide, low 4-door executive greenhouse (Opel Omega / Cadillac Catera proportions)
+        CabinBuilder.assembleCabin(
+            CabinSpec(
+                zFrontBot = 0.82f, yFrontBot = 0.87f, wFrontBot = 0.81f,
+                zFrontTop = 0.22f, yFrontTop = roofY, wFrontTop = 0.67f,
+                zRearBot = -1.28f, yRearBot = 0.91f, wRearBot = 0.78f,
+                zRearTop = -0.84f, yRearTop = roofY - 0.005f, wRearTop = 0.66f,
+                midRoofZ = -0.31f, midRoofY = roofY + 0.016f, midRoofW = 0.675f,
+                midBeltZ = -0.25f, midBeltY = 0.89f, midBeltW = 0.825f,
+                roofCrownY = 0.022f, windshieldCrownZ = 0.036f, rearGlassCrownZ = 0.022f,
+                aPillarWidthZ = 0.048f, bPillarZ = -0.25f, bPillarWidthZ = 0.056f,
+                cPillarBotWidthZ = 0.175f, cPillarTopWidthZ = 0.135f,
+                roofColor = p, pillarColor = p, bPillarColor = dark, trimColor = dark
+            ), c
+        )
+
+        // Rear transom panel + subtle integrated decklid lip spoiler
+        c.addBody(MeshBuilder.createBox(1.58f, 0.42f, 0.07f), p, ty = 0.63f, tz = -2.28f)
+        c.addBody(MeshBuilder.createBox(1.48f, 0.036f, 0.105f), p, ty = 0.865f, tz = -2.275f, rx = -0.10f)
+
+        // Wrap-around body-colored executive bumpers with dark protective trim & chrome molding
+        BrazukaShared.addWraparoundBumper(c, p, halfW - 0.02f, 2.32f, 0.35f, 0.22f, 0.20f, 0.15f, true, rubStripCol = dark)
+        BrazukaShared.addWraparoundBumper(c, p, halfW - 0.02f, -2.31f, 0.36f, 0.22f, 0.20f, 0.14f, false, rubStripCol = dark)
+        c.addChrome(MeshBuilder.createBox(1.54f, 0.014f, 0.03f), chrome, ty = 0.44f, tz = 2.42f)
+        c.addChrome(MeshBuilder.createBox(1.54f, 0.014f, 0.03f), chrome, ty = 0.45f, tz = -2.41f)
+        // Lower air dam & front fog lamps
+        c.addTrim(MeshBuilder.createBox(1.06f, 0.095f, 0.06f), grilleDark, ty = 0.29f, tz = 2.39f)
+        for (side in floatArrayOf(-1f, 1f)) {
+            c.addTrim(MeshBuilder.createBox(0.20f, 0.08f, 0.05f), grilleDark, tx = side * 0.64f, ty = 0.29f, tz = 2.38f, ry = side * 0.16f)
+            c.addHead(MeshBuilder.createBox(0.15f, 0.052f, 0.042f), 0xFFFFF8DC.toInt(), tx = side * 0.64f, ty = 0.29f, tz = 2.395f, ry = side * 0.16f)
+        }
+
+        // Signature Omega CD chrome-framed dark grille with horizontal split bar & gold Chevrolet bowtie
+        c.addChrome(MeshBuilder.createBox(0.76f, 0.165f, 0.055f), chrome, ty = 0.565f, tz = 2.295f)
+        c.addTrim(MeshBuilder.createBox(0.70f, 0.125f, 0.060f), grilleDark, ty = 0.565f, tz = 2.302f)
+        c.addChrome(MeshBuilder.createBox(0.71f, 0.024f, 0.068f), chrome, ty = 0.565f, tz = 2.310f)
+        BrazukaShared.addBowtieBadge(c, y = 0.565f, z = 2.348f, scale = 0.96f)
+        BrazukaShared.addBowtieBadge(c, y = 0.785f, z = -2.325f, scale = 0.80f, ry = PI.toFloat())
+
+        // Wide recessed glass headlamps + amber corner lenses & classic smoked tricolor wrap-around taillights
+        for (side in floatArrayOf(-1f, 1f)) {
+            val fYaw = side * 0.14f
+            c.addTrim(MeshBuilder.createBox(0.39f, 0.145f, 0.075f), grilleDark, tx = side * 0.57f, ty = 0.565f, tz = 2.26f, ry = fYaw)
+            c.addHead(MeshBuilder.createBox(0.29f, 0.105f, 0.048f), 0xFFFFF8DC.toInt(), tx = side * 0.54f, ty = 0.565f, tz = 2.285f, ry = fYaw)
+            c.addAmber(MeshBuilder.createBox(0.085f, 0.105f, 0.050f), amber, tx = side * 0.74f, ty = 0.565f, tz = 2.242f, ry = side * 0.28f)
+            c.addClearLens(MeshBuilder.createBox(0.34f, 0.12f, 0.02f), tx = side * 0.56f, ty = 0.565f, tz = 2.312f, ry = fYaw)
+
+            // Wide smoked tricolor executive taillight strip
+            val rYaw = -side * 0.10f
+            c.addTrim(MeshBuilder.createBox(0.56f, 0.185f, 0.07f), 0xFF1A0808.toInt(), tx = side * 0.53f, ty = 0.655f, tz = -2.285f, ry = rYaw)
+            c.addTail(MeshBuilder.createBox(0.34f, 0.128f, 0.048f), 0xFFDC2626.toInt(), tx = side * 0.48f, ty = 0.655f, tz = -2.312f, ry = rYaw)
+            c.addAmber(MeshBuilder.createBox(0.16f, 0.068f, 0.048f), amber, tx = side * 0.70f, ty = 0.682f, tz = -2.295f, ry = rYaw)
+            c.addChrome(MeshBuilder.createBox(0.16f, 0.054f, 0.048f), 0xFFF1F5F9.toInt(), tx = side * 0.70f, ty = 0.618f, tz = -2.295f, ry = rYaw)
+        }
+        // Dark smoked center rear trunk garnish between taillights
+        c.addTrim(MeshBuilder.createBox(0.60f, 0.11f, 0.055f), 0xFF1E0B0E.toInt(), ty = 0.655f, tz = -2.302f)
+
+        // Dual left chrome executive V6 exhaust tips
+        BrazukaShared.addExhaust(c, -0.52f, 0.23f, -2.41f, 0.038f)
+        BrazukaShared.addExhaust(c, -0.41f, 0.23f, -2.41f, 0.038f)
+        BrazukaShared.addPlates(c, extraDecals, 2.43f, 0.35f, -2.34f, 0.655f)
+
+        return CarBlueprint(
+            CarBodyStyle.OMEGA_V6, WheelStyle.TWIN_5_MACHINED,
+            wheelR, 0.265f, trackX, frontAz, rearAz, roofY = roofY + 0.016f, hoodY = 0.87f, lengthZ = 4.68f
         )
     }
 }

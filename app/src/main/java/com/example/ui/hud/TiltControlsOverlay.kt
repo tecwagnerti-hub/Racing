@@ -110,6 +110,7 @@ fun TiltControlsOverlay(
     var steerVal by remember { mutableFloatStateOf(0f) }
     var rawAngleDeg by remember { mutableFloatStateOf(0f) }
     var calibratedAngleDeg by remember { mutableFloatStateOf(0f) }
+    var manualCalibDone by remember { mutableStateOf(false) }
     var sensorLabel by remember { mutableStateOf("GYRO") }
     var sensorAvailable by remember { mutableStateOf(true) }
 
@@ -141,6 +142,7 @@ fun TiltControlsOverlay(
 
     val currentSettings by rememberUpdatedState(controlSettings)
     val currentCalibratedDeg by rememberUpdatedState(calibratedAngleDeg)
+    val currentManualCalibDone by rememberUpdatedState(manualCalibDone)
     val currentSlots by rememberUpdatedState(slots)
     val currentActiveSlot by rememberUpdatedState(activeSlot)
     val currentControlsLocked by rememberUpdatedState(controlsLocked)
@@ -182,10 +184,13 @@ fun TiltControlsOverlay(
             val remappedMatrix = FloatArray(9)
             val orientation = FloatArray(3)
 
-            var autoCalibCount = 0
-            var autoCalibSum = 0f
-            var smoothedAngle = 0f
-            var smoothedSteer = 0f
+            var autoCalibLocked = false
+            var steadyCount = 0
+            var steadySum = 0f
+            var steadyMin = 0f
+            var steadyMax = 0f
+            var filteredAngle = 0f
+            var filterPrimed = false
             var lastEventNs = 0L
 
             val listener = object : SensorEventListener {
@@ -206,7 +211,6 @@ fun TiltControlsOverlay(
                         // Project onto screen horizontal/up axes for exact steering-wheel roll regardless of pitch
                         when (rotation) {
                             Surface.ROTATION_90 -> {
-                                // Top edge points LEFT; tilt LEFT lowers top edge (gzY < 0) -> positive steer
                                 (-atan2(gzY.toDouble(), kotlin.math.hypot(gzX.toDouble(), gzZ.toDouble())) * 180.0 / PI).toFloat()
                             }
                             Surface.ROTATION_270 -> {
@@ -235,54 +239,81 @@ fun TiltControlsOverlay(
                         }
                     }
 
-                    // Keep angle bounded safely and ignore impossible sensor glitches
                     if (!angleDeg.isFinite()) return
-                    val clampedRaw = angleDeg.coerceIn(-75f, 75f)
+                    val clampedRaw = angleDeg.coerceIn(-70f, 70f)
                     rawAngleDeg = clampedRaw
 
-                    // Gentle auto-calibration on first 10 samples (~150ms) so holding naturally starts centered
-                    if (autoCalibCount < 10 && abs(clampedRaw) < 22f) {
-                        autoCalibSum += clampedRaw
-                        autoCalibCount++
-                        if (autoCalibCount == 10) {
-                            calibratedAngleDeg = (autoCalibSum / 10f).coerceIn(-18f, 18f)
+                    val dt = if (lastEventNs == 0L) 0.016f
+                    else ((event.timestamp - lastEventNs) / 1_000_000_000f).coerceIn(0.002f, 0.06f)
+                    lastEventNs = event.timestamp
+
+                    // Steady-window auto-calibration: only lock baseline once the player holds the phone steady (< 1.6° spread)
+                    if (!autoCalibLocked && !currentManualCalibDone && abs(clampedRaw) < 18f) {
+                        if (steadyCount == 0) {
+                            steadyMin = clampedRaw
+                            steadyMax = clampedRaw
+                            steadySum = clampedRaw
+                            steadyCount = 1
+                        } else {
+                            val nextMin = minOf(steadyMin, clampedRaw)
+                            val nextMax = maxOf(steadyMax, clampedRaw)
+                            if (nextMax - nextMin <= 1.6f) {
+                                steadyMin = nextMin
+                                steadyMax = nextMax
+                                steadySum += clampedRaw
+                                steadyCount++
+                                if (steadyCount >= 12) {
+                                    calibratedAngleDeg = (steadySum / steadyCount).coerceIn(-16f, 16f)
+                                    autoCalibLocked = true
+                                }
+                            } else {
+                                // Restart window from latest sample if player was still settling grip
+                                steadyMin = clampedRaw
+                                steadyMax = clampedRaw
+                                steadySum = clampedRaw
+                                steadyCount = 1
+                            }
                         }
                     }
 
-                    val dt = if (lastEventNs == 0L) 0.016f
-                    else ((event.timestamp - lastEventNs) / 1_000_000_000f).coerceIn(0.004f, 0.08f)
-                    lastEventNs = event.timestamp
-
-                    // Adaptive angle filter: faster when making deliberate turns, rock-solid when steady
-                    val angleDelta = abs(clampedRaw - smoothedAngle)
-                    val angleAlpha = if (angleDelta > 6f) 0.55f else if (angleDelta > 2f) 0.34f else 0.22f
-                    smoothedAngle += (clampedRaw - smoothedAngle) * angleAlpha
-
-                    val cfg = currentSettings
-                    val centeredDeg = smoothedAngle - currentCalibratedDeg
-                    val invDeg = if (cfg.tiltInvert) -centeredDeg else centeredDeg
-
-                    // Comfortable full-lock angle (~28° at 1.0x sensitivity, tighter with higher sensitivity)
-                    val fullLockDeg = (28f / cfg.tiltSensitivity.coerceIn(0.45f, 2.5f)).coerceIn(11f, 52f)
-                    val norm = (invDeg / fullLockDeg).coerceIn(-1.25f, 1.25f)
-
-                    val dz = (cfg.tiltDeadzone.coerceIn(0f, 0.24f)).coerceAtLeast(0.025f)
-                    val mag = abs(norm)
-                    val curved = if (mag <= dz) {
-                        0f
+                    // Single dt-normalized adaptive low-pass filter (no rubbery multi-stage lag cascade!)
+                    val isAccelOnly = event.sensor.type == Sensor.TYPE_ACCELEROMETER
+                    if (!filterPrimed) {
+                        filteredAngle = clampedRaw
+                        filterPrimed = true
                     } else {
-                        val u = ((mag - dz) / (1f - dz).coerceAtLeast(0.15f)).coerceIn(0f, 1f)
-                        // Progressive motorsport curve: silky small corrections, confident cornering lock
-                        val shaped = u.toDouble().pow(1.42).toFloat()
-                        if (norm > 0f) shaped else -shaped
+                        val delta = abs(clampedRaw - filteredAngle)
+                        // Fast response on deliberate turns, calmer filtering near straight-line hold
+                        val tau = when {
+                            isAccelOnly && delta < 1.8f -> 0.078f
+                            isAccelOnly && delta < 5.5f -> 0.044f
+                            isAccelOnly -> 0.022f
+                            delta < 1.2f -> 0.046f
+                            delta < 4.5f -> 0.028f
+                            else -> 0.014f
+                        }
+                        val alpha = (1f - kotlin.math.exp((-dt / tau).toDouble()).toFloat()).coerceIn(0.08f, 0.92f)
+                        filteredAngle += (clampedRaw - filteredAngle) * alpha
                     }
 
-                    // Snappy low-latency output smoothing with gentle rate limiting to stop snap/oscillation
-                    val maxRatePerSec = 7.5f
-                    val step = (curved - smoothedSteer).coerceIn(-maxRatePerSec * dt, maxRatePerSec * dt)
-                    val targetBlend = smoothedSteer + step
-                    smoothedSteer = smoothedSteer * 0.32f + targetBlend * 0.68f
-                    val out = if (abs(smoothedSteer) < 0.014f) 0f else smoothedSteer.coerceIn(-1f, 1f)
+                    val cfg = currentSettings
+                    val centeredDeg = filteredAngle - currentCalibratedDeg
+                    val invDeg = if (cfg.tiltInvert) -centeredDeg else centeredDeg
+
+                    // Crisp, comfortable full-lock angle (~21° at 1.0x sensitivity)
+                    val fullLockDeg = (21f / cfg.tiltSensitivity.coerceIn(0.45f, 2.5f)).coerceIn(9f, 44f)
+                    val norm = (invDeg / fullLockDeg).coerceIn(-1.2f, 1.2f)
+
+                    val dz = cfg.tiltDeadzone.coerceIn(0f, 0.22f).coerceAtLeast(0.018f)
+                    val mag = abs(norm)
+                    val out = if (mag <= dz) {
+                        0f
+                    } else {
+                        val u = ((mag - dz) / (1f - dz).coerceAtLeast(0.18f)).coerceIn(0f, 1f)
+                        // Responsive progressive curve: accurate center, direct turn-in without dead feel
+                        val shaped = u.toDouble().pow(1.18).toFloat()
+                        (if (norm > 0f) shaped else -shaped).coerceIn(-1f, 1f)
+                    }
 
                     // Suppress unused-variable warning if orientation remap isn't needed on gravity path
                     @Suppress("UNUSED_VARIABLE")
@@ -784,6 +815,7 @@ fun TiltControlsOverlay(
                             .pointerInput(Unit) {
                                 detectTapGestures {
                                     calibratedAngleDeg = rawAngleDeg.coerceIn(-35f, 35f)
+                                    manualCalibDone = true
                                     onCalibrateHaptic()
                                 }
                             }

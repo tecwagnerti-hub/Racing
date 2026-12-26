@@ -643,6 +643,7 @@ class AudioSynthesizer(private val appContext: Context? = null) {
             EngineArchitecture.I4_TURBO_STREET -> sfxEngine1 to 0.90f
             EngineArchitecture.I5_QUATTRO_TURBO -> sfxEngineI5Quattro to 0.84f
             EngineArchitecture.I6_JDM_TWIN_TURBO -> sfxEngineI6Jdm to 0.86f
+            EngineArchitecture.V6_EXECUTIVE -> sfxEngineI6Jdm to 0.80f
             EngineArchitecture.V6_VTEC_HIGH_REV -> sfxEngineV6Vtec to 0.86f
             EngineArchitecture.V8_EXOTIC_EURO -> sfxEngineV8Euro to 0.84f
             EngineArchitecture.V8_FLATPLANE_DTM -> sfxEngineV8Dtm to 0.88f
@@ -728,7 +729,7 @@ class AudioSynthesizer(private val appContext: Context? = null) {
             EngineArchitecture.I4_ECONOMY, EngineArchitecture.BOXER_AIRCOOLED -> 1.12f
             EngineArchitecture.V8_CLASSIC_MUSCLE, EngineArchitecture.V8_TRUCK_SUV -> 1.10f
             EngineArchitecture.I4_TURBO_STREET, EngineArchitecture.BOXER_TURBO_RALLY, EngineArchitecture.I5_QUATTRO_TURBO -> 1.08f
-            EngineArchitecture.I6_JDM_TWIN_TURBO, EngineArchitecture.V8_EXOTIC_EURO, EngineArchitecture.V8_FLATPLANE_DTM, EngineArchitecture.FLAT6_GT3 -> 1.04f
+            EngineArchitecture.I6_JDM_TWIN_TURBO, EngineArchitecture.V6_EXECUTIVE, EngineArchitecture.V8_EXOTIC_EURO, EngineArchitecture.V8_FLATPLANE_DTM, EngineArchitecture.FLAT6_GT3 -> 1.04f
             EngineArchitecture.V6_VTEC_HIGH_REV, EngineArchitecture.V12_EXOTIC_SCREAM, EngineArchitecture.HYBRID_LMP1, EngineArchitecture.EV_HYPERCAR -> 0.96f
         }
         val loadBoost = if (thr > 0.12f) thr * 0.16f else -0.04f
@@ -736,7 +737,7 @@ class AudioSynthesizer(private val appContext: Context? = null) {
         val rpmSpan = when (profile.arch) {
             EngineArchitecture.V8_CLASSIC_MUSCLE, EngineArchitecture.V8_TRUCK_SUV -> 0.72f
             EngineArchitecture.I4_ECONOMY, EngineArchitecture.BOXER_AIRCOOLED -> 0.76f
-            EngineArchitecture.BOXER_TURBO_RALLY -> 0.84f
+            EngineArchitecture.BOXER_TURBO_RALLY, EngineArchitecture.V6_EXECUTIVE -> 0.84f
             EngineArchitecture.V6_VTEC_HIGH_REV, EngineArchitecture.FLAT6_GT3 -> 0.98f
             EngineArchitecture.V12_EXOTIC_SCREAM -> 1.06f
             else -> 0.90f

@@ -18,6 +18,7 @@ enum class EngineArchitecture {
     V8_CLASSIC_MUSCLE,  // Charger '70, Mustang '60, Camaro '69, Impala '64, Rat Rod '32 (deep cam lope)
     V8_TRUCK_SUV,       // Wrangler, Raptor, Range Rover SVR, Ranger Polícia (heavy torque rumble)
     I6_JDM_TWIN_TURBO,  // Nissan Skyline GT-R R34 (smooth silky RB26 howl + twin-turbo spool)
+    V6_EXECUTIVE,       // Chevrolet Omega CD V6 (deep, silky longitudinal V6 torque growl)
     V6_VTEC_HIGH_REV,   // Honda NSX (silky mid-RPM switching to sharp cam-lobe high-RPM scream)
     V8_EXOTIC_EURO,     // RS6 GT, Ferrari F40, Ford GT, Koenigsegg Agera R (muscular Euro V8)
     V8_FLATPLANE_DTM,   // BMW M3 E46 GTR, McLaren Senna (flat-plane race V8 + straight-cut gear whine)
@@ -97,6 +98,8 @@ object EngineSoundProfiles {
                 EngineArchitecture.V8_EXOTIC_EURO
             id.contains("audi-tts") || spec.bodyStyle == CarBodyStyle.AUDITTS ->
                 EngineArchitecture.I5_QUATTRO_TURBO
+            id.contains("omega") || spec.bodyStyle == CarBodyStyle.OMEGA_V6 ->
+                EngineArchitecture.V6_EXECUTIVE
             id.contains("nsx") || spec.bodyStyle == CarBodyStyle.NSX ->
                 EngineArchitecture.V6_VTEC_HIGH_REV
             id.contains("sakura") || id.contains("skyline") || spec.bodyStyle == CarBodyStyle.DRIFT ->
@@ -289,6 +292,23 @@ object EngineSoundProfiles {
                 shiftBarkGain = 0.38f,
                 brakeSquealChar = 1.12f,
                 windRushGain = 0.18f + p * 0.08f
+            )
+            EngineArchitecture.V6_EXECUTIVE -> EngineSoundProfile(
+                arch = arch, idleHz = 33f * jitter, maxHz = 186f * jitter,
+                subWeight = 0.44f, fundamentalWeight = 0.62f, harm2Weight = 0.42f,
+                harm3Weight = 0.36f, harm4Weight = 0.18f, noiseGrit = 0.16f,
+                driveAmount = 1.72f, baseCutoffHz = 310f, maxCutoffHz = 2150f,
+                exhaustResonance = 1.75f, exhaustFormantHz = 510f * jitter,
+                lopeFreqHz = 7.5f, lopeDepth = 0.12f,
+                turboWhistleGain = 0f, turboPitchMult = 1f,
+                hasBovFlutter = false, hasVtecCamSwitch = false, isElectric = false,
+                crackleOnShift = true, pitchJitter = jitter,
+                powerNorm = p, layerKind = EngineLayerKind.V8_RUMBLE,
+                layerGain = 0.24f,
+                exhaustPopGain = 0.24f,
+                shiftBarkGain = 0.32f,
+                brakeSquealChar = 0.96f,
+                windRushGain = 0.16f + p * 0.08f
             )
             EngineArchitecture.V6_VTEC_HIGH_REV -> EngineSoundProfile(
                 arch = arch, idleHz = 38f * jitter, maxHz = 215f * jitter,

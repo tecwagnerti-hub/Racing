@@ -1728,7 +1728,7 @@ object CarBodyParts {
                 )
             }
 
-            CarBodyStyle.PREMIO_BR, CarBodyStyle.VOYAGE, CarBodyStyle.SEDAN_BR -> {
+            CarBodyStyle.PREMIO_BR, CarBodyStyle.VOYAGE, CarBodyStyle.SEDAN_BR, CarBodyStyle.OMEGA_V6 -> {
                 BrazukaSedanGeometry.assemble(
                     spec, bodyParts, trimParts, headParts, tailParts, chromeParts, amberParts,
                     extraDecals, glassParts, clearLensParts

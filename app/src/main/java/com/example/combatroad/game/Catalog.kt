@@ -154,6 +154,9 @@ object Catalog {
         CarSpec("atlas-suv", "Range Rover Sport SVR", CarCategoryId.C, "SUV V8", CarBodyStyle.SUV,
             "O Colosso",
             hex("#1E293B"), hex("#090D16"), hex("#10B981"), gearCount = 8, stats = CarStats(64, 68, 72, 90), codename = "O Colosso"),
+        CarSpec("chevy-omega-v6", "Chevrolet Omega CD V6", CarCategoryId.C, "3.8 V6 RWD", CarBodyStyle.OMEGA_V6,
+            "O Executivo",
+            hex("#111827"), hex("#1E293B"), hex("#CBD5E1"), gearCount = 5, engineTorqueMult = 1.12f, stats = CarStats(64, 65, 76, 82), codename = "O Executivo"),
 
         // Classe B
         CarSpec("audi-tts", "Audi TTS Quattro", CarCategoryId.B, "AWD Turbo", CarBodyStyle.AUDITTS,
@@ -844,6 +847,13 @@ object Catalog {
             pal("preto-bass", "Preto Ninja", "#18181B", "#0F172A", "#38BDF8"),
             pal("prata-reflex", "Prata Reflex", "#CBD5E1", "#1E293B", "#94A3B8"),
             pal("azul-laguna-sav", "Azul Indigo", "#1D4ED8", "#0F172A", "#93C5FD")
+        ),
+        "chevy-omega-v6" to listOf(
+            pal("omega-preto", "Preto", "#111827", "#1E293B", "#CBD5E1"),
+            pal("omega-branco", "Branco", "#F8FAFC", "#1E293B", "#94A3B8"),
+            pal("omega-vermelho", "Vermelho", "#DC2626", "#18181B", "#E2E8F0"),
+            pal("omega-prata", "Prata", "#CBD5E1", "#1E293B", "#38BDF8"),
+            pal("omega-amarelo", "Amarelo", "#EAB308", "#18181B", "#F8FAFC")
         )
     )
 
