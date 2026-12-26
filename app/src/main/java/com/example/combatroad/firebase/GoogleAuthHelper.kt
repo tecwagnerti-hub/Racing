@@ -3,12 +3,16 @@ package com.example.combatroad.firebase
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import com.example.BuildConfig
 import com.example.R
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
@@ -18,6 +22,7 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.Co
 import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.CancellationException
@@ -26,11 +31,65 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import java.security.MessageDigest
 
 tailrec fun Context?.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
+}
+
+@Suppress("DEPRECATION")
+fun getAppSigningSha1(context: Context): String? = runCatching {
+    val pm = context.packageManager
+    val pkg = context.packageName
+    val certBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        val info = pm.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES)
+        val signingInfo = info.signingInfo ?: return@runCatching null
+        val signers = if (signingInfo.hasMultipleSigners()) {
+            signingInfo.apkContentsSigners
+        } else {
+            signingInfo.signingCertificateHistory
+        }
+        signers?.firstOrNull()?.toByteArray()
+    } else {
+        val info = pm.getPackageInfo(pkg, PackageManager.GET_SIGNATURES)
+        info.signatures?.firstOrNull()?.toByteArray()
+    } ?: return@runCatching null
+
+    val digest = MessageDigest.getInstance("SHA-1").digest(certBytes)
+    digest.joinToString(":") { "%02X".format(it) }
+}.getOrNull()
+
+private fun formatGoogleSignInHint(rawDetail: String, sha1: String?): String {
+    val lower = rawDetail.lowercase()
+    val looksLikeShaOrOauth =
+        "28444" in lower ||
+            "developer console" in lower ||
+            "reauth" in lower ||
+            "[16]" in lower ||
+            "16:" in lower ||
+            "sha" in lower ||
+            "developer_error" in lower ||
+            "api_exception: 10" in lower ||
+            "status code: 10" in lower
+    val hint = if (looksLikeShaOrOauth) {
+        "Possível diferença de assinatura SHA-1 entre este APK e o Firebase."
+    } else {
+        null
+    }
+    return buildString {
+        if (hint != null) {
+            append(hint)
+            append("\n")
+        }
+        append("Detalhe: ")
+        append(rawDetail.ifBlank { "sem mensagem do Google Play Services" })
+        if (!sha1.isNullOrBlank()) {
+            append("\nSHA-1 do APK: ")
+            append(sha1)
+        }
+    }
 }
 
 fun firebaseUnavailableReason(context: Context): String? {
@@ -120,7 +179,7 @@ fun onGoogleSignInClicked(
     onAuthSuccess: () -> Unit,
     onAuthError: (String) -> Unit,
     scope: CoroutineScope,
-    onAuthCancelled: () -> Unit = {}
+    onAuthCancelled: (String?) -> Unit = {}
 ) {
     val auth = safeFirebaseAuth(context) ?: run {
         onAuthError("Login com Google indisponível neste build (modo offline).")
@@ -140,30 +199,75 @@ fun onGoogleSignInClicked(
         onAuthError("Configuração do Google Sign-In ausente (google-services.json).")
         return
     }
+    val sha1 = getAppSigningSha1(context)
     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
     val request = GetCredentialRequest.Builder()
         .addCredentialOption(signInOption)
         .build()
     scope.launch {
-        try {
+        val idToken = try {
             val cred = credentialManager.getCredential(activity, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-                val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-                auth.signInWithCredential(
-                    GoogleAuthProvider.getCredential(token, null)
-                ).await()
-                onAuthSuccess()
+                GoogleIdTokenCredential.createFrom(cred.data).idToken
             } else {
-                onAuthError("Tipo de credencial inesperado.")
+                onAuthError(
+                    "Tipo de credencial inesperado (${cred.type})." +
+                        (sha1?.let { "\nSHA-1 do APK: $it" } ?: "")
+                )
+                return@launch
             }
         } catch (e: GetCredentialCancellationException) {
-            Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
-            onAuthCancelled()
+            val rawMsg = e.errorMessage?.toString() ?: e.message.orEmpty()
+            Log.w("Auth", "Google Sign-In flow cancelled or dismissed: type=${e.type}, msg=$rawMsg, sha1=$sha1", e)
+            val detail = formatGoogleSignInHint("[cancelado] ${e.type}: $rawMsg", sha1)
+            onAuthCancelled("O login Google foi cancelado ou recusado pelo aparelho.\n$detail")
+            return@launch
+        } catch (e: NoCredentialException) {
+            val rawMsg = e.errorMessage?.toString() ?: e.message.orEmpty()
+            Log.e("Auth", "Google Sign-In no credential: type=${e.type}, msg=$rawMsg, sha1=$sha1", e)
+            onAuthError(
+                "Nenhuma conta Google disponível para este APK.\n" +
+                    formatGoogleSignInHint("${e.type}: $rawMsg", sha1)
+            )
+            return@launch
+        } catch (e: GetCredentialException) {
+            val rawMsg = e.errorMessage?.toString() ?: e.message.orEmpty()
+            Log.e("Auth", "Google Sign-In credential error: type=${e.type}, msg=$rawMsg, sha1=$sha1", e)
+            onAuthError(
+                "Falha ao obter credencial do Google.\n" +
+                    formatGoogleSignInHint("${e.type}: $rawMsg", sha1)
+            )
+            return@launch
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e("Auth", "Google Sign-In failed", e)
-            onAuthError(e.localizedMessage ?: "Falha ao entrar com o Google.")
+            Log.e("Auth", "Google Sign-In unexpected picker error, sha1=$sha1", e)
+            onAuthError(
+                "Falha inesperada ao abrir o login Google.\n" +
+                    formatGoogleSignInHint(e.localizedMessage ?: e::class.java.simpleName, sha1)
+            )
+            return@launch
+        }
+
+        try {
+            auth.signInWithCredential(
+                GoogleAuthProvider.getCredential(idToken, null)
+            ).await()
+            onAuthSuccess()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: FirebaseAuthException) {
+            Log.e("Auth", "Firebase Auth rejected Google credential: code=${e.errorCode}, msg=${e.message}, sha1=$sha1", e)
+            onAuthError(
+                "O Firebase recusou o login Google.\n" +
+                    formatGoogleSignInHint("[${e.errorCode}] ${e.localizedMessage ?: e.message.orEmpty()}", sha1)
+            )
+        } catch (e: Exception) {
+            Log.e("Auth", "Firebase Auth failed after Google credential, sha1=$sha1", e)
+            onAuthError(
+                "Falha ao autenticar no Firebase.\n" +
+                    formatGoogleSignInHint(e.localizedMessage ?: e::class.java.simpleName, sha1)
+            )
         }
     }
 }

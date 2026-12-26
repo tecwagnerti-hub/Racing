@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -47,6 +48,7 @@ import com.example.combatroad.firebase.CloudSyncViewModel
 import com.example.combatroad.firebase.CloudTrackRecord
 import com.example.combatroad.firebase.CloudUiState
 import com.example.combatroad.firebase.firebaseUnavailableReason
+import com.example.combatroad.firebase.getAppSigningSha1
 import com.example.combatroad.firebase.onGoogleSignInClicked
 import com.example.combatroad.firebase.safeFirebaseAuth
 import com.example.combatroad.firebase.signOutGoogle
@@ -260,6 +262,7 @@ private fun CloudAuthGate(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
+    val appSha1 = remember(context) { getAppSigningSha1(context) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -278,8 +281,11 @@ private fun CloudAuthGate(
                 errorMessage = msg
             },
             scope = scope,
-            onAuthCancelled = {
+            onAuthCancelled = { reason ->
                 isLoading = false
+                if (!reason.isNullOrBlank()) {
+                    errorMessage = reason
+                }
             }
         )
     }
@@ -403,20 +409,33 @@ private fun CloudAuthGate(
                         )
                     }
                     errorMessage?.let { msg ->
-                        Text(
-                            text = msg,
-                            color = CombatColors.RoseAlert,
-                            fontFamily = InterFamily,
-                            fontSize = 10.5.sp,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(CombatColors.RoseAlert.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
-                                .border(1.dp, CombatColors.RoseAlert.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
-                        )
+                        SelectionContainer {
+                            Text(
+                                text = msg,
+                                color = CombatColors.RoseAlert,
+                                fontFamily = InterFamily,
+                                fontSize = 10.sp,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(CombatColors.RoseAlert.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
+                                    .border(1.dp, CombatColors.RoseAlert.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
                     }
                     signInButton(Modifier.fillMaxWidth().height(48.dp))
+                    appSha1?.let { sha ->
+                        Text(
+                            text = "SHA-1: $sha",
+                            color = CombatColors.SlateMuted.copy(alpha = 0.65f),
+                            fontFamily = InterFamily,
+                            fontSize = 8.5.sp,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         } else {
@@ -483,23 +502,36 @@ private fun CloudAuthGate(
 
                 errorMessage?.let { msg ->
                     Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = msg,
-                        color = CombatColors.RoseAlert,
-                        fontFamily = InterFamily,
-                        fontSize = 11.sp,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .widthIn(max = 460.dp)
-                            .background(CombatColors.RoseAlert.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
-                            .border(1.dp, CombatColors.RoseAlert.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                    )
+                    SelectionContainer {
+                        Text(
+                            text = msg,
+                            color = CombatColors.RoseAlert,
+                            fontFamily = InterFamily,
+                            fontSize = 10.5.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .widthIn(max = 460.dp)
+                                .background(CombatColors.RoseAlert.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
+                                .border(1.dp, CombatColors.RoseAlert.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
+                    }
                 }
 
                 Spacer(Modifier.height(18.dp))
 
                 signInButton(Modifier.height(48.dp))
+
+                appSha1?.let { sha ->
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = "SHA-1 do APK: $sha",
+                        color = CombatColors.SlateMuted.copy(alpha = 0.65f),
+                        fontFamily = InterFamily,
+                        fontSize = 9.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
         }
     }
