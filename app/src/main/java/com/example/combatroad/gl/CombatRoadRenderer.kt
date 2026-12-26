@@ -23,6 +23,7 @@ class CombatRoadRenderer(
     private lateinit var skyShader: ShaderProgram
     private var quadShader: ShaderProgram? = null
     private var presentShader: ShaderProgram? = null
+    private var shadowShader: ShaderProgram? = null
 
     private lateinit var textures: TextureManager
     private lateinit var carBuilder: CarBuilder
@@ -31,6 +32,9 @@ class CombatRoadRenderer(
     private var mirrorFbo: FrameBufferObject? = null
     private var mirrorFboW = 0
     private var mirrorFboH = 0
+    private var shadowMap: ShadowMap? = null
+    private var shadowMapSize = 0
+    private var shadowPassActive = false
     private var sceneTarget: SceneRenderTarget? = null
     private var screenQuad: ScreenQuad? = null
     private var snapshotFbo: FrameBufferObject? = null
@@ -69,6 +73,9 @@ class CombatRoadRenderer(
     private val scratchShowcaseRacers = HashMap<String, RacerState>(8)
     private val scratchLightDists = FloatArray(6)
     private val scratchLightPtrs = arrayOfNulls<FloatArray>(6)
+    private val scratchLightProj = FloatArray(16)
+    private val scratchLightView = FloatArray(16)
+    private val scratchLightVp = FloatArray(16)
 
     fun requestTrackMeshesRebuild(spec: TrackSpec, track: BuiltTrack) {
         pendingTrackRebuild = spec to track
@@ -103,9 +110,13 @@ class CombatRoadRenderer(
         initStage = 0
         quadShader = null
         presentShader = null
+        shadowShader = null
         mirrorFbo = null
         mirrorFboW = 0
         mirrorFboH = 0
+        shadowMap = null
+        shadowMapSize = 0
+        shadowPassActive = false
         sceneTarget = null
         screenQuad = null
         snapshotFbo = null
@@ -142,6 +153,7 @@ class CombatRoadRenderer(
                     unlitShader = ShaderProgram(Shaders.UNLIT_VERTEX, Shaders.UNLIT_FRAGMENT, "Unlit")
                     skyShader = ShaderProgram(Shaders.SKY_VERTEX, Shaders.SKY_FRAGMENT, "Sky")
                     presentShader = ShaderProgram(Shaders.PRESENT_VERTEX, Shaders.PRESENT_FRAGMENT, "Present")
+                    shadowShader = ShaderProgram(Shaders.SHADOW_VERTEX, Shaders.SHADOW_FRAGMENT, "Shadow")
                     textures = TextureManager()
                     val q = graphicsSettings.quality
                     textures.applyQuality(q.anisotropyCap, q.trilinearMips)
@@ -193,6 +205,10 @@ class CombatRoadRenderer(
             mirrorFbo = null
             mirrorFboW = 0
             mirrorFboH = 0
+            shadowMap?.dispose()
+            shadowMap = null
+            shadowMapSize = 0
+            shadowPassActive = false
             carBuilder.clearTemplateCache()
         }
 
@@ -270,6 +286,16 @@ class CombatRoadRenderer(
                     GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
                     fbo.unbind(screenWidth, screenHeight)
                 }
+            }
+        }
+
+        // Render real-time directional sun shadow map BEFORE binding sceneTarget
+        shadowPassActive = false
+        if (!engine.showcaseMode && quality.shadowMapSize > 0 && trackMeshes != null) {
+            val shadowFocusRacer = p0 ?: engine.racers.firstOrNull { it.isPlayer }
+            if (shadowFocusRacer != null) {
+                val env = engine.getEnvironmentLighting(shadowFocusRacer)
+                shadowPassActive = renderShadowPass(shadowFocusRacer, env, quality)
             }
         }
 
@@ -653,6 +679,118 @@ class CombatRoadRenderer(
         return FrameBufferObject(reqW, reqH).also { mirrorFbo = it }
     }
 
+    private fun ensureShadowMap(reqSize: Int): ShadowMap {
+        val existing = shadowMap
+        if (existing != null && shadowMapSize == reqSize && existing.valid) return existing
+        existing?.dispose()
+        shadowMapSize = reqSize
+        return ShadowMap(reqSize).also { shadowMap = it }
+    }
+
+    private fun renderShadowPass(
+        focusRacer: RacerState,
+        env: EnvironmentLighting,
+        quality: GraphicsQuality
+    ): Boolean {
+        val sShader = shadowShader ?: return false
+        val tm = trackMeshes ?: return false
+        val mapSize = quality.shadowMapSize
+        if (mapSize <= 0) return false
+        val sm = ensureShadowMap(mapSize)
+        if (!sm.valid) return false
+
+        val halfExtent = when (quality) {
+            GraphicsQuality.ULTRA -> 50f
+            GraphicsQuality.HIGH -> 43f
+            else -> 36f
+        }
+        val forwardBias = if (engine.raceMode == RaceMode.SPLIT) 14f else 22f
+        val fwdX = if (focusRacer.useBasis3D) focusRacer.fwdX else sin(focusRacer.heading)
+        val fwdZ = if (focusRacer.useBasis3D) focusRacer.fwdZ else cos(focusRacer.heading)
+        val centerX = focusRacer.x + fwdX * forwardBias
+        val centerY = focusRacer.y
+        val centerZ = focusRacer.z + fwdZ * forwardBias
+
+        val sunLen = kotlin.math.sqrt(
+            env.sunDirX * env.sunDirX + env.sunDirY * env.sunDirY + env.sunDirZ * env.sunDirZ
+        ).coerceAtLeast(0.001f)
+        val lx = env.sunDirX / sunLen
+        val ly = (env.sunDirY / sunLen).coerceAtLeast(0.28f)
+        val lz = env.sunDirZ / sunLen
+        val lNorm = kotlin.math.sqrt(lx * lx + ly * ly + lz * lz).coerceAtLeast(0.001f)
+        val dlx = lx / lNorm; val dly = ly / lNorm; val dlz = lz / lNorm
+
+        val lightDist = halfExtent * 1.9f
+        Matrix.orthoM(scratchLightProj, 0, -halfExtent, halfExtent, -halfExtent, halfExtent, 1f, lightDist * 2.4f)
+        Matrix.setLookAtM(
+            scratchLightView, 0,
+            centerX + dlx * lightDist, centerY + dly * lightDist, centerZ + dlz * lightDist,
+            centerX, centerY, centerZ,
+            0f, 1f, 0f
+        )
+        Matrix.multiplyMM(scratchLightVp, 0, scratchLightProj, 0, scratchLightView, 0)
+
+        // Texel-snap the projection origin to eliminate shadow edge shimmering while driving
+        val tx = scratchLightVp[12]
+        val ty = scratchLightVp[13]
+        val halfTex = mapSize * 0.5f
+        val snapX = kotlin.math.round(tx * halfTex) / halfTex
+        val snapY = kotlin.math.round(ty * halfTex) / halfTex
+        scratchLightVp[12] = snapX
+        scratchLightVp[13] = snapY
+
+        sm.bind()
+        sShader.use()
+        GLES30.glEnable(GLES30.GL_CULL_FACE)
+        GLES30.glCullFace(GLES30.GL_BACK)
+        GLES30.glEnable(GLES30.GL_POLYGON_OFFSET_FILL)
+        GLES30.glPolygonOffset(2.2f, 3.5f)
+
+        val shadowRadius = halfExtent * 1.45f
+        val shadowRadiusSq = shadowRadius * shadowRadius
+        trackBuilder.drawTrackShadows(
+            sShader, tm, scratchLightVp,
+            centerX, centerZ, shadowRadius,
+            brokenObstacles = engine.brokenObstacleIndices,
+            brokenSigns = engine.brokenSignIndices
+        )
+
+        val racers = engine.racers
+        for (i in 0 until racers.size) {
+            val r = racers[i]
+            val dx = r.x - centerX; val dz = r.z - centerZ
+            if (dx * dx + dz * dz > shadowRadiusSq) continue
+            carBuilder.drawCarShadow(sShader, r, scratchLightVp)
+        }
+        val traffic = engine.trafficCars
+        for (i in 0 until traffic.size) {
+            val tc = traffic[i]
+            val dx = tc.x - centerX; val dz = tc.z - centerZ
+            if (dx * dx + dz * dz > shadowRadiusSq) continue
+            val fake = scratchTrafficRacers.getOrPut(tc.id) {
+                RacerState(
+                    id = "tc_${tc.id}",
+                    name = "",
+                    isPlayer = false,
+                    carSpec = tc.spec,
+                    colorHex = tc.colorHex
+                )
+            }
+            fake.x = tc.x; fake.y = tc.y; fake.z = tc.z
+            fake.heading = tc.heading
+            fake.bumpTiltZ = tc.bumpTiltZ
+            fake.bumpPitchX = tc.bumpPitchX
+            fake.rolloverAngleZ = tc.rolloverAngleZ
+            fake.rolloverAngleX = tc.rolloverAngleX
+            carBuilder.drawCarShadow(sShader, fake, scratchLightVp)
+        }
+
+        GLES30.glDisable(GLES30.GL_POLYGON_OFFSET_FILL)
+        sm.unbind()
+        GLES30.glViewport(0, 0, screenWidth, screenHeight)
+        return true
+    }
+
     private fun blitMirrorOverlay(rect: ScreenRectPx) {
         val fbo = mirrorFbo ?: return
         val qShader = quadShader ?: ShaderProgram(Shaders.QUAD_VERTEX, Shaders.QUAD_FRAGMENT, "Quad").also { quadShader = it }
@@ -693,6 +831,8 @@ class CombatRoadRenderer(
         litShader.setVec3Color("uSunColor", env.sunColorHex, env.sunIntensity)
         litShader.setVec3Color("uHemiSkyColor", env.hemiSkyHex)
         litShader.setVec3Color("uHemiGroundColor", env.hemiGroundHex)
+        litShader.setVec3Color("uSkyTopColor", env.skyTopHex)
+        litShader.setVec3Color("uSkyHorizonColor", env.skyHorizonHex)
         litShader.setFloat("uAmbientIntensity", env.ambientIntensity)
         litShader.setVec3("uCameraPos", cam.posX, cam.posY, cam.posZ)
         litShader.setVec3Color("uFogColor", env.fogHex)
@@ -700,6 +840,37 @@ class CombatRoadRenderer(
         litShader.setFloat("uFogFar", env.fogFar)
         litShader.setFloat("uFogExpDensity", env.fogExpDensity)
         litShader.setInt("uDetailedLighting", if (quality.detailedLighting) 1 else 0)
+        litShader.setFloat("uCarPaintBoost", 0f)
+
+        val wetness = if (engine.showcaseMode) {
+            0f
+        } else {
+            when {
+                engine.currentWeather == WeatherType.RAIN || engine.currentWeather == WeatherType.STORM -> 0.80f
+                engine.currentTrackSpec.theme == TrackTheme.NEON || engine.currentTrackSpec.theme == TrackTheme.CYBERPUNK -> 0.58f
+                env.nightFactor > 0.5f -> 0.36f
+                engine.currentTrackSpec.theme == TrackTheme.FARM -> 0.18f
+                else -> 0.14f
+            }
+        }
+        litShader.setFloat("uWetness", wetness)
+
+        val sm = shadowMap
+        if (shadowPassActive && !engine.showcaseMode && sm != null && sm.valid) {
+            litShader.setInt("uShadowEnabled", 1)
+            litShader.setMat4("uLightSpaceMatrix", scratchLightVp)
+            litShader.setFloat("uShadowTexelSize", 1f / sm.size.toFloat())
+            val shStrength = (0.68f - env.nightFactor * 0.24f - (if (engine.currentWeather == WeatherType.STORM) 0.18f else 0f))
+                .coerceIn(0.28f, 0.72f)
+            litShader.setFloat("uShadowStrength", shStrength)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, sm.depthTextureId)
+            litShader.setInt("uShadowMap", 1)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        } else {
+            litShader.setInt("uShadowEnabled", 0)
+            litShader.setFloat("uShadowStrength", 0f)
+        }
 
         val pLight = activePlayer ?: if (engine.raceMode == RaceMode.LAN) {
             engine.racers.firstOrNull { it.playerIndex == engine.localPlayerIndex && !it.isPolice }
@@ -870,7 +1041,13 @@ class CombatRoadRenderer(
                 litShader.setVec3Color("uSunColor", 0xFFFFF8EC.toInt(), 1.38f)
                 litShader.setVec3Color("uHemiSkyColor", 0xFFB8D4F8.toInt())
                 litShader.setVec3Color("uHemiGroundColor", 0xFF283244.toInt())
+                litShader.setVec3Color("uSkyTopColor", 0xFF0A1424.toInt())
+                litShader.setVec3Color("uSkyHorizonColor", 0xFF1F2F48.toInt())
                 litShader.setFloat("uAmbientIntensity", 0.78f)
+                litShader.setFloat("uWetness", 0f)
+                litShader.setInt("uShadowEnabled", 0)
+                litShader.setFloat("uShadowStrength", 0f)
+                litShader.setFloat("uCarPaintBoost", 0f)
                 litShader.setVec3("uCameraPos", camX, camY, camZ)
                 litShader.setVec3Color("uFogColor", 0xFF0A1221.toInt())
                 litShader.setFloat("uFogNear", 400f)

@@ -294,3 +294,77 @@ class SceneRenderTarget {
     }
 }
 
+/**
+ * Depth-only offscreen shadow map for real-time directional sun shadows (OpenGL ES 3.0).
+ * Uses GL_TEXTURE_COMPARE_MODE = NONE so shaders can run fast manual PCF filtering
+ * reliably across Adreno, Mali, PowerVR, and emulator GPUs.
+ */
+class ShadowMap(val size: Int) {
+    val fboId: Int
+    val depthTextureId: Int
+    val valid: Boolean
+
+    init {
+        val fbos = IntArray(1)
+        val texs = IntArray(1)
+        GLES30.glGenFramebuffers(1, fbos, 0)
+        GLES30.glGenTextures(1, texs, 0)
+        fboId = fbos[0]
+        depthTextureId = texs[0]
+
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, depthTextureId)
+        GLES30.glTexImage2D(
+            GLES30.GL_TEXTURE_2D, 0, GLES30.GL_DEPTH_COMPONENT24,
+            size, size, 0, GLES30.GL_DEPTH_COMPONENT, GLES30.GL_UNSIGNED_INT, null
+        )
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_NEAREST)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_NEAREST)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_COMPARE_MODE, GLES30.GL_NONE)
+
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fboId)
+        GLES30.glFramebufferTexture2D(
+            GLES30.GL_FRAMEBUFFER, GLES30.GL_DEPTH_ATTACHMENT,
+            GLES30.GL_TEXTURE_2D, depthTextureId, 0
+        )
+        GLES30.glDrawBuffers(1, intArrayOf(GLES30.GL_NONE), 0)
+        GLES30.glReadBuffer(GLES30.GL_NONE)
+
+        var complete = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER) == GLES30.GL_FRAMEBUFFER_COMPLETE
+        if (!complete) {
+            // Fallback to 16-bit depth for older/stricter mobile GPUs
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, depthTextureId)
+            GLES30.glTexImage2D(
+                GLES30.GL_TEXTURE_2D, 0, GLES30.GL_DEPTH_COMPONENT16,
+                size, size, 0, GLES30.GL_DEPTH_COMPONENT, GLES30.GL_UNSIGNED_SHORT, null
+            )
+            GLES30.glFramebufferTexture2D(
+                GLES30.GL_FRAMEBUFFER, GLES30.GL_DEPTH_ATTACHMENT,
+                GLES30.GL_TEXTURE_2D, depthTextureId, 0
+            )
+            complete = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER) == GLES30.GL_FRAMEBUFFER_COMPLETE
+        }
+        valid = complete
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+    }
+
+    fun bind() {
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fboId)
+        GLES30.glViewport(0, 0, size, size)
+        GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
+        GLES30.glColorMask(false, false, false, false)
+        GLES30.glDepthMask(true)
+        GLES30.glClear(GLES30.GL_DEPTH_BUFFER_BIT)
+    }
+
+    fun unbind() {
+        GLES30.glColorMask(true, true, true, true)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+    }
+
+    fun dispose() {
+        GLES30.glDeleteFramebuffers(1, intArrayOf(fboId), 0)
+        GLES30.glDeleteTextures(1, intArrayOf(depthTextureId), 0)
+    }
+}

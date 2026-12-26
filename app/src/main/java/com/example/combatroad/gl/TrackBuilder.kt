@@ -1030,7 +1030,7 @@ class TrackBuilder(private val textures: TextureManager) {
             lit, studioFloorMesh, id, viewProj,
             useTexture = true, useVertexColor = false,
             uvScaleX = 7f, uvScaleY = 7f,
-            roughness = 0.28f, metalness = 0.22f
+            roughness = 0.20f, metalness = 0.34f
         )
 
         // Textured upper architectural steel wall panels
@@ -1123,7 +1123,7 @@ class TrackBuilder(private val textures: TextureManager) {
         }
         for (wp in meshes.waterPatches) {
             if (!hasCamFilter || isVisible(wp.cx, wp.cy, wp.cz, wp.radius, camX, camY, camZ, fwdX, fwdY, fwdZ, maxDrawDist)) {
-                drawLit(lit, wp.mesh, id, viewProj, roughness = 0.14f, metalness = 0.55f)
+                drawLit(lit, wp.mesh, id, viewProj, roughness = 0.06f, metalness = 0.85f)
             }
         }
 
@@ -1143,7 +1143,7 @@ class TrackBuilder(private val textures: TextureManager) {
                 lit, rc.roadMesh, id, viewProj,
                 useTexture = true, useVertexColor = false,
                 baseR = if (isFarm) 1f else rr, baseG = if (isFarm) 1f else rg, baseB = if (isFarm) 1f else rb,
-                roughness = if (isFarm) 0.90f else 0.68f, metalness = if (isFarm) 0.04f else 0.10f
+                roughness = if (isFarm) 0.90f else 0.56f, metalness = if (isFarm) 0.04f else 0.14f
             )
 
             rc.gravelRoadMesh?.let { gm ->
@@ -1152,7 +1152,7 @@ class TrackBuilder(private val textures: TextureManager) {
             }
             rc.mudRoadMesh?.let { mm ->
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures.mudPuddleTexId)
-                drawLit(lit, mm, id, viewProj, useTexture = true, useVertexColor = false, roughness = 0.18f, metalness = 0.36f)
+                drawLit(lit, mm, id, viewProj, useTexture = true, useVertexColor = false, roughness = 0.08f, metalness = 0.72f)
             }
 
             if (!isFarm) {
@@ -1173,7 +1173,7 @@ class TrackBuilder(private val textures: TextureManager) {
             sc.emissiveMesh?.let { drawLit(lit, it, id, viewProj, emissiveX = 0.95f, emissiveY = 0.88f, emissiveZ = 1.0f) }
             sc.buildingMesh?.let { bm ->
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures.buildingFacadeTexId)
-                drawLit(lit, bm, id, viewProj, useTexture = true, useVertexColor = false, uvScaleX = 2f, uvScaleY = 3f, roughness = 0.42f, metalness = 0.35f)
+                drawLit(lit, bm, id, viewProj, useTexture = true, useVertexColor = false, uvScaleX = 2f, uvScaleY = 3f, roughness = 0.28f, metalness = 0.50f)
             }
             sc.copacabanaMesh?.let { cm ->
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures.copacabanaTexId)
@@ -1365,6 +1365,57 @@ class TrackBuilder(private val textures: TextureManager) {
         GLES30.glEnable(GLES30.GL_CULL_FACE)
     }
 
+    fun drawTrackShadows(
+        shadowShader: ShaderProgram,
+        meshes: BuiltTrackMeshes,
+        lightViewProj: FloatArray,
+        centerX: Float,
+        centerZ: Float,
+        radius: Float,
+        brokenObstacles: Set<Int> = emptySet(),
+        brokenSigns: Set<Int> = emptySet()
+    ) {
+        val rSq = radius * radius
+        val id = scratchId
+        Matrix.multiplyMM(scratchMvp, 0, lightViewProj, 0, id, 0)
+        shadowShader.setMat4("uLightMvpMatrix", scratchMvp)
+
+        for (rc in meshes.roadChunks) {
+            val dx = rc.cx - centerX; val dz = rc.cz - centerZ
+            val lim = radius + rc.radius
+            if (dx * dx + dz * dz > lim * lim) continue
+            rc.structureMesh?.draw()
+        }
+        for (sc in meshes.sceneryChunks) {
+            if (sc.radius >= 2000f) continue
+            val dx = sc.cx - centerX; val dz = sc.cz - centerZ
+            val lim = radius + sc.radius
+            if (dx * dx + dz * dz > lim * lim) continue
+            sc.structMesh?.draw()
+            sc.buildingMesh?.draw()
+        }
+        for (od in meshes.obstacleDraws) {
+            if (od.index in brokenObstacles) continue
+            val dx = od.x - centerX; val dz = od.z - centerZ
+            if (dx * dx + dz * dz > rSq) continue
+            Matrix.multiplyMM(scratchMvp, 0, lightViewProj, 0, od.matrix, 0)
+            shadowShader.setMat4("uLightMvpMatrix", scratchMvp)
+            when (od.kind) {
+                RoadsideObstacleKind.ROCK -> rockObsMesh.draw()
+                RoadsideObstacleKind.BARRIER -> barrierObsMesh.draw()
+                RoadsideObstacleKind.PILLAR -> poleObsMesh.draw()
+            }
+        }
+        for (cd in meshes.chevronDraws) {
+            if (cd.index in brokenSigns) continue
+            val dx = cd.x - centerX; val dz = cd.z - centerZ
+            if (dx * dx + dz * dz > rSq) continue
+            Matrix.multiplyMM(scratchMvp, 0, lightViewProj, 0, cd.postMatrix, 0)
+            shadowShader.setMat4("uLightMvpMatrix", scratchMvp)
+            signPostMesh.draw()
+        }
+    }
+
     private fun drawLit(
         lit: ShaderProgram,
         mesh: Mesh,
@@ -1399,6 +1450,7 @@ class TrackBuilder(private val textures: TextureManager) {
         lit.setFloat("uMetalness", metalness)
         lit.setFloat("uHitFlash", 0f)
         lit.setFloat("uOpacity", 1f)
+        lit.setFloat("uCarPaintBoost", 0f)
         if (useTexture) lit.setInt("uTexture", 0)
         mesh.draw()
     }

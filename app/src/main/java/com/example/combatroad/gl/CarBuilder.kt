@@ -468,17 +468,19 @@ class CarBuilder(private val textures: TextureManager) {
             val shScaleX = (carWidth * 1.24f / 2.9f) * airExpand
             val shScaleZ = (carLength * 1.12f / 5.4f) * airExpand
             val shCenterZ = (tmpl.frontAxleZ + tmpl.rearAxleZ) * 0.5f
-            val sunShift = (0.28f + racer.airHeight * 0.14f) * sunShadowShift.coerceIn(0f, 1.2f)
+            val sunShift = (0.34f + racer.airHeight * 0.16f) * sunShadowShift.coerceIn(0f, 1.25f)
             val shWorldX = racer.x - sunDirX * sunShift
             val shWorldZ = racer.z - sunDirZ * sunShift
             val groundClearance = 0.036f
             if (racer.useBasis3D) {
+                val shiftRight = -(sunDirX * basisRx + sunDirZ * basisRz) * sunShift
+                val shiftFwd = -(sunDirX * basisFx + sunDirZ * basisFz) * sunShift
                 shMat[0] = basisRx; shMat[1] = basisRy; shMat[2] = basisRz; shMat[3] = 0f
                 shMat[4] = basisUx; shMat[5] = basisUy; shMat[6] = basisUz; shMat[7] = 0f
                 shMat[8] = basisFx; shMat[9] = basisFy; shMat[10] = basisFz; shMat[11] = 0f
-                shMat[12] = racer.x + basisUx * groundClearance
-                shMat[13] = racer.y + basisUy * groundClearance
-                shMat[14] = racer.z + basisUz * groundClearance
+                shMat[12] = racer.x + basisUx * groundClearance + basisRx * shiftRight + basisFx * shiftFwd
+                shMat[13] = racer.y + basisUy * groundClearance + basisRy * shiftRight + basisFy * shiftFwd
+                shMat[14] = racer.z + basisUz * groundClearance + basisRz * shiftRight + basisFz * shiftFwd
                 shMat[15] = 1f
                 if (shCenterZ != 0f) Matrix.translateM(shMat, 0, 0f, 0f, shCenterZ)
                 Matrix.scaleM(shMat, 0, shScaleX, 1f, shScaleZ)
@@ -497,7 +499,7 @@ class CarBuilder(private val textures: TextureManager) {
             unlit.setVec2("uUvScale", 1f, 1f)
             unlit.setInt("uUseTexture", 1)
             unlit.setInt("uUseVertexColor", 0)
-            val shAlpha = (0.76f * (1f - racer.airHeight * 0.18f)).coerceIn(0.08f, 0.78f)
+            val shAlpha = (0.84f * (1f - racer.airHeight * 0.16f)).coerceIn(0.10f, 0.86f)
             unlit.setVec4("uColor", 1f, 1f, 1f, shAlpha)
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures.shadowTexId)
@@ -568,17 +570,17 @@ class CarBuilder(private val textures: TextureManager) {
                     uvScaleX = 2.4f, uvScaleY = 2.4f
                 )
             } else {
-                drawLitMesh(lit, tmpl.bodyMesh, chassisMat, viewProj, roughness = 0.22f, metalness = 0.32f, hitFlash = hitFlash)
+                drawLitMesh(lit, tmpl.bodyMesh, chassisMat, viewProj, roughness = 0.14f, metalness = 0.42f, hitFlash = hitFlash, carPaintBoost = 1.0f)
                 drawLitMesh(lit, tmpl.trimMesh, chassisMat, viewProj, roughness = 0.86f, metalness = 0.04f, hitFlash = hitFlash)
             }
             tmpl.glassMesh?.let { gm ->
-                drawLitMesh(lit, gm, chassisMat, viewProj, roughness = 0.07f, metalness = 0.42f, hitFlash = hitFlash)
+                drawLitMesh(lit, gm, chassisMat, viewProj, roughness = 0.04f, metalness = 0.62f, hitFlash = hitFlash, carPaintBoost = 1.0f)
             }
             tmpl.chromeMesh?.let { cm ->
                 if (tmpl.isRatRod) {
-                    drawLitMesh(lit, cm, chassisMat, viewProj, roughness = 0.36f, metalness = 0.68f, hitFlash = hitFlash)
+                    drawLitMesh(lit, cm, chassisMat, viewProj, roughness = 0.34f, metalness = 0.72f, hitFlash = hitFlash, carPaintBoost = 0.35f)
                 } else {
-                    drawLitMesh(lit, cm, chassisMat, viewProj, roughness = 0.14f, metalness = 0.85f, hitFlash = hitFlash)
+                    drawLitMesh(lit, cm, chassisMat, viewProj, roughness = 0.09f, metalness = 0.92f, hitFlash = hitFlash, carPaintBoost = 1.0f)
                 }
             }
             val headGlow = max(if (isInTunnelOrNight) 2.55f else 0.58f, headlightFlash * 4.2f)
@@ -724,7 +726,8 @@ class CarBuilder(private val textures: TextureManager) {
                     drawLitMesh(
                         lit, activeRimMesh, wMat, viewProj,
                         useTexture = false, useVertexColor = true,
-                        roughness = 0.20f, metalness = 0.80f, hitFlash = hitFlash
+                        roughness = 0.16f, metalness = 0.88f, hitFlash = hitFlash,
+                        carPaintBoost = 0.78f
                     )
                 }
 
@@ -1115,6 +1118,54 @@ class CarBuilder(private val textures: TextureManager) {
         }
     }
 
+    fun drawCarShadow(
+        shadowShader: ShaderProgram,
+        racer: RacerState,
+        lightViewProj: FloatArray
+    ) {
+        val tmpl = getTemplate(racer.carSpec)
+        val modelMat = scratchModelMat
+        if (racer.useBasis3D) {
+            val fLen = sqrt(racer.fwdX * racer.fwdX + racer.fwdY * racer.fwdY + racer.fwdZ * racer.fwdZ).coerceAtLeast(0.001f)
+            val basisFx = racer.fwdX / fLen; val basisFy = racer.fwdY / fLen; val basisFz = racer.fwdZ / fLen
+            var rx = racer.upY * basisFz - racer.upZ * basisFy
+            var ry = racer.upZ * basisFx - racer.upX * basisFz
+            var rz = racer.upX * basisFy - racer.upY * basisFx
+            val rLen = sqrt(rx * rx + ry * ry + rz * rz).coerceAtLeast(0.001f)
+            val basisRx = rx / rLen; val basisRy = ry / rLen; val basisRz = rz / rLen
+            var ux = basisFy * basisRz - basisFz * basisRy
+            var uy = basisFz * basisRx - basisFx * basisRz
+            var uz = basisFx * basisRy - basisFy * basisRx
+            val uLen = sqrt(ux * ux + uy * uy + uz * uz).coerceAtLeast(0.001f)
+            val basisUx = ux / uLen; val basisUy = uy / uLen; val basisUz = uz / uLen
+            val lift = racer.airHeight + racer.hopY
+            modelMat[0] = basisRx; modelMat[1] = basisRy; modelMat[2] = basisRz; modelMat[3] = 0f
+            modelMat[4] = basisUx; modelMat[5] = basisUy; modelMat[6] = basisUz; modelMat[7] = 0f
+            modelMat[8] = basisFx; modelMat[9] = basisFy; modelMat[10] = basisFz; modelMat[11] = 0f
+            modelMat[12] = racer.x + basisUx * lift
+            modelMat[13] = racer.y + basisUy * lift
+            modelMat[14] = racer.z + basisUz * lift
+            modelMat[15] = 1f
+        } else {
+            Matrix.setIdentityM(modelMat, 0)
+            Matrix.translateM(modelMat, 0, racer.x, racer.y + racer.airHeight + racer.hopY, racer.z)
+            Matrix.rotateM(modelMat, 0, racer.heading * 57.29578f, 0f, 1f, 0f)
+            if (racer.slopeGrade != 0f) {
+                Matrix.rotateM(modelMat, 0, (-asin(racer.slopeGrade.coerceIn(-0.45f, 0.45f))) * 57.29578f, 1f, 0f, 0f)
+            }
+        }
+        val rollDeg = (racer.bumpTiltZ + racer.rolloverAngleZ) * 57.29578f
+        val pitchDeg = (racer.bumpPitchX + racer.rolloverAngleX) * 57.29578f
+        if (rollDeg != 0f) Matrix.rotateM(modelMat, 0, rollDeg, 0f, 0f, 1f)
+        if (pitchDeg != 0f) Matrix.rotateM(modelMat, 0, pitchDeg, 1f, 0f, 0f)
+
+        Matrix.multiplyMM(scratchMvp, 0, lightViewProj, 0, modelMat, 0)
+        shadowShader.setMat4("uLightMvpMatrix", scratchMvp)
+        tmpl.bodyMesh.draw()
+        tmpl.glassMesh?.draw()
+        tmpl.trimMesh.draw()
+    }
+
     private fun drawLitMesh(
         lit: ShaderProgram,
         mesh: Mesh,
@@ -1133,7 +1184,8 @@ class CarBuilder(private val textures: TextureManager) {
         hitFlash: Float = 0f,
         opacity: Float = 1f,
         uvScaleX: Float = 1f,
-        uvScaleY: Float = 1f
+        uvScaleY: Float = 1f,
+        carPaintBoost: Float = 0f
     ) {
         Matrix.multiplyMM(scratchMvp, 0, viewProj, 0, modelMat, 0)
         scratchNorm3[0] = modelMat[0]; scratchNorm3[1] = modelMat[1]; scratchNorm3[2] = modelMat[2]
@@ -1151,6 +1203,7 @@ class CarBuilder(private val textures: TextureManager) {
         lit.setFloat("uMetalness", metalness)
         lit.setFloat("uHitFlash", hitFlash)
         lit.setFloat("uOpacity", opacity)
+        lit.setFloat("uCarPaintBoost", carPaintBoost)
         if (useTexture) lit.setInt("uTexture", 0)
         mesh.draw()
     }

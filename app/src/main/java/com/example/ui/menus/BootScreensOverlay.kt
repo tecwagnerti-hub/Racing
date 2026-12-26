@@ -31,7 +31,7 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-const val APP_VERSION_LABEL = "BETA 0.4.2"
+const val APP_VERSION_LABEL = "BETA 0.5.0"
 
 @Composable
 fun LoadingScreenOverlay(

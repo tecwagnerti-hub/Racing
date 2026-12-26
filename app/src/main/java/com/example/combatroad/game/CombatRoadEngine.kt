@@ -4416,12 +4416,12 @@ class CombatRoadEngine(
             fogNear = fogNear,
             fogFar = fogFar,
             fogExpDensity = if (isFog) 0.011f else if (isSand) 0.007f else if (isNight) 0.0014f else 0.0020f,
-            sunDirX = 0.42f, sunDirY = if (isNight) 0.54f else 0.78f, sunDirZ = 0.46f,
-            sunColorHex = if (isNight) 0xFFC7E0FF.toInt() else 0xFFFFFBEB.toInt(),
-            sunIntensity = sunInt,
+            sunDirX = 0.54f, sunDirY = if (isNight) 0.50f else 0.58f, sunDirZ = 0.48f,
+            sunColorHex = if (isNight) 0xFFC0DCFF.toInt() else 0xFFFFF4D6.toInt(),
+            sunIntensity = sunInt * (if (isNight) 1.0f else 1.12f),
             hemiSkyHex = hemiSky,
             hemiGroundHex = hemiGround,
-            ambientIntensity = ambInt,
+            ambientIntensity = ambInt * 0.94f,
             nightFactor = if (isNight) 1f else 0f,
             headlightStrength = headStrength
         )

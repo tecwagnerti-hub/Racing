@@ -244,7 +244,8 @@ enum class GraphicsQuality(
     val anisotropyCap: Float,
     val trilinearMips: Boolean,
     val detailedLighting: Boolean,
-    val aiGroundGlows: Boolean
+    val aiGroundGlows: Boolean,
+    val shadowMapSize: Int = 0
 ) {
     LOW(
         id = "low",
@@ -264,7 +265,8 @@ enum class GraphicsQuality(
         anisotropyCap = 1f,
         trilinearMips = false,
         detailedLighting = false,
-        aiGroundGlows = false
+        aiGroundGlows = false,
+        shadowMapSize = 0
     ),
     MEDIUM(
         id = "medium",
@@ -284,7 +286,8 @@ enum class GraphicsQuality(
         anisotropyCap = 2f,
         trilinearMips = true,
         detailedLighting = true,
-        aiGroundGlows = true
+        aiGroundGlows = true,
+        shadowMapSize = 1024
     ),
     HIGH(
         id = "high",
@@ -304,7 +307,8 @@ enum class GraphicsQuality(
         anisotropyCap = 4f,
         trilinearMips = true,
         detailedLighting = true,
-        aiGroundGlows = true
+        aiGroundGlows = true,
+        shadowMapSize = 1536
     ),
     ULTRA(
         id = "ultra",
@@ -324,7 +328,8 @@ enum class GraphicsQuality(
         anisotropyCap = 8f,
         trilinearMips = true,
         detailedLighting = true,
-        aiGroundGlows = true
+        aiGroundGlows = true,
+        shadowMapSize = 2048
     );
 
     companion object {
