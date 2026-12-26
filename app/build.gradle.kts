@@ -78,7 +78,7 @@ googleServices {
 }
 
 secrets {
-  propertiesFileName = ".env.example"
+  propertiesFileName = ".env"
   defaultPropertiesFileName = ".env.example"
 }
 
