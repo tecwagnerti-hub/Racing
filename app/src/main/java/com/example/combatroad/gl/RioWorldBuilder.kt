@@ -141,6 +141,7 @@ object RioWorldBuilder {
         val paoD = 101f
         val paoX = polarX(paoAz, paoD)
         val paoZ = polarZ(paoAz, paoD)
+        val paoYaw = -paoAz * (PI.toFloat() / 180f)
         parts.add(
             MeshBuilder.colorize(
                 MeshBuilder.transformMesh(MeshBuilder.createSphere(10.8f, 10, 7), tx = paoX, ty = horizonY + 2.0f, tz = paoZ, sy = 1.05f),
@@ -155,8 +156,14 @@ object RioWorldBuilder {
         )
         parts.add(
             MeshBuilder.colorize(
-                MeshBuilder.transformMesh(MeshBuilder.createTaperedBox(11.4f, 12.0f, 9.6f, 0.42f, 0.54f), tx = paoX + 0.8f, ty = horizonY + 9.2f, tz = paoZ, ry = 0.3f),
+                MeshBuilder.transformMesh(MeshBuilder.createTaperedBox(11.6f, 13.4f, 9.6f, 0.42f, 0.56f), tx = paoX + 0.9f, ty = horizonY + 9.4f, tz = paoZ, ry = paoYaw + 0.35f),
                 COL_GRANITE_DARK
+            )
+        )
+        parts.add(
+            MeshBuilder.colorize(
+                MeshBuilder.transformMesh(MeshBuilder.createTaperedBox(7.2f, 10.8f, 8.2f, 0.34f, 0.48f), tx = paoX - 2.6f, ty = horizonY + 8.6f, tz = paoZ + 0.6f, ry = paoYaw - 0.25f),
+                0xFF93908A.toInt()
             )
         )
         parts.add(
@@ -223,8 +230,14 @@ object RioWorldBuilder {
         )
         parts.add(
             MeshBuilder.colorize(
-                MeshBuilder.transformMesh(MeshBuilder.createTaperedBox(8.2f, 11.5f, 7.0f, 0.44f, 0.42f), tx = cristoX + 1.0f, ty = horizonY + 16.5f, tz = cristoZ - 0.8f, ry = faceYaw),
+                MeshBuilder.transformMesh(MeshBuilder.createTaperedBox(8.6f, 12.8f, 7.2f, 0.42f, 0.44f), tx = cristoX + 1.0f, ty = horizonY + 16.5f, tz = cristoZ - 0.8f, ry = faceYaw),
                 COL_GRANITE_DARK
+            )
+        )
+        parts.add(
+            MeshBuilder.colorize(
+                MeshBuilder.transformMesh(MeshBuilder.createTaperedBox(6.8f, 10.2f, 6.2f, 0.46f, 0.50f), tx = cristoX - 1.5f, ty = horizonY + 15.8f, tz = cristoZ + 0.5f, ry = faceYaw + 0.45f),
+                COL_GRANITE
             )
         )
         // Summit pedestal + Cristo Redentor silhouette facing the avenue!
@@ -553,6 +566,60 @@ object RioWorldBuilder {
         }
     }
 
+    private fun addRioApartmentBuilding(
+        structs: MutableList<MeshData>,
+        bx: Float,
+        by: Float,
+        bz: Float,
+        yaw: Float,
+        width: Float,
+        height: Float,
+        depth: Float,
+        facadeHex: Int,
+        accentHex: Int
+    ) {
+        val windowDark = 0xFF334C61.toInt()
+        val balconyWhite = 0xFFF3EFE6.toInt()
+        // Core sunlit facade block
+        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(width, height, depth), tx = bx, ty = by + height * 0.5f - 1.0f, tz = bz, ry = yaw), facadeHex))
+        // Ground-floor commercial podium trim
+        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(width + 0.45f, 2.8f, depth + 0.45f), tx = bx, ty = by + 0.5f, tz = bz, ry = yaw), accentHex))
+        // Protruding horizontal balcony slab bands + recessed window ribbons wrapping every side!
+        val floors = ((height - 3.6f) / 3.4f).toInt().coerceIn(3, 10)
+        for (fl in 0 until floors) {
+            val fy = by + 3.2f + fl * 3.4f
+            // Dark recessed window band wrapping around facade
+            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(width + 0.14f, 1.55f, depth + 0.14f), tx = bx, ty = fy + 0.7f, tz = bz, ry = yaw), windowDark))
+            // Crisp white horizontal balcony slab ledge casting strong Brazilian sunlight lines
+            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(width + 0.65f, 0.46f, depth + 0.65f), tx = bx, ty = fy - 0.18f, tz = bz, ry = yaw), balconyWhite))
+        }
+        // Rooftop parapet cornice, penthouse mechanical box & Brazilian rooftop water tank
+        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(width + 0.55f, 0.9f, depth + 0.55f), tx = bx, ty = by + height - 0.6f, tz = bz, ry = yaw), balconyWhite))
+        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(width * 0.58f, 3.0f, depth * 0.58f), tx = bx, ty = by + height + 1.0f, tz = bz, ry = yaw), accentHex))
+        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(width * 0.28f, 2.1f, depth * 0.28f), tx = bx, ty = by + height + 3.2f, tz = bz, ry = yaw), balconyWhite))
+    }
+
+    private fun addGlassTower(
+        structs: MutableList<MeshData>,
+        tx: Float,
+        ty: Float,
+        tz: Float,
+        yaw: Float,
+        width: Float,
+        height: Float,
+        depth: Float,
+        tintHex: Int
+    ) {
+        val mullionHex = 0xFFD9E6F2.toInt()
+        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(width, height, depth), tx = tx, ty = ty + height * 0.5f - 1.0f, tz = tz, ry = yaw), tintHex))
+        val bands = (height / 5.5f).toInt().coerceIn(4, 12)
+        for (b in 1..bands) {
+            val fy = ty + b * 5.2f
+            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(width + 0.35f, 0.48f, depth + 0.35f), tx = tx, ty = fy, tz = tz, ry = yaw), mullionHex))
+        }
+        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(width * 0.72f, 2.6f, depth * 0.72f), tx = tx, ty = ty + height + 0.3f, tz = tz, ry = yaw), mullionHex))
+    }
+
     private fun addColonialTownhouse(
         structs: MutableList<MeshData>,
         bx: Float,
@@ -566,91 +633,248 @@ object RioWorldBuilder {
     ) {
         val trimHex = 0xFFF8F4EC.toInt()
         val windowDark = 0xFF2A3B4C.toInt()
-        val roofHex = 0xFFB8543C.toInt()
+        val shutterHex = 0xFF3E635A.toInt()
+        val roofHex = 0xFFBE583C.toInt()
+        val ironHex = 0xFF25303A.toInt()
+        val cosY = cos(yaw); val sinY = sin(yaw)
+
         // Main painted colonial plaster facade
         structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(width, height, depth), tx = bx, ty = by + height * 0.5f - 0.5f, tz = bz, ry = yaw), facadeHex))
-        // White parapet cornice & terracotta pitched cap
-        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(width + 0.5f, 0.7f, depth + 0.5f), tx = bx, ty = by + height - 0.2f, tz = bz, ry = yaw), trimHex))
-        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createTaperedBox(width + 0.3f, 2.2f, depth + 0.3f, 0.96f, 0.25f), tx = bx, ty = by + height + 1.0f, tz = bz, ry = yaw), roofHex))
-        // Front shuttered arched windows facing road
-        val cosY = cos(yaw); val sinY = sin(yaw)
-        val floors = (height / 4.2f).toInt().coerceIn(2, 4)
-        val cols = (width / 3.4f).toInt().coerceIn(2, 5)
+        // White corner pilasters & ground plinth
+        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(width + 0.22f, 0.85f, depth + 0.22f), tx = bx, ty = by + 0.05f, tz = bz, ry = yaw), trimHex))
+        for (sx in floatArrayOf(-1f, 1f)) {
+            for (sz in floatArrayOf(-1f, 1f)) {
+                val lx = sx * (width * 0.5f)
+                val lz = sz * (depth * 0.5f)
+                val px = bx + cosY * lx + sinY * lz
+                val pz = bz - sinY * lx + cosY * lz
+                structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.46f, height + 0.1f, 0.46f), tx = px, ty = by + height * 0.5f - 0.5f, tz = pz, ry = yaw), trimHex))
+            }
+        }
+        // Molded white parapet cornice & sloped terracotta clay-tile roof
+        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(width + 0.7f, 0.72f, depth + 0.7f), tx = bx, ty = by + height - 0.25f, tz = bz, ry = yaw), trimHex))
+        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createTaperedBox(width + 0.8f, 2.35f, depth + 0.8f, 0.96f, 0.22f), tx = bx, ty = by + height + 1.15f, tz = bz, ry = yaw), roofHex))
+        // Front/back arched shuttered windows with wrought-iron balconies + side windows facing oncoming traffic
+        val floors = (height / 4.0f).toInt().coerceIn(2, 4)
+        val frontCols = (width / 3.3f).toInt().coerceIn(2, 5)
         for (fl in 0 until floors) {
-            val wy = by + 2.2f + fl * 3.8f
-            for (co in 0 until cols) {
-                val lat = (co - (cols - 1) * 0.5f) * 3.0f
+            val wy = by + 2.3f + fl * 3.7f
+            // Front & back faces (along local Z)
+            for (co in 0 until frontCols) {
+                val lat = (co - (frontCols - 1) * 0.5f) * 2.9f
                 val frontOff = depth * 0.51f
-                // Draw window recess on both front & back so orientation always reads cleanly
                 for (side in floatArrayOf(-1f, 1f)) {
                     val wx = bx + cosY * lat + sinY * (frontOff * side)
                     val wz = bz - sinY * lat + cosY * (frontOff * side)
-                    structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(1.25f, 2.1f, 0.22f), tx = wx, ty = wy, tz = wz, ry = yaw), windowDark))
-                    structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(1.55f, 0.24f, 0.34f), tx = wx, ty = wy - 1.08f, tz = wz, ry = yaw), trimHex))
+                    structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(1.58f, 2.35f, 0.16f), tx = wx, ty = wy, tz = wz, ry = yaw), trimHex))
+                    structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(1.18f, 2.02f, 0.22f), tx = wx, ty = wy - 0.04f, tz = wz, ry = yaw), windowDark))
+                    structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(1.62f, 0.22f, 0.42f), tx = wx, ty = wy - 1.12f, tz = wz, ry = yaw), trimHex))
+                    if (fl > 0) {
+                        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(1.52f, 0.42f, 0.08f), tx = wx + sinY * side * 0.18f, ty = wy - 0.80f, tz = wz + cosY * side * 0.18f, ry = yaw), ironHex))
+                    }
+                }
+            }
+            // Side faces facing the avenue (along local X — crucial for street-level views!)
+            val sideCols = (depth / 3.4f).toInt().coerceIn(2, 4)
+            for (co in 0 until sideCols) {
+                val lat = (co - (sideCols - 1) * 0.5f) * 2.9f
+                val sideOff = width * 0.51f
+                for (side in floatArrayOf(-1f, 1f)) {
+                    val wx = bx + cosY * (sideOff * side) + sinY * lat
+                    val wz = bz - sinY * (sideOff * side) + cosY * lat
+                    structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.16f, 2.32f, 1.56f), tx = wx, ty = wy, tz = wz, ry = yaw), trimHex))
+                    structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.22f, 1.98f, 1.14f), tx = wx, ty = wy - 0.04f, tz = wz, ry = yaw), shutterHex))
+                    structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.42f, 0.20f, 1.62f), tx = wx, ty = wy - 1.10f, tz = wz, ry = yaw), trimHex))
                 }
             }
         }
     }
 
     /**
-     * Builds the iconic white double-tiered Arcos da Lapa aqueduct sweeping over the avenue
-     * right past the tunnel exit (matching image_de29d80b.png)!
+     * Emits ONE real curved semicircular white masonry arch bay (piers + curved arch ring + solid spandrel walls
+     * up to [topY] + warm cream inner soffit lining) along sample basis [s].
+     */
+    private fun addCurvedArchBay(
+        structs: MutableList<MeshData>,
+        s: TrackSample,
+        centerLat: Float,
+        baseY: Float,
+        bayWidth: Float,
+        pierWidth: Float,
+        springY: Float,
+        archRadius: Float,
+        topY: Float,
+        depth: Float,
+        segs: Int,
+        mainHex: Int,
+        soffitHex: Int
+    ) {
+        val halfBay = bayWidth * 0.5f
+        val clearHalf = (halfBay - pierWidth * 0.5f).coerceAtLeast(1.0f)
+        val rxArch = clearHalf.coerceAtMost(archRadius)
+        val ryArch = (topY - springY - 0.9f).coerceAtLeast(1.2f).coerceAtMost(archRadius * 1.18f)
+
+        fun placeBox(w: Float, h: Float, d: Float, lat: Float, up: Float, col: Int, rz: Float = 0f) {
+            structs.add(
+                MeshBuilder.colorize(
+                    MeshBuilder.transformMeshBasis(
+                        MeshBuilder.transformMesh(MeshBuilder.createBox(w, h, d), rz = rz),
+                        tx = s.x + s.rx * (centerLat + lat),
+                        ty = baseY + up,
+                        tz = s.z + s.rz * (centerLat + lat),
+                        rx = s.rx, ry = s.ry, rz = s.rz,
+                        ux = s.ux, uy = s.uy, uz = s.uz,
+                        fx = s.tx, fy = s.ty, fz = s.tz
+                    ),
+                    col
+                )
+            )
+        }
+
+        // Left & right vertical pier legs below the arch spring line
+        val pierH = (springY + 0.25f).coerceAtLeast(0.6f)
+        for (side in floatArrayOf(-1f, 1f)) {
+            placeBox(pierWidth, pierH, depth, side * halfBay, pierH * 0.5f - 0.1f, mainHex)
+            // Subtle molded stone impost cap right where the arch curves begin
+            placeBox(pierWidth + 0.42f, 0.46f, depth + 0.36f, side * halfBay, springY, soffitHex)
+        }
+
+        // Curved semicircular arch voussoir segments + solid vertical spandrel fill blocks up to topY!
+        for (k in 0 until segs) {
+            val a0 = PI.toFloat() * (1f - k.toFloat() / segs)
+            val a1 = PI.toFloat() * (1f - (k + 1).toFloat() / segs)
+            val x0 = cos(a0) * rxArch
+            val y0 = springY + sin(a0) * ryArch
+            val x1 = cos(a1) * rxArch
+            val y1 = springY + sin(a1) * ryArch
+            val mx = (x0 + x1) * 0.5f
+            val my = (y0 + y1) * 0.5f
+            val segW = hypot(x1 - x0, y1 - y0) + 0.16f
+            val ang = atan2(y1 - y0, x1 - x0)
+
+            // Recessed shadow inner arch soffit ring
+            placeBox(segW, 0.58f, depth + 0.04f, mx, my, soffitHex, rz = ang)
+
+            // Solid vertical spandrel column filling cleanly from arch curve up to deck cornice!
+            val spTop = topY
+            val spBot = min(y0, y1) + 0.18f
+            val spH = (spTop - spBot).coerceAtLeast(0.35f)
+            val colW = abs(x1 - x0) + 0.22f
+            placeBox(colW, spH, depth, mx, spBot + spH * 0.5f, mainHex)
+        }
+    }
+
+    /**
+     * Builds the iconic white double-tiered curved Arcos da Lapa aqueduct sweeping all the way across
+     * the highway valley right after the tunnel exit (matching Reference Image 5)!
      */
     private fun addArcosDaLapa(
         structs: MutableList<MeshData>,
         s: TrackSample,
         halfW: Float
     ) {
-        val white = 0xFFF2F0E8.toInt()
-        val creamShade = 0xFFDBD6C8.toInt()
+        val white = 0xFFF4F1E8.toInt()
+        val creamShade = 0xFFD9D3C3.toInt()
         val railMetal = 0xFF334155.toInt()
         val tramYellow = 0xFFFACC15.toInt()
-        val spanHalf = halfW + 58f
-        val yaw = atan2(s.tx, s.tz)
+        val tramDark = 0xFF1F2937.toInt()
 
-        // Heavy lower deck piers & dramatic arches clear across the road & sidewalks (clearance height = 10.6m)
-        val archStep = 10.2f
-        var lat = -spanHalf
-        while (lat <= spanHalf) {
-            val onRoad = abs(lat) < (halfW + 0.6f)
-            val px = s.x + s.rx * lat
-            val pz = s.z + s.rz * lat
-            if (!onRoad) {
-                structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(2.4f, 12.2f, 4.6f), tx = px, ty = s.y + 5.6f, tz = pz, ry = yaw), white))
-                structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(2.9f, 1.0f, 5.1f), tx = px, ty = s.y + 11.4f, tz = pz, ry = yaw), creamShade))
-            }
-            lat += archStep
+        val lowerTopY = 13.8f
+        val upperBaseY = 14.4f
+        val upperTopY = 21.6f
+        val lowerDepth = 4.6f
+        val upperDepth = 3.8f
+
+        fun placeSpanBox(w: Float, h: Float, d: Float, lat: Float, up: Float, col: Int) {
+            structs.add(
+                MeshBuilder.colorize(
+                    MeshBuilder.transformMeshBasis(
+                        MeshBuilder.createBox(w, h, d),
+                        tx = s.x + s.rx * lat, ty = s.y + up, tz = s.z + s.rz * lat,
+                        rx = s.rx, ry = s.ry, rz = s.rz,
+                        ux = s.ux, uy = s.uy, uz = s.uz,
+                        fx = s.tx, fy = s.ty, fz = s.tz
+                    ),
+                    col
+                )
+            )
         }
-        // Main lower white spandrel deck spanning above the entire highway
-        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(spanHalf * 2f + 8f, 2.2f, 4.8f), tx = s.x, ty = s.y + 12.4f, tz = s.z, ry = yaw), white))
-        // Twin flanking monumental road portal pillars cradling the highway span
+
+        // 1. GRAND LOWER HIGHWAY ARCH spanning completely clear over the roadway (no center obstacle!)
+        val roadArchHalf = halfW + 2.6f
+        addCurvedArchBay(
+            structs, s, centerLat = 0f, baseY = s.y - 0.5f,
+            bayWidth = roadArchHalf * 2f + 3.2f, pierWidth = 3.8f,
+            springY = 6.2f, archRadius = roadArchHalf, topY = lowerTopY,
+            depth = lowerDepth + 0.5f, segs = 12,
+            mainHex = white, soffitHex = creamShade
+        )
+
+        // 2. FLANKING LOWER CLASSIC CURVED ARCHES stretching across both sides of the valley!
+        val sideBay = 9.4f
+        val sideCount = 7
         for (side in floatArrayOf(-1f, 1f)) {
-            val pLat = side * (halfW + 2.8f)
-            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(4.2f, 13.6f, 5.2f), tx = s.x + s.rx * pLat, ty = s.y + 6.2f, tz = s.z + s.rz * pLat, ry = yaw), white))
-            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(4.7f, 1.0f, 5.6f), tx = s.x + s.rx * pLat, ty = s.y + 12.2f, tz = s.z + s.rz * pLat, ry = yaw), creamShade))
+            val anchorLat = side * (roadArchHalf + 1.6f + sideBay * 0.5f)
+            for (bi in 0 until sideCount) {
+                val cLat = anchorLat + side * bi * sideBay
+                addCurvedArchBay(
+                    structs, s, centerLat = cLat, baseY = s.y - 0.5f,
+                    bayWidth = sideBay, pierWidth = 1.9f,
+                    springY = 7.4f, archRadius = 4.0f, topY = lowerTopY,
+                    depth = lowerDepth, segs = 8,
+                    mainHex = white, soffitHex = creamShade
+                )
+            }
         }
-        // Upper delicate white colonial arcade (signature double-tier silhouette!)
-        var uLat = -spanHalf
-        val uStep = 5.4f
-        while (uLat <= spanHalf) {
-            val ux = s.x + s.rx * uLat
-            val uz = s.z + s.rz * uLat
-            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(1.35f, 6.2f, 3.8f), tx = ux, ty = s.y + 16.5f, tz = uz, ry = yaw), white))
-            // Subtle curved arch haunch blocks
-            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(uStep - 0.8f, 1.0f, 3.7f), tx = ux + s.rx * (uStep * 0.5f), ty = s.y + 19.4f, tz = uz + s.rz * (uStep * 0.5f), ry = yaw), creamShade))
-            uLat += uStep
+
+        val totalSpan = (roadArchHalf + 1.6f + sideCount * sideBay) * 2f + 6f
+
+        // 3. Thick molded white horizontal cornice deck separating lower and upper arcades
+        placeSpanBox(totalSpan, 1.35f, lowerDepth + 0.8f, 0f, lowerTopY + 0.25f, white)
+        placeSpanBox(totalSpan, 0.35f, lowerDepth + 1.1f, 0f, lowerTopY + 0.92f, creamShade)
+
+        // 4. UPPER SIGNATURE CURVED ARCADE (rhythmic smaller semicircular white arches all the way across!)
+        val uBay = 5.4f
+        val uHalfCount = (totalSpan * 0.5f / uBay).toInt()
+        for (ui in -uHalfCount..uHalfCount) {
+            addCurvedArchBay(
+                structs, s, centerLat = ui * uBay, baseY = s.y + upperBaseY,
+                bayWidth = uBay, pierWidth = 1.25f,
+                springY = 3.2f, archRadius = 2.2f, topY = upperTopY - upperBaseY,
+                depth = upperDepth, segs = 6,
+                mainHex = white, soffitHex = creamShade
+            )
         }
-        // Top aqueduct parapet cornice + overhead tram catenary masts & tiny yellow Santa Teresa tram!
-        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(spanHalf * 2f + 10f, 1.8f, 4.4f), tx = s.x, ty = s.y + 20.6f, tz = s.z, ry = yaw), white))
-        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(spanHalf * 2f + 8f, 0.25f, 0.25f), tx = s.x, ty = s.y + 24.4f, tz = s.z, ry = yaw), railMetal))
-        var mLat = -spanHalf + 12f
-        while (mLat <= spanHalf - 12f) {
-            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createCylinder(0.14f, 0.16f, 3.8f, 6), tx = s.x + s.rx * mLat, ty = s.y + 23.0f, tz = s.z + s.rz * mLat), railMetal))
-            mLat += 20f
+
+        // 5. Top aqueduct parapet cornice + subtle cream shadow band
+        placeSpanBox(totalSpan, 1.35f, upperDepth + 0.65f, 0f, upperTopY + 0.55f, white)
+        placeSpanBox(totalSpan, 0.35f, upperDepth + 0.88f, 0f, upperTopY - 0.02f, creamShade)
+
+        // 6. Overhead Santa Teresa tram catenary poles & wire!
+        placeSpanBox(totalSpan, 0.16f, 0.16f, 0f, upperTopY + 5.2f, railMetal)
+        var mLat = -totalSpan * 0.45f
+        while (mLat <= totalSpan * 0.45f) {
+            structs.add(
+                MeshBuilder.colorize(
+                    MeshBuilder.transformMeshBasis(
+                        MeshBuilder.createCylinder(0.12f, 0.16f, 4.4f, 6),
+                        tx = s.x + s.rx * mLat, ty = s.y + upperTopY + 3.2f, tz = s.z + s.rz * mLat,
+                        rx = s.rx, ry = s.ry, rz = s.rz, ux = s.ux, uy = s.uy, uz = s.uz, fx = s.tx, fy = s.ty, fz = s.tz
+                    ),
+                    railMetal
+                )
+            )
+            mLat += 16f
         }
-        // Iconic yellow Santa Teresa Bondinho crossing high above!
-        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(7.8f, 2.5f, 2.3f), tx = s.x + s.rx * 4.5f, ty = s.y + 22.8f, tz = s.z + s.rz * 4.5f, ry = yaw), tramYellow))
-        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(8.2f, 0.45f, 2.5f), tx = s.x + s.rx * 4.5f, ty = s.y + 24.2f, tz = s.z + s.rz * 4.5f, ry = yaw), white))
+
+        // 7. Classic YELLOW Santa Teresa Bondinho tram crossing high atop the arches!
+        val tramLat = 3.5f
+        val tramY = upperTopY + 2.25f
+        placeSpanBox(8.6f, 2.3f, 2.35f, tramLat, tramY, tramYellow)
+        placeSpanBox(8.8f, 0.92f, 2.42f, tramLat, tramY + 0.38f, tramDark) // open side window band
+        placeSpanBox(8.9f, 0.45f, 2.55f, tramLat, tramY + 1.32f, white)    // classic white tram roof
+        placeSpanBox(7.2f, 0.45f, 1.85f, tramLat, tramY - 1.15f, tramDark) // bogie undercarriage
+        placeSpanBox(0.14f, 1.8f, 0.14f, tramLat, tramY + 2.25f, railMetal)// trolley pole touching catenary wire
     }
 
     fun appendRioChunk(
@@ -681,15 +905,35 @@ object RioWorldBuilder {
             0xFFE6C275.toInt(), // golden colonial
             0xFFCC9999.toInt()  // dusty rose
         )
-        val rockColors = intArrayOf(0xFF8C7B6B.toInt(), 0xFF7A6A5B.toInt(), 0xFF9E8D7C.toInt())
+        val aptFacades = intArrayOf(
+            0xFFF1EAE0.toInt(), // crisp warm cream
+            0xFFE9DEC9.toInt(), // sunlit coastal sand
+            0xFFE3D2C4.toInt(), // soft peach stucco
+            0xFFDCE6EC.toInt(), // pale sea-breeze blue-white
+            0xFFE8D8CE.toInt()  // warm plaster blush
+        )
+        val aptAccents = intArrayOf(
+            0xFFCBBBA9.toInt(),
+            0xFFB8A392.toInt(),
+            0xFFC4927B.toInt(),
+            0xFFA6B9C7.toInt(),
+            0xFF9FB0A4.toInt()
+        )
+        val glassTints = intArrayOf(0xFF7CA4C4.toInt(), 0xFF6B8FB0.toInt(), 0xFF8FB4CE.toInt())
+        val rockColors = intArrayOf(0xFF8C7B6B.toInt(), 0xFF736455.toInt(), 0xFF9E8D7C.toInt(), 0xFF6B655D.toInt(), 0xFF847260.toInt())
+
+        val firstTun = tunnelZones.firstOrNull()
+        val tunStart = firstTun?.start ?: 0.44f
+        val tunEnd = firstTun?.end ?: 0.60f
+        val beachEnd = (tunStart - 0.12f).coerceIn(0.28f, 0.36f)
+        val cliffStart = (beachEnd - 0.02f).coerceAtLeast(0.24f)
 
         val segStart = startIdx.coerceAtLeast(0)
         val segEnd = min(endIdx, n - 1)
         val denom = max(1, n - 1).toFloat()
         val midProg = ((segStart + segEnd) * 0.5f) / denom
-        val isBeachStage = midProg < 0.34f
-        val isCliffApproach = midProg in 0.31f..0.43f
-        val isLapaStage = midProg > 0.57f
+        val isBeachStage = midProg < beachEnd
+        val isCliffApproach = midProg in cliffStart..(tunStart + 0.01f)
         val chunkHasOpenRoad = (segStart..segEnd).any { idx ->
             !samples[idx].inLoop && !TrackMath.isProgressInZones(idx / denom, tunnelZones)
         }
@@ -774,22 +1018,21 @@ object RioWorldBuilder {
         }
 
         // 2. TRACKSIDE SCENERY PER STAGE
-        var placedAqueduct = false
+        val aqueductIdx = ((tunEnd + 0.018f) * denom).toInt().coerceIn(0, n - 1)
         for (i in startIdx until endIdx) {
             val s = samples[i]
             val prog = i / denom
             if (s.inLoop || TrackMath.isProgressInZones(prog, tunnelZones)) continue
             val yaw = atan2(s.tx, s.tz)
 
-            // Signature Arcos da Lapa double-tiered aqueduct right after tunnel exit (~0.605)!
-            if (!placedAqueduct && prog >= 0.60f && prog < 0.618f) {
+            // Signature Arcos da Lapa double-tiered curved aqueduct placed ONCE right after tunnel exit!
+            if (i == aqueductIdx) {
                 addArcosDaLapa(structs, s, halfW)
-                placedAqueduct = true
             }
 
             when {
-                // === STAGE 1: COPACABANA BEACHFRONT (image_884d42d1.png) ===
-                prog < 0.34f -> {
+                // === STAGE 1: COPACABANA BEACHFRONT (Reference Images 1 & 2) ===
+                prog < beachEnd -> {
                     if (i % 5 == 0) {
                         val lx = s.x + s.rx * (halfW + 11.4f)
                         val lz = s.z + s.rz * (halfW + 11.4f)
@@ -818,16 +1061,17 @@ object RioWorldBuilder {
                         structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createCylinder(0.42f, 0.36f, 1.2f, 6), tx = bx, ty = s.y + 0.6f, tz = bz), 0xFF0284C7.toInt()))
                         structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createCylinder(0.42f, 0.36f, 1.2f, 6), tx = bx + s.tx * 1.15f, ty = s.y + 0.6f, tz = bz + s.tz * 1.15f), 0xFFFACC15.toInt()))
                     }
-                    if (i % 7 == 0) {
-                        val bDist = halfW + 25f + rng.nextFloat() * 20f
+                    // Detailed coastal Copacabana apartment skyline with protruding balcony slabs
+                    if (i % 6 == 0) {
+                        val bDist = halfW + 24f + rng.nextFloat() * 14f
                         val bx = s.x - s.rx * bDist
                         val bz = s.z - s.rz * bDist
-                        val bw = 13f + rng.nextFloat() * 12f
-                        val bd = 14f + rng.nextFloat() * 11f
-                        val bh = 18f + rng.nextFloat() * 26f
-                        if (TrackLandmarks.isPointClearOfRoad(bx, bz, samples, halfW + max(bw, bd) * 0.72f + 10f)) {
-                            buildings.add(MeshBuilder.transformMesh(MeshBuilder.createBox(bw, bh, bd), tx = bx, ty = s.y + bh * 0.5f - 1f, tz = bz, ry = yaw))
-                            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(bw * 0.66f, 3.2f, bd * 0.66f), tx = bx, ty = s.y + bh + 0.6f, tz = bz, ry = yaw), 0xFFEAE4D8.toInt()))
+                        val bw = 13.5f + rng.nextFloat() * 10f
+                        val bd = 13.5f + rng.nextFloat() * 9f
+                        val bh = 18f + rng.nextFloat() * 22f
+                        if (TrackLandmarks.isPointClearOfRoad(bx, bz, samples, halfW + max(bw, bd) * 0.68f + 9f)) {
+                            val idxC = (i / 6) % aptFacades.size
+                            addRioApartmentBuilding(structs, bx, s.y, bz, yaw, bw, bh, bd, aptFacades[idxC], aptAccents[idxC])
                         }
                     }
                     if (i % 16 == 0) {
@@ -841,63 +1085,115 @@ object RioWorldBuilder {
                     }
                 }
 
-                // === STAGE 2: ROCKY GRANITE CLIFF CUT & TUNNEL APPROACH (image_611663bc.png) ===
-                prog in 0.34f..0.43f -> {
-                    // Low concrete retaining wall framing the left green verge
+                // === STAGE 2: TOWERING LAYERED GRANITE CLIFF WALL & TUNNEL APPROACH (Reference Image 3) ===
+                prog in beachEnd..tunStart -> {
+                    // Continuous sculpted concrete retaining wall along left verge
+                    val wx = s.x + s.rx * (halfW + 6.2f)
+                    val wz = s.z + s.rz * (halfW + 6.2f)
                     if (i % 2 == 0) {
-                        val wx = s.x + s.rx * (halfW + 6.4f)
-                        val wz = s.z + s.rz * (halfW + 6.4f)
-                        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(1.8f, 2.2f, 11.5f), tx = wx, ty = s.y + 0.9f, tz = wz, ry = yaw), 0xFFC5BEB2.toInt()))
+                        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(1.8f, 2.8f, 14.5f), tx = wx, ty = s.y + 1.0f, tz = wz, ry = yaw), 0xFFCBC4B7.toInt()))
+                        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(2.15f, 0.38f, 14.6f), tx = wx, ty = s.y + 2.45f, tz = wz, ry = yaw), 0xFFE0DAD0.toInt()))
                     }
-                    // Steep faceted granite cliff blocks crowned with lush green tropical canopy
-                    if (i % 3 == 0) {
-                        val cDist = halfW + 17.5f + rng.nextFloat() * 9f
-                        val cx = s.x + s.rx * cDist
-                        val cz = s.z + s.rz * cDist
-                        val ch = 15f + rng.nextFloat() * 14f
-                        val cw = 12f + rng.nextFloat() * 8f
-                        if (TrackLandmarks.isPointClearOfRoad(cx, cz, samples, halfW + 11f)) {
+                    // Towering multi-layered faceted granite cliff wall rising steeply on the LEFT (+s.rx)!
+                    if (i % 2 == 0) {
+                        val baseDist = halfW + 17.5f + rng.nextFloat() * 4.5f
+                        val cx = s.x + s.rx * baseDist
+                        val cz = s.z + s.rz * baseDist
+                        val ch = 22f + rng.nextFloat() * 14f
+                        val cw = 15f + rng.nextFloat() * 8f
+                        if (TrackLandmarks.isPointClearOfRoad(cx, cz, samples, halfW + 10f)) {
+                            // Front lower cliff crag
                             structs.add(
                                 MeshBuilder.colorize(
-                                    MeshBuilder.transformMesh(MeshBuilder.createTaperedBox(cw, ch, 14f, 0.55f, 0.72f), tx = cx, ty = s.y + ch * 0.42f, tz = cz, ry = yaw + (rng.nextFloat() - 0.5f) * 0.35f),
+                                    MeshBuilder.transformMesh(
+                                        MeshBuilder.createTaperedBox(cw, ch, 19f, 0.56f, 0.72f),
+                                        tx = cx, ty = s.y + ch * 0.42f - 1.0f, tz = cz,
+                                        ry = yaw + (rng.nextFloat() - 0.5f) * 0.28f,
+                                        rz = (rng.nextFloat() - 0.5f) * 0.14f
+                                    ),
                                     rockColors[i % rockColors.size]
                                 )
                             )
+                            // Angled secondary granite buttress protruding toward road for rich low-poly facets!
                             structs.add(
                                 MeshBuilder.colorize(
-                                    MeshBuilder.transformMesh(MeshBuilder.createSphere(cw * 0.58f, 7, 5), tx = cx - s.rx * 1.2f, ty = s.y + ch * 0.88f, tz = cz - s.rz * 1.2f, sy = 0.62f),
-                                    if (i % 2 == 0) COL_HILL_GREEN else COL_HILL_LIGHT
+                                    MeshBuilder.transformMesh(
+                                        MeshBuilder.createTaperedBox(cw * 0.76f, ch * 0.68f, 14f, 0.42f, 0.62f),
+                                        tx = cx - s.rx * 3.8f, ty = s.y + ch * 0.28f, tz = cz - s.rz * 3.8f,
+                                        ry = yaw + 0.35f + rng.nextFloat() * 0.3f,
+                                        rx = 0.08f
+                                    ),
+                                    rockColors[(i + 2) % rockColors.size]
                                 )
                             )
+                            // Upper mountain ridge tier towering behind
+                            val ux = cx + s.rx * 16f
+                            val uz = cz + s.rz * 16f
+                            val uh = ch + 14f + rng.nextFloat() * 10f
+                            structs.add(
+                                MeshBuilder.colorize(
+                                    MeshBuilder.transformMesh(
+                                        MeshBuilder.createTaperedBox(cw * 1.4f, uh, 24f, 0.50f, 0.68f),
+                                        tx = ux, ty = s.y + uh * 0.44f, tz = uz,
+                                        ry = yaw - 0.18f + rng.nextFloat() * 0.25f
+                                    ),
+                                    if (i % 4 == 0) COL_HILL_DEEP else rockColors[(i + 1) % rockColors.size]
+                                )
+                            )
+                            // Dense lush multi-puff tropical green canopy crowning cliff ledges & summit ridge!
+                            val greens = intArrayOf(COL_HILL_GREEN, COL_HILL_LIGHT, COL_HILL_DEEP)
+                            for (ci in 0..2) {
+                                val gLat = -2.2f + ci * 7.8f
+                                val gH = if (ci == 2) s.y + uh * 0.86f else s.y + ch * (0.78f + ci * 0.12f)
+                                structs.add(
+                                    MeshBuilder.colorize(
+                                        MeshBuilder.transformMesh(
+                                            MeshBuilder.createSphere(6.8f + ci * 2.2f, 7, 5),
+                                            tx = cx + s.rx * gLat, ty = gH, tz = cz + s.rz * gLat,
+                                            sy = 0.64f
+                                        ),
+                                        greens[(i + ci) % greens.size]
+                                    )
+                                )
+                            }
                         }
                     }
-                    // Lush roadside broadleaf trees & palms along the approach
+                    // Lush roadside broadleaf canopy trees & palms above the retaining wall
                     if (i % 4 == 0) {
                         val tx = s.x + s.rx * (halfW + 9.2f)
                         val tz = s.z + s.rz * (halfW + 9.2f)
                         if (TrackLandmarks.isPointClearOfRoad(tx, tz, samples, halfW + 6.5f)) {
-                            if (i % 8 == 0) addBroadleafTree(structs, tx, s.y - 0.05f, tz, 0.92f + rng.nextFloat() * 0.35f, rng)
-                            else addPalmTree(structs, tx, s.y - 0.05f, tz, s.rx * 0.45f, s.rz * 0.45f, 0.95f + rng.nextFloat() * 0.25f, rng)
+                            if (i % 8 == 0) addBroadleafTree(structs, tx, s.y + 0.15f, tz, 0.96f + rng.nextFloat() * 0.32f, rng)
+                            else addPalmTree(structs, tx, s.y + 0.15f, tz, s.rx * 0.42f, s.rz * 0.42f, 0.98f + rng.nextFloat() * 0.25f, rng)
                         }
                     }
-                    // Colorful sunlit Rio apartments on right side
+                    // Detailed sunlit Rio apartment buildings on RIGHT side (-s.rx) with balcony slabs!
                     if (i % 5 == 0) {
-                        val bDist = halfW + 22f + rng.nextFloat() * 14f
+                        val bDist = halfW + 22f + rng.nextFloat() * 12f
                         val bx = s.x - s.rx * bDist
                         val bz = s.z - s.rz * bDist
-                        val bh = 18f + rng.nextFloat() * 20f
-                        if (TrackLandmarks.isPointClearOfRoad(bx, bz, samples, halfW + 16f)) {
-                            buildings.add(MeshBuilder.transformMesh(MeshBuilder.createBox(15f, bh, 15f), tx = bx, ty = s.y + bh * 0.5f - 1f, tz = bz, ry = yaw))
+                        val bh = 20f + rng.nextFloat() * 18f
+                        if (TrackLandmarks.isPointClearOfRoad(bx, bz, samples, halfW + 15f)) {
+                            val idxC = (i / 5) % aptFacades.size
+                            addRioApartmentBuilding(structs, bx, s.y, bz, yaw, 14.5f, bh, 14.5f, aptFacades[idxC], aptAccents[idxC])
+                        }
+                    }
+                    // Framing palms right behind the sage-green guardrail on right side
+                    if (i % 7 == 0) {
+                        val rx = s.x - s.rx * (halfW + 8.6f)
+                        val rz = s.z - s.rz * (halfW + 8.6f)
+                        if (TrackLandmarks.isPointClearOfRoad(rx, rz, samples, halfW + 6.2f)) {
+                            addPalmTree(structs, rx, s.y - 0.04f, rz, -s.rx * 0.38f, -s.rz * 0.38f, 0.92f + rng.nextFloat() * 0.28f, rng)
                         }
                     }
                 }
 
-                // === STAGE 4: ARCOS DA LAPA & COLONIAL DISTRICT (image_de29d80b.png) ===
+                // === STAGE 4: ARCOS DA LAPA & COLONIAL LAPA DISTRICT (Reference Image 5) ===
                 else -> {
-                    // Colorful historic colonial Lapa townhouses flanking BOTH sides!
+                    // Colorful historic colonial Lapa sobrados flanking BOTH sides!
                     if (i % 4 == 0) {
                         for (side in floatArrayOf(-1f, 1f)) {
-                            val bDist = halfW + 16.5f + rng.nextFloat() * 5.5f
+                            val bDist = halfW + 16.5f + rng.nextFloat() * 4.5f
                             val bx = s.x + s.rx * side * bDist
                             val bz = s.z + s.rz * side * bDist
                             if (TrackLandmarks.isPointClearOfRoad(bx, bz, samples, halfW + 11f)) {
@@ -911,15 +1207,15 @@ object RioWorldBuilder {
                             }
                         }
                     }
-                    // Tall modern glass office towers rising in the background behind colonial townhouses
-                    if (i % 10 == 0) {
+                    // Sleek blue-gray glass office towers rising in the background behind colonial townhouses
+                    if (i % 9 == 0) {
                         for (side in floatArrayOf(-1f, 1f)) {
-                            val tDist = halfW + 40f + rng.nextFloat() * 18f
+                            val tDist = halfW + 42f + rng.nextFloat() * 18f
                             val tx = s.x + s.rx * side * tDist
                             val tz = s.z + s.rz * side * tDist
-                            val th = 32f + rng.nextFloat() * 28f
+                            val th = 34f + rng.nextFloat() * 28f
                             if (TrackLandmarks.isPointClearOfRoad(tx, tz, samples, halfW + 28f)) {
-                                buildings.add(MeshBuilder.transformMesh(MeshBuilder.createBox(16f, th, 16f), tx = tx, ty = s.y + th * 0.5f - 1f, tz = tz, ry = yaw))
+                                addGlassTower(structs, tx, s.y, tz, yaw, 15.5f, th, 15.5f, glassTints[(i / 9) % glassTints.size])
                             }
                         }
                     }

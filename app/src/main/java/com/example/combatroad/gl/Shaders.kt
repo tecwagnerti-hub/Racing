@@ -134,7 +134,7 @@ float sampleSunShadow(highp vec4 shadowCoord, float ndl) {
     float edgeY = min(uv.y, 1.0 - uv.y);
     float edgeFade = smoothstep(0.0, 0.14, min(edgeX, edgeY));
 
-    highp float bias = max(0.0012, 0.0038 * (1.0 - max(ndl, 0.0)));
+    highp float bias = max(0.00045, 0.0017 * (1.0 - max(ndl, 0.0)));
     highp float currentDepth = uv.z - bias;
     highp float texel = uShadowTexelSize * 1.35;
 

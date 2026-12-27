@@ -465,13 +465,16 @@ class CarBuilder(private val textures: TextureManager) {
             val carWidth = (tmpl.wheelTrackX * 2f + tmpl.wheelWidth * 1.45f).coerceIn(1.9f, 3.0f)
             val carLength = ((tmpl.frontAxleZ - tmpl.rearAxleZ) + tmpl.wheelRadius * 3.8f + 1.15f).coerceIn(3.8f, 6.2f)
             val airExpand = 1f + racer.airHeight * 0.08f
-            val shScaleX = (carWidth * 1.24f / 2.9f) * airExpand
-            val shScaleZ = (carLength * 1.12f / 5.4f) * airExpand
+            val shScaleX = (carWidth * 1.18f / 2.9f) * airExpand
+            val shScaleZ = (carLength * 1.09f / 5.4f) * airExpand
             val shCenterZ = (tmpl.frontAxleZ + tmpl.rearAxleZ) * 0.5f
-            val sunShift = (0.34f + racer.airHeight * 0.16f) * sunShadowShift.coerceIn(0f, 1.25f)
+            // Keep tight underbody AO + tire contact shadow CENTERED directly beneath the car when grounded;
+            // only drift slightly along sun vector while airborne on jumps!
+            val sunShift = (racer.airHeight * 0.14f) * sunShadowShift.coerceIn(0f, 1.25f)
             val shWorldX = racer.x - sunDirX * sunShift
             val shWorldZ = racer.z - sunDirZ * sunShift
-            val groundClearance = 0.036f
+            // Road mesh sits at s.y + 0.02f; place contact AO flush at +0.028f with polygon offset for zero gap & zero z-fighting
+            val groundClearance = 0.028f
             if (racer.useBasis3D) {
                 val shiftRight = -(sunDirX * basisRx + sunDirZ * basisRz) * sunShift
                 val shiftFwd = -(sunDirX * basisFx + sunDirZ * basisFz) * sunShift
@@ -499,13 +502,13 @@ class CarBuilder(private val textures: TextureManager) {
             unlit.setVec2("uUvScale", 1f, 1f)
             unlit.setInt("uUseTexture", 1)
             unlit.setInt("uUseVertexColor", 0)
-            val shAlpha = (0.84f * (1f - racer.airHeight * 0.16f)).coerceIn(0.10f, 0.86f)
+            val shAlpha = (0.94f * (1f - racer.airHeight * 0.18f)).coerceIn(0.12f, 0.95f)
             unlit.setVec4("uColor", 1f, 1f, 1f, shAlpha)
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures.shadowTexId)
             unlit.setInt("uTexture", 0)
             GLES30.glEnable(GLES30.GL_POLYGON_OFFSET_FILL)
-            GLES30.glPolygonOffset(-2f, -2f)
+            GLES30.glPolygonOffset(-3f, -3f)
             shadowQuadMesh.draw()
             GLES30.glDisable(GLES30.GL_POLYGON_OFFSET_FILL)
 
@@ -1162,6 +1165,25 @@ class CarBuilder(private val textures: TextureManager) {
         Matrix.multiplyMM(scratchMvp, 0, lightViewProj, 0, modelMat, 0)
         shadowShader.setMat4("uLightMvpMatrix", scratchMvp)
         tmpl.bodyMesh.draw()
+
+        // Cast all 4 tire meshes into the directional shadow map so shadows physically connect to the asphalt!
+        val tireMesh = wheelMeshes.getOrPut(tmpl.wheelStyle) {
+            val split = CarBodyParts.buildSplitWheelMesh(tmpl.wheelStyle)
+            split.tire.toMesh() to split.rim.toMesh()
+        }.first
+        val wRadiusScale = tmpl.wheelRadius / 0.36f
+        val wheelXs = floatArrayOf(-tmpl.wheelTrackX, tmpl.wheelTrackX, -tmpl.wheelTrackX, tmpl.wheelTrackX)
+        val wheelZs = floatArrayOf(tmpl.frontAxleZ, tmpl.frontAxleZ, tmpl.rearAxleZ, tmpl.rearAxleZ)
+        for (i in 0..3) {
+            val isFront = i < 2
+            val wWidthScale = (if (isFront) tmpl.wheelWidth else tmpl.rearWheelWidth) / 0.28f
+            System.arraycopy(modelMat, 0, scratchChassisMat, 0, 16)
+            Matrix.translateM(scratchChassisMat, 0, wheelXs[i], tmpl.wheelRadius, wheelZs[i])
+            Matrix.scaleM(scratchChassisMat, 0, wWidthScale, wRadiusScale, wRadiusScale)
+            Matrix.multiplyMM(scratchMvp, 0, lightViewProj, 0, scratchChassisMat, 0)
+            shadowShader.setMat4("uLightMvpMatrix", scratchMvp)
+            tireMesh.draw()
+        }
     }
 
     private fun drawLitMesh(

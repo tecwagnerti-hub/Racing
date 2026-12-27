@@ -731,42 +731,42 @@ class TextureManager {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        // Wide soft ambient penumbra around the car footprint
+        // Grounded soft ambient penumbra around the car footprint
         p.shader = RadialGradient(
-            w * 0.5f, h * 0.5f, h * 0.49f,
-            intArrayOf(Color.argb(175, 4, 7, 14), Color.argb(115, 4, 7, 14), Color.argb(32, 4, 7, 14), Color.TRANSPARENT),
-            floatArrayOf(0f, 0.48f, 0.78f, 1f),
+            w * 0.5f, h * 0.5f, h * 0.495f,
+            intArrayOf(Color.argb(228, 3, 5, 10), Color.argb(185, 3, 5, 10), Color.argb(72, 4, 7, 14), Color.TRANSPARENT),
+            floatArrayOf(0f, 0.58f, 0.84f, 1f),
             Shader.TileMode.CLAMP
         )
         c.save()
-        c.scale(0.52f, 1f, w * 0.5f, h * 0.5f)
-        c.drawCircle(w * 0.5f, h * 0.5f, h * 0.49f, p)
+        c.scale(0.56f, 1f, w * 0.5f, h * 0.5f)
+        c.drawCircle(w * 0.5f, h * 0.5f, h * 0.495f, p)
         c.restore()
-        // Smooth rectangular underbody occlusion core fading naturally at bumper/rocker edges
+        // Crisp dark rectangular underbody occlusion core hugging both bumpers & rocker panels
         p.shader = RadialGradient(
-            w * 0.5f, h * 0.5f, h * 0.37f,
-            intArrayOf(Color.argb(210, 0, 0, 0), Color.argb(145, 0, 0, 0), Color.argb(0, 0, 0, 0)),
-            floatArrayOf(0f, 0.56f, 1f),
+            w * 0.5f, h * 0.5f, h * 0.44f,
+            intArrayOf(Color.argb(246, 0, 0, 0), Color.argb(224, 0, 0, 0), Color.argb(110, 0, 0, 0), Color.argb(0, 0, 0, 0)),
+            floatArrayOf(0f, 0.60f, 0.86f, 1f),
             Shader.TileMode.CLAMP
         )
-        c.drawRoundRect(RectF(20f, 26f, w - 20f, h - 26f), 28f, 36f, p)
-        // Soft diffused wheel contact shadows
+        c.drawRoundRect(RectF(12f, 18f, w - 12f, h - 18f), 26f, 34f, p)
+        // Dense tight contact-patch shadows directly underneath all 4 tires
         val wheelSpots = arrayOf(
-            26f to 62f,
-            (w - 26f) to 62f,
-            26f to (h - 62f),
-            (w - 26f) to (h - 62f)
+            23f to 60f,
+            (w - 23f) to 60f,
+            23f to (h - 60f),
+            (w - 23f) to (h - 60f)
         )
         for ((wx, wy) in wheelSpots) {
             p.shader = RadialGradient(
-                wx, wy, 22f,
-                intArrayOf(Color.argb(195, 0, 0, 0), Color.argb(90, 0, 0, 0), Color.TRANSPARENT),
-                floatArrayOf(0f, 0.52f, 1f),
+                wx, wy, 24f,
+                intArrayOf(Color.argb(252, 0, 0, 0), Color.argb(185, 0, 0, 0), Color.TRANSPARENT),
+                floatArrayOf(0f, 0.58f, 1f),
                 Shader.TileMode.CLAMP
             )
             c.save()
-            c.scale(0.82f, 1.15f, wx, wy)
-            c.drawCircle(wx, wy, 22f, p)
+            c.scale(0.86f, 1.25f, wx, wy)
+            c.drawCircle(wx, wy, 24f, p)
             c.restore()
         }
         p.shader = null

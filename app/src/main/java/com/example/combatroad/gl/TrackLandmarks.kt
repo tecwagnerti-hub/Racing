@@ -533,20 +533,7 @@ object TrackLandmarks {
                         emissives.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(19f, 1.2f, 23f), tx = gx, ty = sHero.y + 27f, tz = gz, ry = heroYaw), 0xFF38BDF8.toInt()))
                     }
                 }
-                spec.theme == TrackTheme.RIO_COAST && startIdx == 0 -> {
-                    val cx = sHero.x + sHero.rx * 78f; val cz = sHero.z + sHero.rz * 78f
-                    if (isPointClearOfRoad(cx, cz, samples, halfW + 38f)) {
-                        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createCone(30f, 46f, 10), tx = cx, ty = sHero.y + 21f, tz = cz), 0xFF15803D.toInt()))
-                        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(6.5f, 6.5f, 6.5f), tx = cx, ty = sHero.y + 44f, tz = cz), 0xFFE2E8F0.toInt()))
-                        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createCylinder(1.6f, 2.2f, 15f, 8), tx = cx, ty = sHero.y + 53f, tz = cz), 0xFFF8FAFC.toInt()))
-                        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(16f, 1.9f, 1.9f), tx = cx, ty = sHero.y + 57f, tz = cz, ry = heroYaw), 0xFFF8FAFC.toInt()))
-                        emissives.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createSphere(2.0f, 8, 6), tx = cx, ty = sHero.y + 62f, tz = cz), 0xFFFDE047.toInt()))
-                    }
-                    val px2 = sHero.x - sHero.rx * 90f; val pz2 = sHero.z - sHero.rz * 90f
-                    if (isPointClearOfRoad(px2, pz2, samples, halfW + 32f)) {
-                        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createCapsule(23f, 40f), tx = px2, ty = sHero.y + 19f, tz = pz2), 0xFF64748B.toInt()))
-                    }
-                }
+                spec.theme == TrackTheme.RIO_COAST -> Unit // Canonical 1x Cristo Redentor & 1x Pão de Açúcar live exclusively in RioWorldBuilder.buildRioHorizonPanorama()
                 spec.theme == TrackTheme.PAULISTA && abs(progressMid - 0.35f) < 0.12f -> {
                     val mx = sHero.x + sHero.rx * (halfW + 24f); val mz = sHero.z + sHero.rz * (halfW + 24f)
                     if (isPointClearOfRoad(mx, mz, samples, halfW + 20f)) {

@@ -834,7 +834,7 @@ class CombatRoadRenderer(
             GLES30.glEnable(GLES30.GL_CULL_FACE)
             GLES30.glCullFace(GLES30.GL_BACK)
             GLES30.glEnable(GLES30.GL_POLYGON_OFFSET_FILL)
-            GLES30.glPolygonOffset(2.2f, 3.5f)
+            GLES30.glPolygonOffset(1.3f, 1.8f)
 
             val shadowRadius = halfExtent * 1.45f
             val shadowRadiusSq = shadowRadius * shadowRadius
@@ -956,8 +956,8 @@ class CombatRoadRenderer(
             litShader.setInt("uShadowEnabled", 1)
             litShader.setMat4("uLightSpaceMatrix", savedLightVp)
             litShader.setFloat("uShadowTexelSize", 1f / sm.size.toFloat())
-            val shStrength = (0.68f - env.nightFactor * 0.24f - (if (engine.currentWeather == WeatherType.STORM) 0.18f else 0f))
-                .coerceIn(0.28f, 0.72f)
+            val shStrength = (0.74f - env.nightFactor * 0.24f - (if (engine.currentWeather == WeatherType.STORM) 0.18f else 0f))
+                .coerceIn(0.32f, 0.78f)
             litShader.setFloat("uShadowStrength", shStrength)
             GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, sm.depthTextureId)

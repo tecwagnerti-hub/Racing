@@ -573,7 +573,7 @@ class AudioSynthesizer(private val appContext: Context? = null) {
         if (MUSIC_TRACKS.containsKey(trackId)) return trackId
         return when (trackId) {
             // Funked Up — OpenGameArt (Upbeat groove for coastal Rio & Natal street races)
-            "rio-atlantica", "rio-orla", "rn-ponte-navarro", "natal-ponte" ->
+            "rio-copacabana", "rio-atlantica", "rio-orla", "rn-ponte-navarro", "natal-ponte" ->
                 "funked-up"
             // Midnight Cruiser — Ragnar Random (Sunny coastal synthwave)
             "costa-do-sol" ->

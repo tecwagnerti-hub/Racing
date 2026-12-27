@@ -18,7 +18,8 @@ class RoadRibbonChunk(
     val structureMesh: Mesh?,
     val emissiveMesh: Mesh?,
     val gravelRoadMesh: Mesh? = null,
-    val mudRoadMesh: Mesh? = null
+    val mudRoadMesh: Mesh? = null,
+    val tunnelHazardMesh: Mesh? = null
 ) {
     fun dispose() {
         roadMesh.dispose()
@@ -29,6 +30,7 @@ class RoadRibbonChunk(
         emissiveMesh?.dispose()
         gravelRoadMesh?.dispose()
         mudRoadMesh?.dispose()
+        tunnelHazardMesh?.dispose()
     }
 }
 
@@ -70,7 +72,8 @@ class BuiltTrackMeshes(
     val tunnelLightPositions: List<FloatArray> = emptyList(),
     val streetLightPositions: List<FloatArray> = emptyList(),
     val obstacleDraws: List<ObstacleDrawEntry> = emptyList(),
-    val chevronDraws: List<ChevronDrawEntry> = emptyList()
+    val chevronDraws: List<ChevronDrawEntry> = emptyList(),
+    val rioGantrySignMatrices: List<FloatArray> = emptyList()
 ) {
     fun dispose() {
         roadChunks.forEach { it.dispose() }
@@ -131,6 +134,7 @@ class TrackBuilder(private val textures: TextureManager) {
     val boostArrowQuadMesh: Mesh
     val checkerBannerMesh: Mesh
     val billboardPlaneMesh: Mesh
+    val rioGantrySignMesh: Mesh
     val lightBulbMesh: Mesh
     val rockObsMesh: Mesh
     val barrierObsMesh: Mesh
@@ -143,6 +147,7 @@ class TrackBuilder(private val textures: TextureManager) {
         boostArrowQuadMesh = MeshBuilder.createPlaneXZ(3.2f, 5.2f).toMesh()
         checkerBannerMesh = MeshBuilder.createPlaneXY(16f, 2.1f).toMesh()
         billboardPlaneMesh = MeshBuilder.createPlaneXY(13f, 6.2f).toMesh()
+        rioGantrySignMesh = MeshBuilder.createPlaneXY(15.6f, 4.88f).toMesh()
         lightBulbMesh = MeshBuilder.createSphere(0.36f, 10, 8).toMesh()
         rockObsMesh = MeshBuilder.colorize(MeshBuilder.createSphere(1.0f, 7, 5), 0xFF64748B.toInt()).toMesh()
         barrierObsMesh = MeshBuilder.colorize(MeshBuilder.createBox(1.1f, 0.95f, 2.2f), 0xFFF97316.toInt()).toMesh()
@@ -413,6 +418,7 @@ class TrackBuilder(private val textures: TextureManager) {
         val roadChunks = mutableListOf<RoadRibbonChunk>()
         val tunnelLightPositions = mutableListOf<FloatArray>()
         val streetLightPositions = mutableListOf<FloatArray>()
+        val rioGantrySignMatrices = mutableListOf<FloatArray>()
 
         val shoulderColor = when (spec.theme) {
             TrackTheme.COASTAL -> 0xFFFDE68A.toInt()
@@ -450,6 +456,8 @@ class TrackBuilder(private val textures: TextureManager) {
 
             val chunkStruct = mutableListOf<MeshData>()
             val chunkEmissive = mutableListOf<MeshData>()
+            val hazV = ArrayList<Float>()
+            val hazI = ArrayList<Int>()
 
             var minX = Float.MAX_VALUE; var maxX = -Float.MAX_VALUE
             var minY = Float.MAX_VALUE; var maxY = -Float.MAX_VALUE
@@ -526,8 +534,11 @@ class TrackBuilder(private val textures: TextureManager) {
                     if (hasJump && TrackMath.isProgressInZones(progMid, spec.jumpZones)) continue
                     if (spec.theme == TrackTheme.FARM && !(spec.viaductZones.isNotEmpty() && TrackMath.isProgressInZones(progMid, spec.viaductZones))) continue
                     // On Rio Coast, +s.rx (side > 0f) is LEFT oceanfront -> keep completely open into Copacabana sidewalk!
-                    // Keep sage-green metal highway guardrail on RIGHT (-s.rx, side < 0f).
-                    if (spec.theme == TrackTheme.RIO_COAST && side > 0f && !(spec.viaductZones.isNotEmpty() && TrackMath.isProgressInZones(progMid, spec.viaductZones))) continue
+                    // Keep sage-green metal highway guardrail on RIGHT (-s.rx, side < 0f), except inside tunnel lining.
+                    if (spec.theme == TrackTheme.RIO_COAST) {
+                        if (side > 0f && !(spec.viaductZones.isNotEmpty() && TrackMath.isProgressInZones(progMid, spec.viaductZones))) continue
+                        if (spec.tunnelZones.isNotEmpty() && TrackMath.isProgressInZones(progMid, spec.tunnelZones)) continue
+                    }
                     val a = k * 2; val b = a + 1; val c = a + 2; val d = a + 3
                     if (side > 0f) ri.addAll(listOf(a, b, d, a, d, c)) else ri.addAll(listOf(a, d, b, a, c, d))
                 }
@@ -647,21 +658,43 @@ class TrackBuilder(private val textures: TextureManager) {
             if (spec.tunnelZones.isNotEmpty()) {
                 val tunV = ArrayList<Float>()
                 val tunI = ArrayList<Int>()
-                val inHalf = halfW + 3.95f
-                val outHalf = halfW + 5.15f
-                val innerProfileLat = floatArrayOf(
-                    -inHalf, -inHalf, -inHalf * 0.88f, -inHalf * 0.48f, 0f,
-                    inHalf * 0.48f, inHalf * 0.88f, inHalf, inHalf
-                )
-                val innerProfileUp = floatArrayOf(
-                    -0.45f, 3.15f, 5.55f, 7.10f, 7.65f,
-                    7.10f, 5.55f, 3.15f, -0.45f
-                )
-                val outerProfileLat = floatArrayOf(-outHalf, -outHalf, 0f, outHalf, outHalf)
-                val outerProfileUp = floatArrayOf(-0.65f, 4.45f, 8.85f, 4.45f, -0.65f)
                 val isThemeDark = spec.theme == TrackTheme.CYBERPUNK || spec.theme == TrackTheme.NEON
                 val isRioTun = spec.theme == TrackTheme.RIO_COAST
-                val lampArgb = if (isThemeDark) spec.accentLightHex else if (isRioTun) 0xFFFCFFE8.toInt() else 0xFFFFF5DC.toInt()
+                val inHalf = if (isRioTun) halfW + 2.85f else halfW + 3.95f
+                val outHalf = if (isRioTun) inHalf + 1.45f else halfW + 5.15f
+                val rioSpringY = 2.65f
+                val rioArchH = 7.45f
+                val rioArchSegs = 12
+                val innerProfileLat: FloatArray
+                val innerProfileUp: FloatArray
+                val outerProfileLat: FloatArray
+                val outerProfileUp: FloatArray
+                if (isRioTun) {
+                    val totalPts = rioArchSegs + 3 // left foot + 11+1 arc points + right foot
+                    innerProfileLat = FloatArray(totalPts)
+                    innerProfileUp = FloatArray(totalPts)
+                    innerProfileLat[0] = -inHalf; innerProfileUp[0] = -0.35f
+                    for (p in 0..rioArchSegs) {
+                        val ang = PI.toFloat() * (1f - p.toFloat() / rioArchSegs)
+                        innerProfileLat[p + 1] = cos(ang) * inHalf
+                        innerProfileUp[p + 1] = rioSpringY + sin(ang) * rioArchH
+                    }
+                    innerProfileLat[totalPts - 1] = inHalf; innerProfileUp[totalPts - 1] = -0.35f
+                    outerProfileLat = floatArrayOf(-outHalf, -outHalf, -outHalf * 0.65f, 0f, outHalf * 0.65f, outHalf, outHalf)
+                    outerProfileUp = floatArrayOf(-0.6f, 3.6f, 9.2f, 11.4f, 9.2f, 3.6f, -0.6f)
+                } else {
+                    innerProfileLat = floatArrayOf(
+                        -inHalf, -inHalf, -inHalf * 0.88f, -inHalf * 0.48f, 0f,
+                        inHalf * 0.48f, inHalf * 0.88f, inHalf, inHalf
+                    )
+                    innerProfileUp = floatArrayOf(
+                        -0.45f, 3.15f, 5.55f, 7.10f, 7.65f,
+                        7.10f, 5.55f, 3.15f, -0.45f
+                    )
+                    outerProfileLat = floatArrayOf(-outHalf, -outHalf, 0f, outHalf, outHalf)
+                    outerProfileUp = floatArrayOf(-0.65f, 4.45f, 8.85f, 4.45f, -0.65f)
+                }
+                val lampArgb = if (isThemeDark) spec.accentLightHex else if (isRioTun) 0xFFFFFCE6.toInt() else 0xFFFFF5DC.toInt()
 
                 fun pushTunQuad(
                     ax: Float, ay: Float, az: Float,
@@ -692,6 +725,160 @@ class TrackBuilder(private val textures: TextureManager) {
                     tunI.add(base); tunI.add(base + 2); tunI.add(base + 3)
                 }
 
+                fun pushHazardQuad(
+                    ax: Float, ay: Float, az: Float, uA: Float, vA: Float,
+                    bx: Float, by: Float, bz: Float, uB: Float, vB: Float,
+                    cx: Float, cy: Float, cz: Float, uC: Float, vC: Float,
+                    dx: Float, dy: Float, dz: Float, uD: Float, vD: Float
+                ) {
+                    val e1x = bx - ax; val e1y = by - ay; val e1z = bz - az
+                    val e2x = cx - ax; val e2y = cy - ay; val e2z = cz - az
+                    val nx = e1y * e2z - e1z * e2y
+                    val ny = e1z * e2x - e1x * e2z
+                    val nz = e1x * e2y - e1y * e2x
+                    val nl = sqrt(nx * nx + ny * ny + nz * nz).let { if (it > 1e-5f) it else 1f }
+                    val base = hazV.size / 8
+                    fun pv(px: Float, py: Float, pz: Float, u: Float, v: Float) {
+                        hazV.add(px); hazV.add(py); hazV.add(pz)
+                        hazV.add(nx / nl); hazV.add(ny / nl); hazV.add(nz / nl)
+                        hazV.add(u); hazV.add(v)
+                    }
+                    pv(ax, ay, az, uA, vA); pv(bx, by, bz, uB, vB)
+                    pv(cx, cy, cz, uC, vC); pv(dx, dy, dz, uD, vD)
+                    hazI.add(base); hazI.add(base + 1); hazI.add(base + 2)
+                    hazI.add(base); hazI.add(base + 2); hazI.add(base + 3)
+                }
+
+                // Helper to emit a solid concrete arched portal headwall with semicircular cutout
+                fun emitRioArchPortalFace(
+                    sP: TrackSample,
+                    centerLat: Float,
+                    faceBackOff: Float,
+                    depth: Float,
+                    archHalfW: Float,
+                    topY: Float,
+                    sidePadLeft: Float,
+                    sidePadRight: Float,
+                    addDarkBoreBack: Boolean
+                ) {
+                    val cx = sP.x + sP.rx * centerLat
+                    val cy = sP.y + sP.ry * centerLat
+                    val cz = sP.z + sP.rz * centerLat
+                    val colFront = 0xFFD4CEC2.toInt()
+                    val colRim = 0xFFBEB7AA.toInt()
+                    val colCoping = 0xFFE2DDD3.toInt()
+                    val colDarkBore = 0xFF1E242D.toInt()
+                    val colSpandrel = 0xFFC7C0B3.toInt()
+                    val frontZ = faceBackOff
+                    val backZ = faceBackOff + depth
+
+                    fun wp(lat: Float, up: Float, fwdOff: Float): FloatArray = floatArrayOf(
+                        cx + sP.rx * lat + sP.ux * up + sP.tx * fwdOff,
+                        cy + sP.ry * lat + sP.uy * up + sP.ty * fwdOff,
+                        cz + sP.rz * lat + sP.uz * up + sP.tz * fwdOff
+                    )
+
+                    // Solid left & right flanking jamb piers (from floor to topY)
+                    val lOuter = -archHalfW - sidePadLeft
+                    val rOuter = archHalfW + sidePadRight
+                    val jambL = wp(-archHalfW - sidePadLeft * 0.5f, topY * 0.5f - 0.2f, frontZ + depth * 0.5f)
+                    chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(
+                        MeshBuilder.createBox(sidePadLeft, topY + 0.4f, depth),
+                        tx = jambL[0], ty = jambL[1], tz = jambL[2],
+                        rx = sP.rx, ry = sP.ry, rz = sP.rz, ux = sP.ux, uy = sP.uy, uz = sP.uz, fx = sP.tx, fy = sP.ty, fz = sP.tz
+                    ), colFront))
+                    val jambR = wp(archHalfW + sidePadRight * 0.5f, topY * 0.5f - 0.2f, frontZ + depth * 0.5f)
+                    chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(
+                        MeshBuilder.createBox(sidePadRight, topY + 0.4f, depth),
+                        tx = jambR[0], ty = jambR[1], tz = jambR[2],
+                        rx = sP.rx, ry = sP.ry, rz = sP.rz, ux = sP.ux, uy = sP.uy, uz = sP.uz, fx = sP.tx, fy = sP.ty, fz = sP.tz
+                    ), colFront))
+
+                    // Curved arch spandrel wall connecting semicircular arch curve smoothly up to topY
+                    for (p in 0 until rioArchSegs) {
+                        val a0 = PI.toFloat() * (1f - p.toFloat() / rioArchSegs)
+                        val a1 = PI.toFloat() * (1f - (p + 1).toFloat() / rioArchSegs)
+                        val x0 = cos(a0) * archHalfW; val y0 = rioSpringY + sin(a0) * rioArchH
+                        val x1 = cos(a1) * archHalfW; val y1 = rioSpringY + sin(a1) * rioArchH
+                        // Front face (normal facing -t)
+                        val f0 = wp(x0, y0, frontZ); val f1 = wp(x1, y1, frontZ)
+                        val ft1 = wp(x1, topY, frontZ); val ft0 = wp(x0, topY, frontZ)
+                        pushTunQuad(f0[0], f0[1], f0[2], ft0[0], ft0[1], ft0[2], ft1[0], ft1[1], ft1[2], f1[0], f1[1], f1[2], colFront)
+                        // Back face (normal facing +t)
+                        val b0 = wp(x0, y0, backZ); val b1 = wp(x1, y1, backZ)
+                        val bt1 = wp(x1, topY, backZ); val bt0 = wp(x0, topY, backZ)
+                        pushTunQuad(b0[0], b0[1], b0[2], b1[0], b1[1], b1[2], bt1[0], bt1[1], bt1[2], bt0[0], bt0[1], bt0[2], colSpandrel)
+                        // Inner arch soffit ring bevel framing the portal mouth!
+                        pushTunQuad(f0[0], f0[1], f0[2], f1[0], f1[1], f1[2], b1[0], b1[1], b1[2], b0[0], b0[1], b0[2], colRim)
+                        // Subtle projecting stone arch voussoir collar ring
+                        val mx = (x0 + x1) * 0.5f; val my = (y0 + y1) * 0.5f
+                        val segW = hypot(x1 - x0, y1 - y0) + 0.14f
+                        val ringAng = atan2(y1 - y0, x1 - x0)
+                        val rm = wp(mx, my + 0.22f, frontZ - 0.14f)
+                        chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(
+                            MeshBuilder.transformMesh(MeshBuilder.createBox(segW, 0.52f, 0.36f), rz = ringAng),
+                            tx = rm[0], ty = rm[1], tz = rm[2],
+                            rx = sP.rx, ry = sP.ry, rz = sP.rz, ux = sP.ux, uy = sP.uy, uz = sP.uz, fx = sP.tx, fy = sP.ty, fz = sP.tz
+                        ), colRim))
+                    }
+
+                    // Thick projecting concrete coping parapet crowning the portal wall
+                    val spanW = rOuter - lOuter
+                    val midSpan = (lOuter + rOuter) * 0.5f
+                    val capP = wp(midSpan, topY + 0.42f, frontZ + depth * 0.42f)
+                    chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(
+                        MeshBuilder.createBox(spanW + 0.8f, 0.92f, depth + 0.72f),
+                        tx = capP[0], ty = capP[1], tz = capP[2],
+                        rx = sP.rx, ry = sP.ry, rz = sP.rz, ux = sP.ux, uy = sP.uy, uz = sP.uz, fx = sP.tx, fy = sP.ty, fz = sP.tz
+                    ), colCoping))
+
+                    // Vertical textured yellow/black hazard chevron jamb panels flanking arch mouth!
+                    val zHaz = frontZ - 0.08f
+                    for (side in floatArrayOf(-1f, 1f)) {
+                        val j0 = side * (archHalfW + 0.05f)
+                        val j1 = side * (archHalfW + 1.85f)
+                        val xLo = min(j0, j1); val xHi = max(j0, j1)
+                        val hBot = 0.04f; val hTop = 4.05f
+                        val p0 = wp(xLo, hBot, zHaz); val p1 = wp(xHi, hBot, zHaz)
+                        val p2 = wp(xHi, hTop, zHaz); val p3 = wp(xLo, hTop, zHaz)
+                        pushHazardQuad(
+                            p0[0], p0[1], p0[2], 0f, 0f,
+                            p1[0], p1[1], p1[2], 0.75f, 0f,
+                            p2[0], p2[1], p2[2], 0.75f, 1.8f,
+                            p3[0], p3[1], p3[2], 0f, 1.8f
+                        )
+                    }
+
+                    // Recessed dark bore interior backdrop for the companion twin-bore tunnel arch
+                    if (addDarkBoreBack) {
+                        val db = wp(0f, (rioSpringY + rioArchH) * 0.48f, backZ + 0.4f)
+                        chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(
+                            MeshBuilder.createBox(archHalfW * 2.15f, rioSpringY + rioArchH + 0.6f, 0.8f),
+                            tx = db[0], ty = db[1], tz = db[2],
+                            rx = sP.rx, ry = sP.ry, rz = sP.rz, ux = sP.ux, uy = sP.uy, uz = sP.uz, fx = sP.tx, fy = sP.ty, fz = sP.tz
+                        ), colDarkBore))
+                        // Subtle recessed warm pin-lights arcing inside the dark companion bore
+                        for (lp in 1..7) {
+                            val la = PI.toFloat() * (0.14f + 0.72f * (lp / 8f))
+                            val lx = cos(la) * (archHalfW * 0.78f)
+                            val ly = rioSpringY + sin(la) * (rioArchH * 0.78f)
+                            val lPos = wp(lx, ly, backZ - 0.1f)
+                            chunkEmissive.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(
+                                MeshBuilder.createBox(0.5f, 0.28f, 0.28f),
+                                tx = lPos[0], ty = lPos[1], tz = lPos[2],
+                                rx = sP.rx, ry = sP.ry, rz = sP.rz, ux = sP.ux, uy = sP.uy, uz = sP.uz, fx = sP.tx, fy = sP.ty, fz = sP.tz
+                            ), 0xFFFFDF8A.toInt()))
+                        }
+                        // Side retaining wall inside companion bore base
+                        val roadStub = wp(0f, 0.08f, backZ * 0.5f + frontZ * 0.5f)
+                        chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(
+                            MeshBuilder.createBox(archHalfW * 2.0f, 0.18f, depth + 2.0f),
+                            tx = roadStub[0], ty = roadStub[1], tz = roadStub[2],
+                            rx = sP.rx, ry = sP.ry, rz = sP.rz, ux = sP.ux, uy = sP.uy, uz = sP.uz, fx = sP.tx, fy = sP.ty, fz = sP.tz
+                        ), 0xFF374151.toInt()))
+                    }
+                }
+
                 for (k in 0 until segs) {
                     val idxA = (i0 + k) % n
                     val idxB = (i0 + k + 1) % n
@@ -706,8 +893,9 @@ class TrackBuilder(private val textures: TextureManager) {
                     val sA = samples[idxA]
                     val sB = samples[idxB]
 
-                    // Continuous inner arch lining (9 profile segments = 8 strips)
-                    for (j in 0 until innerProfileLat.size - 1) {
+                    // Continuous inner arch lining
+                    val lastSeg = innerProfileLat.size - 2
+                    for (j in 0..lastSeg) {
                         val l0 = innerProfileLat[j]; val u0 = innerProfileUp[j]
                         val l1 = innerProfileLat[j + 1]; val u1 = innerProfileUp[j + 1]
                         val ax = sA.x + sA.rx * l0 + sA.ux * u0
@@ -722,12 +910,13 @@ class TrackBuilder(private val textures: TextureManager) {
                         val dx = sB.x + sB.rx * l0 + sB.ux * u0
                         val dy = sB.y + sB.ry * l0 + sB.uy * u0
                         val dz = sB.z + sB.rz * l0 + sB.uz * u0
+                        val alt = if (idxA % 2 == 0) 0 else 1
                         val wallCol = when {
-                            isRioTun && (j == 0 || j == 7) -> 0xFFD2CCC0.toInt() // bright warm concrete lower walls
-                            isRioTun && (j == 1 || j == 6) -> 0xFFB8B2A6.toInt() // clean mid concrete shoulder
-                            isRioTun -> 0xFF9EA5AF.toInt()                       // bright steel-grey tunnel vault
-                            j == 0 || j == 7 -> if (isThemeDark) 0xFF283548.toInt() else 0xFF475569.toInt()
-                            j == 1 || j == 6 -> if (isThemeDark) 0xFF1E293B.toInt() else 0xFF334155.toInt()
+                            isRioTun && (j == 0 || j == lastSeg) -> if (alt == 0) 0xFFDAD4C8.toInt() else 0xFFD1CBBF.toInt()
+                            isRioTun && (j == 1 || j == lastSeg - 1) -> if (alt == 0) 0xFFC7C1B5.toInt() else 0xFFBEB8AC.toInt()
+                            isRioTun -> if (alt == 0) 0xFFAEB5BE.toInt() else 0xFFA2AAB4.toInt()
+                            j == 0 || j == lastSeg -> if (isThemeDark) 0xFF283548.toInt() else 0xFF475569.toInt()
+                            j == 1 || j == lastSeg - 1 -> if (isThemeDark) 0xFF1E293B.toInt() else 0xFF334155.toInt()
                             else -> if (isThemeDark) 0xFF0F172A.toInt() else 0xFF1E293B.toInt()
                         }
                         pushTunQuad(ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, wallCol)
@@ -756,44 +945,143 @@ class TrackBuilder(private val textures: TextureManager) {
                     // Solid portal ring faces at tunnel entrance/exit boundaries
                     val inPrev = TrackMath.isProgressInZones(idxPrev.toFloat() / max(1, n - 1), spec.tunnelZones)
                     val inNext = TrackMath.isProgressInZones(idxNext.toFloat() / max(1, n - 1), spec.tunnelZones)
-                    val portalCol = if (isRioTun) 0xFFC5BFB3.toInt() else 0xFF334155.toInt()
-                    val lintelCol = if (isRioTun) 0xFFD2CCC0.toInt() else 0xFF1E293B.toInt()
                     if (inA && !inPrev) {
-                        chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(1.5f, 9.2f, 1.8f), tx = sA.x - sA.rx * (inHalf + 0.55f) + sA.ux * 4.2f, ty = sA.y - sA.ry * (inHalf + 0.55f) + sA.uy * 4.2f, tz = sA.z - sA.rz * (inHalf + 0.55f) + sA.uz * 4.2f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), portalCol))
-                        chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(1.5f, 9.2f, 1.8f), tx = sA.x + sA.rx * (inHalf + 0.55f) + sA.ux * 4.2f, ty = sA.y + sA.ry * (inHalf + 0.55f) + sA.uy * 4.2f, tz = sA.z + sA.rz * (inHalf + 0.55f) + sA.uz * 4.2f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), portalCol))
-                        chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(outHalf * 2f + 1.8f, 2.2f, 2.0f), tx = sA.x + sA.ux * 8.4f, ty = sA.y + sA.uy * 8.4f, tz = sA.z + sA.uz * 8.4f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), lintelCol))
                         if (isRioTun) {
-                            // Yellow/black safety pillar chevrons + green Brazilian highway portal sign board + lush hill crown!
-                            for (side in floatArrayOf(-1f, 1f)) {
-                                for (hy in 0..4) {
-                                    val stripeCol = if (hy % 2 == 0) 0xFFFACC15.toInt() else 0xFF1F2937.toInt()
-                                    chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(1.62f, 0.85f, 0.42f), tx = sA.x + sA.rx * side * (inHalf + 0.45f) + sA.ux * (0.6f + hy * 0.85f) - sA.tx * 0.82f, ty = sA.y + sA.ry * side * (inHalf + 0.45f) + sA.uy * (0.6f + hy * 0.85f) - sA.ty * 0.82f, tz = sA.z + sA.rz * side * (inHalf + 0.45f) + sA.uz * (0.6f + hy * 0.85f) - sA.tz * 0.82f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), stripeCol))
-                                }
+                            // Primary highway arched concrete portal
+                            emitRioArchPortalFace(
+                                sP = sA, centerLat = 0f, faceBackOff = -0.9f, depth = 2.4f,
+                                archHalfW = inHalf, topY = 12.2f,
+                                sidePadLeft = 4.6f, sidePadRight = 2.6f, addDarkBoreBack = false
+                            )
+                            // Companion LEFT twin-bore tunnel arch nestled into the cliffside!
+                            val compHalfW = inHalf * 0.72f
+                            val compCenter = inHalf + 2.6f + compHalfW
+                            emitRioArchPortalFace(
+                                sP = sA, centerLat = compCenter, faceBackOff = -0.85f, depth = 3.6f,
+                                archHalfW = compHalfW, topY = 12.2f,
+                                sidePadLeft = 1.2f, sidePadRight = 4.8f, addDarkBoreBack = true
+                            )
+                            // Rugged layered granite mountain & lush green canopy crowning the twin-bore portal!
+                            val rockCols = intArrayOf(0xFF8C7B6B.toInt(), 0xFF736455.toInt(), 0xFF9C8B7A.toInt())
+                            val greenCols = intArrayOf(0xFF2FA346.toInt(), 0xFF3FB852.toInt(), 0xFF227E3B.toInt())
+                            for (ri in 0..7) {
+                                val rLat = -inHalf * 0.7f + ri * (inHalf * 0.62f)
+                                val rH = 7.5f + (ri % 3) * 4.2f
+                                val rW = 10.5f + (ri % 2) * 3.8f
+                                val rFwd = 5.0f + (ri % 2) * 3.0f
+                                val rxP = sA.x + sA.rx * rLat + sA.ux * (12.0f + rH * 0.36f) + sA.tx * rFwd
+                                val ryP = sA.y + sA.ry * rLat + sA.uy * (12.0f + rH * 0.36f) + sA.ty * rFwd
+                                val rzP = sA.z + sA.rz * rLat + sA.uz * (12.0f + rH * 0.36f) + sA.tz * rFwd
+                                chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(
+                                    MeshBuilder.createTaperedBox(rW, rH, 12f, 0.58f, 0.68f),
+                                    tx = rxP, ty = ryP, tz = rzP,
+                                    rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz
+                                ), rockCols[ri % rockCols.size]))
+                                chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(
+                                    MeshBuilder.transformMesh(MeshBuilder.createSphere(rW * 0.64f, 7, 5), sy = 0.62f),
+                                    tx = rxP + sA.ux * (rH * 0.55f), ty = ryP + sA.uy * (rH * 0.55f), tz = rzP + sA.uz * (rH * 0.55f),
+                                    rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz
+                                ), greenCols[ri % greenCols.size]))
                             }
-                            chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(12.5f, 2.9f, 0.36f), tx = sA.x + sA.ux * 8.3f - sA.tx * 1.1f, ty = sA.y + sA.uy * 8.3f - sA.ty * 1.1f, tz = sA.z + sA.uz * 8.3f - sA.tz * 1.1f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), 0xFF118044.toInt()))
-                            chunkEmissive.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(11.6f, 0.14f, 0.42f), tx = sA.x + sA.ux * 9.65f - sA.tx * 1.12f, ty = sA.y + sA.uy * 9.65f - sA.ty * 1.12f, tz = sA.z + sA.uz * 9.65f - sA.tz * 1.12f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), 0xFFF8FAFC.toInt()))
-                            // Lush green hill crest mound sitting cleanly above the tunnel portal roof
-                            chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.transformMesh(MeshBuilder.createSphere(outHalf * 0.92f, 8, 6), sy = 0.56f), tx = sA.x + sA.ux * 10.6f + sA.tx * 4.5f, ty = sA.y + sA.uy * 10.6f + sA.ty * 4.5f, tz = sA.z + sA.uz * 10.6f + sA.tz * 4.5f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), 0xFF2FA346.toInt()))
+                            // Steel overhead highway gantry truss + real green Brazilian sign (rioGantrySignTexId)!
+                            val gIdx = max(0, idxA - 2)
+                            val sG = samples[gIdx]
+                            val gSpan = halfW + 4.4f
+                            val gY = 8.4f
+                            for (side in floatArrayOf(-1f, 1f)) {
+                                chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(
+                                    MeshBuilder.createCylinder(0.24f, 0.30f, gY + 1.2f, 6),
+                                    tx = sG.x + sG.rx * side * gSpan + sG.ux * ((gY + 1.2f) * 0.5f),
+                                    ty = sG.y + sG.ry * side * gSpan + sG.uy * ((gY + 1.2f) * 0.5f),
+                                    tz = sG.z + sG.rz * side * gSpan + sG.uz * ((gY + 1.2f) * 0.5f),
+                                    rx = sG.rx, ry = sG.ry, rz = sG.rz, ux = sG.ux, uy = sG.uy, uz = sG.uz, fx = sG.tx, fy = sG.ty, fz = sG.tz
+                                ), 0xFF64748B.toInt()))
+                            }
+                            chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(
+                                MeshBuilder.createBox(gSpan * 2f + 0.6f, 0.65f, 0.65f),
+                                tx = sG.x + sG.ux * gY, ty = sG.y + sG.uy * gY, tz = sG.z + sG.uz * gY,
+                                rx = sG.rx, ry = sG.ry, rz = sG.rz, ux = sG.ux, uy = sG.uy, uz = sG.uz, fx = sG.tx, fy = sG.ty, fz = sG.tz
+                            ), 0xFF475569.toInt()))
+                            val gYaw = atan2(sG.tx, sG.tz)
+                            val signMat = FloatArray(16)
+                            Matrix.setIdentityM(signMat, 0)
+                            Matrix.translateM(signMat, 0, sG.x - sG.tx * 0.45f, sG.y + gY + 0.25f, sG.z - sG.tz * 0.45f)
+                            Matrix.rotateM(signMat, 0, gYaw * 57.29578f + 180f, 0f, 1f, 0f)
+                            rioGantrySignMatrices.add(signMat)
+                        } else {
+                            val portalCol = 0xFF334155.toInt()
+                            val lintelCol = 0xFF1E293B.toInt()
+                            chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(1.5f, 9.2f, 1.8f), tx = sA.x - sA.rx * (inHalf + 0.55f) + sA.ux * 4.2f, ty = sA.y - sA.ry * (inHalf + 0.55f) + sA.uy * 4.2f, tz = sA.z - sA.rz * (inHalf + 0.55f) + sA.uz * 4.2f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), portalCol))
+                            chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(1.5f, 9.2f, 1.8f), tx = sA.x + sA.rx * (inHalf + 0.55f) + sA.ux * 4.2f, ty = sA.y + sA.ry * (inHalf + 0.55f) + sA.uy * 4.2f, tz = sA.z + sA.rz * (inHalf + 0.55f) + sA.uz * 4.2f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), portalCol))
+                            chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(outHalf * 2f + 1.8f, 2.2f, 2.0f), tx = sA.x + sA.ux * 8.4f, ty = sA.y + sA.uy * 8.4f, tz = sA.z + sA.uz * 8.4f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), lintelCol))
+                            chunkEmissive.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(inHalf * 1.4f, 0.24f, 0.35f), tx = sA.x + sA.ux * 7.35f - sA.tx * 0.65f, ty = sA.y + sA.uy * 7.35f - sA.ty * 0.65f, tz = sA.z + sA.uz * 7.35f - sA.tz * 0.65f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), lampArgb))
                         }
-                        chunkEmissive.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(inHalf * 1.4f, 0.24f, 0.35f), tx = sA.x + sA.ux * 7.35f - sA.tx * 0.65f, ty = sA.y + sA.uy * 7.35f - sA.ty * 0.65f, tz = sA.z + sA.uz * 7.35f - sA.tz * 0.65f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), lampArgb))
                     }
                     if (inB && !inNext) {
-                        chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(1.5f, 9.2f, 1.8f), tx = sB.x - sB.rx * (inHalf + 0.55f) + sB.ux * 4.2f, ty = sB.y - sB.ry * (inHalf + 0.55f) + sB.uy * 4.2f, tz = sB.z - sB.rz * (inHalf + 0.55f) + sB.uz * 4.2f, rx = sB.rx, ry = sB.ry, rz = sB.rz, ux = sB.ux, uy = sB.uy, uz = sB.uz, fx = sB.tx, fy = sB.ty, fz = sB.tz), portalCol))
-                        chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(1.5f, 9.2f, 1.8f), tx = sB.x + sB.rx * (inHalf + 0.55f) + sB.ux * 4.2f, ty = sB.y + sB.ry * (inHalf + 0.55f) + sB.uy * 4.2f, tz = sB.z + sB.rz * (inHalf + 0.55f) + sB.uz * 4.2f, rx = sB.rx, ry = sB.ry, rz = sB.rz, ux = sB.ux, uy = sB.uy, uz = sB.uz, fx = sB.tx, fy = sB.ty, fz = sB.tz), portalCol))
-                        chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(outHalf * 2f + 1.8f, 2.2f, 2.0f), tx = sB.x + sB.ux * 8.4f, ty = sB.y + sB.uy * 8.4f, tz = sB.z + sB.uz * 8.4f, rx = sB.rx, ry = sB.ry, rz = sB.rz, ux = sB.ux, uy = sB.uy, uz = sB.uz, fx = sB.tx, fy = sB.ty, fz = sB.tz), lintelCol))
-                        chunkEmissive.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(inHalf * 1.4f, 0.24f, 0.35f), tx = sB.x + sB.ux * 7.35f + sB.tx * 0.65f, ty = sB.y + sB.uy * 7.35f + sB.ty * 0.65f, tz = sB.z + sB.uz * 7.35f + sB.tz * 0.65f, rx = sB.rx, ry = sB.ry, rz = sB.rz, ux = sB.ux, uy = sB.uy, uz = sB.uz, fx = sB.tx, fy = sB.ty, fz = sB.tz), lampArgb))
+                        if (isRioTun) {
+                            // Matching arched concrete exit portal facing Arcos da Lapa (and crisp in rearview mirror!)
+                            emitRioArchPortalFace(
+                                sP = sB, centerLat = 0f, faceBackOff = -1.4f, depth = 2.4f,
+                                archHalfW = inHalf, topY = 12.2f,
+                                sidePadLeft = 4.2f, sidePadRight = 4.2f, addDarkBoreBack = false
+                            )
+                            val greenCols = intArrayOf(0xFF2FA346.toInt(), 0xFF3FB852.toInt(), 0xFF227E3B.toInt())
+                            for (gi in -2..2) {
+                                val gx = sB.x + sB.rx * (gi * 8.2f) + sB.ux * 14.5f - sB.tx * 4.5f
+                                val gy = sB.y + sB.ry * (gi * 8.2f) + sB.uy * 14.5f - sB.ty * 4.5f
+                                val gz = sB.z + sB.rz * (gi * 8.2f) + sB.uz * 14.5f - sB.tz * 4.5f
+                                chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(
+                                    MeshBuilder.transformMesh(MeshBuilder.createSphere(6.8f, 7, 5), sy = 0.62f),
+                                    tx = gx, ty = gy, tz = gz,
+                                    rx = sB.rx, ry = sB.ry, rz = sB.rz, ux = sB.ux, uy = sB.uy, uz = sB.uz, fx = sB.tx, fy = sB.ty, fz = sB.tz
+                                ), greenCols[(gi + 4) % greenCols.size]))
+                            }
+                        } else {
+                            val portalCol = 0xFF334155.toInt()
+                            val lintelCol = 0xFF1E293B.toInt()
+                            chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(1.5f, 9.2f, 1.8f), tx = sB.x - sB.rx * (inHalf + 0.55f) + sB.ux * 4.2f, ty = sB.y - sB.ry * (inHalf + 0.55f) + sB.uy * 4.2f, tz = sB.z - sB.rz * (inHalf + 0.55f) + sB.uz * 4.2f, rx = sB.rx, ry = sB.ry, rz = sB.rz, ux = sB.ux, uy = sB.uy, uz = sB.uz, fx = sB.tx, fy = sB.ty, fz = sB.tz), portalCol))
+                            chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(1.5f, 9.2f, 1.8f), tx = sB.x + sB.rx * (inHalf + 0.55f) + sB.ux * 4.2f, ty = sB.y + sB.ry * (inHalf + 0.55f) + sB.uy * 4.2f, tz = sB.z + sB.rz * (inHalf + 0.55f) + sB.uz * 4.2f, rx = sB.rx, ry = sB.ry, rz = sB.rz, ux = sB.ux, uy = sB.uy, uz = sB.uz, fx = sB.tx, fy = sB.ty, fz = sB.tz), portalCol))
+                            chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(outHalf * 2f + 1.8f, 2.2f, 2.0f), tx = sB.x + sB.ux * 8.4f, ty = sB.y + sB.uy * 8.4f, tz = sB.z + sB.uz * 8.4f, rx = sB.rx, ry = sB.ry, rz = sB.rz, ux = sB.ux, uy = sB.uy, uz = sB.uz, fx = sB.tx, fy = sB.ty, fz = sB.tz), lintelCol))
+                            chunkEmissive.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(inHalf * 1.4f, 0.24f, 0.35f), tx = sB.x + sB.ux * 7.35f + sB.tx * 0.65f, ty = sB.y + sB.uy * 7.35f + sB.ty * 0.65f, tz = sB.z + sB.uz * 7.35f + sB.tz * 0.65f, rx = sB.rx, ry = sB.ry, rz = sB.rz, ux = sB.ux, uy = sB.uy, uz = sB.uz, fx = sB.tx, fy = sB.ty, fz = sB.tz), lampArgb))
+                        }
                     }
 
-                    // Structural rib arches, overhead LED ceiling strips, safety chevrons, green emergency doors & jet fans!
+                    // Continuous diagonal textured yellow/black hazard dado + twin warm-white LED strips inside Rio vault
                     if (inA && isRioTun) {
+                        val uA = sA.arcLength / 3.2f
+                        val uB = sB.arcLength / 3.2f
+                        for (side in floatArrayOf(-1f, 1f)) {
+                            val latW = side * (inHalf - 0.08f)
+                            val hBot = 0.08f; val hTop = 1.62f
+                            pushHazardQuad(
+                                sA.x + sA.rx * latW + sA.ux * hBot, sA.y + sA.ry * latW + sA.uy * hBot, sA.z + sA.rz * latW + sA.uz * hBot, uA, 0f,
+                                sB.x + sB.rx * latW + sB.ux * hBot, sB.y + sB.ry * latW + sB.uy * hBot, sB.z + sB.rz * latW + sB.uz * hBot, uB, 0f,
+                                sB.x + sB.rx * latW + sB.ux * hTop, sB.y + sB.ry * latW + sB.uy * hTop, sB.z + sB.rz * latW + sB.uz * hTop, uB, 1f,
+                                sA.x + sA.rx * latW + sA.ux * hTop, sA.y + sA.ry * latW + sA.uy * hTop, sA.z + sA.rz * latW + sA.uz * hTop, uA, 1f
+                            )
+                        }
+                        // Continuous twin LED tube strips along upper arch shoulders (theta = 40° & 140°)
                         val segLen = hypot(sB.x - sA.x, sB.z - sA.z).coerceAtLeast(2f)
                         val midX = (sA.x + sB.x) * 0.5f; val midY = (sA.y + sB.y) * 0.5f; val midZ = (sA.z + sB.z) * 0.5f
-                        // Twin continuous sleek LED light tube strips sweeping along upper arch flanks (image_f8d07b02.png)
+                        val ledAng = 42f * (PI.toFloat() / 180f)
+                        val ledLatMag = cos(ledAng) * (inHalf - 0.25f)
+                        val ledUp = rioSpringY + sin(ledAng) * (rioArchH - 0.22f)
                         for (side in floatArrayOf(-1f, 1f)) {
-                            chunkEmissive.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(0.32f, 0.14f, segLen + 0.18f), tx = midX + sA.rx * side * (inHalf * 0.66f) + sA.ux * 6.32f, ty = midY + sA.ry * side * (inHalf * 0.66f) + sA.uy * 6.32f, tz = midZ + sA.rz * side * (inHalf * 0.66f) + sA.uz * 6.32f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), 0xFFFDFEEA.toInt()))
-                            // Continuous alternating yellow/black hazard stripe band along lower concrete walls!
-                            val hazardCol = if (idxA % 2 == 0) 0xFFFACC15.toInt() else 0xFF1F2937.toInt()
-                            chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(0.18f, 0.72f, segLen + 0.08f), tx = midX + sA.rx * side * (inHalf - 0.12f) + sA.ux * 1.15f, ty = midY + sA.ry * side * (inHalf - 0.12f) + sA.uy * 1.15f, tz = midZ + sA.rz * side * (inHalf - 0.12f) + sA.uz * 1.15f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), hazardCol))
+                            val tilt = -side * (PI.toFloat() * 0.5f - ledAng)
+                            chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(
+                                MeshBuilder.transformMesh(MeshBuilder.createBox(0.68f, 0.16f, segLen + 0.18f), rz = tilt),
+                                tx = midX + sA.rx * side * ledLatMag + sA.ux * (ledUp + 0.08f),
+                                ty = midY + sA.ry * side * ledLatMag + sA.uy * (ledUp + 0.08f),
+                                tz = midZ + sA.rz * side * ledLatMag + sA.uz * (ledUp + 0.08f),
+                                rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz
+                            ), 0xFF334155.toInt()))
+                            chunkEmissive.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(
+                                MeshBuilder.transformMesh(MeshBuilder.createBox(0.38f, 0.11f, segLen + 0.20f), rz = tilt),
+                                tx = midX + sA.rx * side * ledLatMag + sA.ux * (ledUp - 0.03f),
+                                ty = midY + sA.ry * side * ledLatMag + sA.uy * (ledUp - 0.03f),
+                                tz = midZ + sA.rz * side * ledLatMag + sA.uz * (ledUp - 0.03f),
+                                rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz
+                            ), 0xFFFFFBE2.toInt()))
                         }
                     }
 
@@ -810,21 +1098,72 @@ class TrackBuilder(private val textures: TextureManager) {
                                     chunkEmissive.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(0.14f, 2.2f, 0.35f), tx = sA.x + sA.rx * side * (inHalf - 0.55f) + sA.ux * 5.2f, ty = sA.y + sA.ry * side * (inHalf - 0.55f) + sA.uy * 5.2f, tz = sA.z + sA.rz * side * (inHalf - 0.55f) + sA.uz * 5.2f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), sideCol))
                                 }
                             }
+                            tunnelLightPositions.add(floatArrayOf(sA.x + sA.ux * 6.85f, sA.y + sA.uy * 6.85f, sA.z + sA.uz * 6.85f))
                         } else {
-                            // Subtle arch panel rib seam + twin turbine jet fans & green emergency exit doors every 6 samples!
-                            chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(0.32f, 4.6f, 0.38f), tx = sA.x - sA.rx * (inHalf - 0.12f) + sA.ux * 2.8f, ty = sA.y - sA.ry * (inHalf - 0.12f) + sA.uy * 2.8f, tz = sA.z - sA.rz * (inHalf - 0.12f) + sA.uz * 2.8f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), 0xFF9E988C.toInt()))
-                            chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(0.32f, 4.6f, 0.38f), tx = sA.x + sA.rx * (inHalf - 0.12f) + sA.ux * 2.8f, ty = sA.y + sA.ry * (inHalf - 0.12f) + sA.uy * 2.8f, tz = sA.z + sA.rz * (inHalf - 0.12f) + sA.uz * 2.8f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), 0xFF9E988C.toInt()))
+                            // Subtle architectural vertical wall seam pilasters
+                            for (side in floatArrayOf(-1f, 1f)) {
+                                chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(
+                                    MeshBuilder.createBox(0.18f, 3.0f, 0.28f),
+                                    tx = sA.x + sA.rx * side * (inHalf - 0.08f) + sA.ux * 1.55f,
+                                    ty = sA.y + sA.ry * side * (inHalf - 0.08f) + sA.uy * 1.55f,
+                                    tz = sA.z + sA.rz * side * (inHalf - 0.08f) + sA.uz * 1.55f,
+                                    rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz
+                                ), 0xFF9E978B.toInt()))
+                            }
+                            // Recessed green emergency doors + glowing EXIT signs + twin suspended jet turbine fans every 6 samples
                             if (idxA % 6 == 0) {
                                 for (side in floatArrayOf(-1f, 1f)) {
-                                    // Green emergency exit door + glowing green exit sign above!
-                                    chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(0.24f, 2.35f, 1.35f), tx = sA.x + sA.rx * side * (inHalf - 0.16f) + sA.ux * 1.2f, ty = sA.y + sA.ry * side * (inHalf - 0.16f) + sA.uy * 1.2f, tz = sA.z + sA.rz * side * (inHalf - 0.16f) + sA.uz * 1.2f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), 0xFF15803D.toInt()))
-                                    chunkEmissive.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(0.22f, 0.36f, 0.85f), tx = sA.x + sA.rx * side * (inHalf - 0.18f) + sA.ux * 2.68f, ty = sA.y + sA.ry * side * (inHalf - 0.18f) + sA.uy * 2.68f, tz = sA.z + sA.rz * side * (inHalf - 0.18f) + sA.uz * 2.68f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), 0xFF22FF88.toInt()))
-                                    // Circular jet-turbine ventilation fan mounted high under the tunnel vault!
-                                    chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createCylinder(0.72f, 0.72f, 1.95f, 10), tx = sA.x + sA.rx * side * (inHalf * 0.44f) + sA.ux * 6.55f, ty = sA.y + sA.ry * side * (inHalf * 0.44f) + sA.uy * 6.55f, tz = sA.z + sA.rz * side * (inHalf * 0.44f) + sA.uz * 6.55f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.tx, uy = sA.ty, uz = sA.tz, fx = sA.ux, fy = sA.uy, fz = sA.uz), 0xFF475569.toInt()))
+                                    // Concrete doorframe surround + recessed green door + bright green/white EXIT sign
+                                    chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(
+                                        MeshBuilder.createBox(0.24f, 2.75f, 1.85f),
+                                        tx = sA.x + sA.rx * side * (inHalf - 0.12f) + sA.ux * 1.42f,
+                                        ty = sA.y + sA.ry * side * (inHalf - 0.12f) + sA.uy * 1.42f,
+                                        tz = sA.z + sA.rz * side * (inHalf - 0.12f) + sA.uz * 1.42f,
+                                        rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz
+                                    ), 0xFFB0AAA0.toInt()))
+                                    chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(
+                                        MeshBuilder.createBox(0.18f, 2.45f, 1.45f),
+                                        tx = sA.x + sA.rx * side * (inHalf - 0.22f) + sA.ux * 1.30f,
+                                        ty = sA.y + sA.ry * side * (inHalf - 0.22f) + sA.uy * 1.30f,
+                                        tz = sA.z + sA.rz * side * (inHalf - 0.22f) + sA.uz * 1.30f,
+                                        rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz
+                                    ), 0xFF15803D.toInt()))
+                                    chunkEmissive.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(
+                                        MeshBuilder.createBox(0.18f, 0.36f, 0.88f),
+                                        tx = sA.x + sA.rx * side * (inHalf - 0.24f) + sA.ux * 2.98f,
+                                        ty = sA.y + sA.ry * side * (inHalf - 0.24f) + sA.uy * 2.98f,
+                                        tz = sA.z + sA.rz * side * (inHalf - 0.24f) + sA.uz * 2.98f,
+                                        rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz
+                                    ), 0xFF22FF88.toInt()))
+
+                                    // Twin circular jet-turbine ventilation fan suspended below upper arch shoulder!
+                                    val fanLat = side * (inHalf * 0.44f)
+                                    val fanUp = rioSpringY + rioArchH * 0.72f
+                                    chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(
+                                        MeshBuilder.createCylinder(0.84f, 0.84f, 2.3f, 12),
+                                        tx = sA.x + sA.rx * fanLat + sA.ux * fanUp,
+                                        ty = sA.y + sA.ry * fanLat + sA.uy * fanUp,
+                                        tz = sA.z + sA.rz * fanLat + sA.uz * fanUp,
+                                        rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.tx, uy = sA.ty, uz = sA.tz, fx = sA.ux, fy = sA.uy, fz = sA.uz
+                                    ), 0xFF475569.toInt()))
+                                    chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(
+                                        MeshBuilder.createCylinder(0.66f, 0.66f, 2.38f, 10),
+                                        tx = sA.x + sA.rx * fanLat + sA.ux * fanUp,
+                                        ty = sA.y + sA.ry * fanLat + sA.uy * fanUp,
+                                        tz = sA.z + sA.rz * fanLat + sA.uz * fanUp,
+                                        rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.tx, uy = sA.ty, uz = sA.tz, fx = sA.ux, fy = sA.uy, fz = sA.uz
+                                    ), 0xFF1F2937.toInt()))
+                                    chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(
+                                        MeshBuilder.createBox(0.14f, 1.3f, 0.16f),
+                                        tx = sA.x + sA.rx * fanLat + sA.ux * (fanUp + 1.0f),
+                                        ty = sA.y + sA.ry * fanLat + sA.uy * (fanUp + 1.0f),
+                                        tz = sA.z + sA.rz * fanLat + sA.uz * (fanUp + 1.0f),
+                                        rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz
+                                    ), 0xFF334155.toInt()))
                                 }
                             }
+                            tunnelLightPositions.add(floatArrayOf(sA.x + sA.ux * (rioSpringY + rioArchH * 0.85f), sA.y + sA.uy * (rioSpringY + rioArchH * 0.85f), sA.z + sA.uz * (rioSpringY + rioArchH * 0.85f)))
                         }
-                        tunnelLightPositions.add(floatArrayOf(sA.x + sA.ux * 6.85f, sA.y + sA.uy * 6.85f, sA.z + sA.uz * 6.85f))
                     }
                 }
                 if (tunI.isNotEmpty()) {
@@ -923,6 +1262,7 @@ class TrackBuilder(private val textures: TextureManager) {
             val rad = (sqrt((maxX - cx) * (maxX - cx) + (maxY - cy) * (maxY - cy) + (maxZ - cz) * (maxZ - cz)) + 25f)
             val gravelMesh = if (gravelRoadI.isNotEmpty()) Mesh(roadV.toFloatArray(), gravelRoadI.toIntArray(), hasVertexColors = false) else null
             val mudMesh = if (mudRoadI.isNotEmpty()) Mesh(roadV.toFloatArray(), mudRoadI.toIntArray(), hasVertexColors = false) else null
+            val hazardMesh = if (hazI.isNotEmpty()) Mesh(hazV.toFloatArray(), hazI.toIntArray(), hasVertexColors = false) else null
             roadChunks.add(
                 RoadRibbonChunk(
                     cx, cy, cz, rad,
@@ -933,7 +1273,8 @@ class TrackBuilder(private val textures: TextureManager) {
                     if (chunkStruct.isNotEmpty()) MeshBuilder.merge(chunkStruct, forceColors = true).toMesh() else null,
                     if (chunkEmissive.isNotEmpty()) MeshBuilder.merge(chunkEmissive, forceColors = true).toMesh() else null,
                     gravelMesh,
-                    mudMesh
+                    mudMesh,
+                    hazardMesh
                 )
             )
             i0 += segs
@@ -1062,7 +1403,8 @@ class TrackBuilder(private val textures: TextureManager) {
             tunnelLightPositions = tunnelLightPositions,
             streetLightPositions = streetLightPositions,
             obstacleDraws = obstacleDraws,
-            chevronDraws = chevronDraws
+            chevronDraws = chevronDraws,
+            rioGantrySignMatrices = rioGantrySignMatrices
         )
     }
 
@@ -1279,8 +1621,14 @@ class TrackBuilder(private val textures: TextureManager) {
             }
 
             drawLit(lit, rc.shoulderMesh, id, viewProj, roughness = 0.85f, metalness = 0.04f)
-            rc.structureMesh?.let { drawLit(lit, it, id, viewProj, roughness = 0.56f, metalness = 0.25f) }
-            rc.emissiveMesh?.let { drawLit(lit, it, id, viewProj, emissiveX = 0.45f, emissiveY = 0.45f, emissiveZ = 0.52f) }
+            rc.structureMesh?.let { drawLit(lit, it, id, viewProj, roughness = if (isRio) 0.72f else 0.56f, metalness = if (isRio) 0.08f else 0.25f) }
+            rc.tunnelHazardMesh?.let { hm ->
+                GLES30.glDisable(GLES30.GL_CULL_FACE)
+                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures.tunnelHazardTexId)
+                drawLit(lit, hm, id, viewProj, useTexture = true, useVertexColor = false, roughness = 0.42f, metalness = 0.12f, emissiveX = 0.08f, emissiveY = 0.07f, emissiveZ = 0.01f)
+                GLES30.glEnable(GLES30.GL_CULL_FACE)
+            }
+            rc.emissiveMesh?.let { drawLit(lit, it, id, viewProj, emissiveX = if (isRio) 0.78f else 0.45f, emissiveY = if (isRio) 0.78f else 0.45f, emissiveZ = if (isRio) 0.72f else 0.52f) }
         }
 
         // 3. Culled Scenery & Hero Landmark Chunks
@@ -1312,6 +1660,14 @@ class TrackBuilder(private val textures: TextureManager) {
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures.checkerTexId)
         for (bm in meshes.gantryCheckerMatrices) {
             drawLit(lit, checkerBannerMesh, bm, viewProj, useTexture = true, useVertexColor = false, roughness = 0.4f)
+        }
+        if (meshes.rioGantrySignMatrices.isNotEmpty()) {
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures.rioGantrySignTexId)
+            for (gm in meshes.rioGantrySignMatrices) {
+                if (!hasCamFilter || isVisible(gm[12], gm[13], gm[14], 28f, camX, camY, camZ, fwdX, fwdY, fwdZ, maxDrawDist)) {
+                    drawLit(lit, rioGantrySignMesh, gm, viewProj, useTexture = true, useVertexColor = false, roughness = 0.35f, metalness = 0.05f, emissiveX = 0.14f, emissiveY = 0.16f, emissiveZ = 0.14f)
+                }
+            }
         }
 
         if (meshes.billboardMatrices.isNotEmpty()) {
@@ -1597,6 +1953,7 @@ class TrackBuilder(private val textures: TextureManager) {
         boostArrowQuadMesh.dispose()
         checkerBannerMesh.dispose()
         billboardPlaneMesh.dispose()
+        rioGantrySignMesh.dispose()
         lightBulbMesh.dispose()
         rockObsMesh.dispose()
         barrierObsMesh.dispose()

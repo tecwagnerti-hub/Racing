@@ -448,7 +448,37 @@ object Catalog {
             )
         ),
 
-        // 5 Pistas Brasileiras Ponto-a-Ponto (Racha de Rua)
+        // 6 Pistas Brasileiras Ponto-a-Ponto (Racha de Rua)
+        TrackSpec(
+            id = "rio-copacabana", name = "Rio de Janeiro - Copa cabana", location = "Rio de Janeiro · RJ",
+            theme = TrackTheme.RIO_COAST, defaultWeather = WeatherType.CLEAR, isPointToPoint = true,
+            description = "Cópia fiel da travessia carioca: orla de Copacabana, paredões de pedra, túnel em arco duplo iluminado e saída direta nos Arcos da Lapa.",
+            roadWidth = 24f, defaultLaps = 1, gripFactor = 1.0f, windX = 3.8f, windZ = -2.0f,
+            skyTopHex = hex("#0F74EC"), skyHorizonHex = hex("#7AD6FF"), fogHex = hex("#9AD9FF"),
+            groundHex = hex("#F0D99E"), roadHex = hex("#424A56"), curbPrimaryHex = hex("#DC2626"),
+            curbSecondaryHex = hex("#F8FAFC"), accentLightHex = hex("#38BDF8"),
+            viaductZones = emptyList(),
+            tunnelZones = listOf(zone(0.44f, 0.60f)),
+            controlPoints = listOf(
+                cp(0f, 1.0f, -140f),
+                cp(0f, 1.0f, 220f),
+                cp(24f, 1.0f, 560f),
+                cp(96f, 1.2f, 890f),
+                cp(230f, 1.8f, 1180f),
+                cp(420f, 2.4f, 1410f),
+                cp(650f, 2.6f, 1580f),
+                cp(910f, 2.6f, 1690f),
+                cp(1180f, 2.6f, 1740f),
+                cp(1460f, 2.6f, 1750f),
+                cp(1740f, 2.2f, 1760f),
+                cp(2020f, 1.8f, 1810f),
+                cp(2290f, 1.4f, 1910f),
+                cp(2540f, 1.2f, 2060f),
+                cp(2780f, 1.2f, 2240f),
+                cp(3040f, 1.2f, 2400f),
+                cp(3320f, 1.2f, 2500f)
+            )
+        ),
         TrackSpec(
             id = "rio-atlantica", name = "Av. Atlântica & Niemeyer", location = "Rio de Janeiro · RJ",
             theme = TrackTheme.RIO_COAST, defaultWeather = WeatherType.CLEAR, isPointToPoint = true,
