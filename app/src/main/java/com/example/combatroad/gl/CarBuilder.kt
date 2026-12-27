@@ -586,10 +586,10 @@ class CarBuilder(private val textures: TextureManager) {
                     drawLitMesh(lit, cm, chassisMat, viewProj, roughness = 0.08f, metalness = 0.92f, hitFlash = hitFlash, carPaintBoost = 1.0f)
                 }
             }
-            val headGlow = max(if (isInTunnelOrNight) 2.75f else 0.72f, headlightFlash * 4.4f)
+            val headGlow = max(if (isInTunnelOrNight) 1.32f else 0.52f, headlightFlash * 2.1f)
             drawLitMesh(
                 lit, tmpl.headEmissiveMesh, chassisMat, viewProj,
-                emissiveX = headGlow, emissiveY = headGlow * 0.97f, emissiveZ = headGlow * 0.90f,
+                emissiveX = headGlow, emissiveY = headGlow * 0.94f, emissiveZ = headGlow * 0.82f,
                 roughness = 0.14f, metalness = 0.20f, hitFlash = hitFlash
             )
             val tailBoost = if (isBraking) 2.35f else if (isInTunnelOrNight) 1.35f else 1.02f
@@ -817,19 +817,19 @@ class CarBuilder(private val textures: TextureManager) {
                 val mvpF = FloatArray(16)
                 Matrix.multiplyMM(mvpF, 0, viewProj, 0, fM, 0)
                 unlit.setMat4("uMvpMatrix", mvpF)
-                unlit.setVec4("uColor", 1f, 0.96f, 0.78f, (0.95f * headlightFlash).coerceIn(0f, 1f))
+                unlit.setVec4("uColor", 1f, 0.94f, 0.76f, (0.46f * headlightFlash).coerceIn(0f, 0.65f))
                 tailGlowPoolMesh.draw()
             }
             // Forward ground headlight cone splash
             val beamM = FloatArray(16)
             Matrix.multiplyMM(beamM, 0, modelMat, 0, idM, 0)
             Matrix.translateM(beamM, 0, 0f, 0.055f, 7.2f)
-            Matrix.scaleM(beamM, 0, 0.78f, 1f, 0.52f)
+            Matrix.scaleM(beamM, 0, 0.72f, 1f, 0.48f)
             val mvpB = FloatArray(16)
             Matrix.multiplyMM(mvpB, 0, viewProj, 0, beamM, 0)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures.headlightPoolTexId)
             unlit.setMat4("uMvpMatrix", mvpB)
-            unlit.setVec4("uColor", 1f, 0.97f, 0.84f, (0.88f * headlightFlash).coerceIn(0f, 1f))
+            unlit.setVec4("uColor", 1f, 0.94f, 0.78f, (0.38f * headlightFlash).coerceIn(0f, 0.55f))
             headlightPoolMesh.draw()
 
             GLES30.glEnable(GLES30.GL_CULL_FACE)

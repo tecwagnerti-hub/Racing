@@ -284,10 +284,10 @@ void main() {
         vec3 hRight = normalize(cross(vec3(0.0, 1.0, 0.0), hFwd) + vec3(0.0001, 0.0, 0.0));
         vec3 toCenter = vWorldPos - uHeadlightPos;
         float distC = length(toCenter);
-        if (distC < 145.0 && distC > 0.6) {
-            vec3 beamAxis = normalize(hFwd + vec3(0.0, -0.055, 0.0));
-            vec3 headCol = vec3(1.0, 0.96, 0.87);
-            float distFade = (1.0 - smoothstep(82.0, 145.0, distC)) / (1.0 + 0.011 * distC + 0.00022 * distC * distC);
+        if (distC < 120.0 && distC > 0.6) {
+            vec3 beamAxis = normalize(hFwd + vec3(0.0, -0.068, 0.0));
+            vec3 headCol = vec3(1.0, 0.93, 0.78);
+            float distFade = (1.0 - smoothstep(62.0, 120.0, distC)) / (1.0 + 0.022 * distC + 0.00045 * distC * distC);
             float beamTotal = 0.0;
             vec3 avgDir = toCenter / distC;
             for (int b = 0; b < 2; b++) {
@@ -295,22 +295,22 @@ void main() {
                 vec3 lampPos = uHeadlightPos + hRight * side;
                 vec3 toFrag = vWorldPos - lampPos;
                 float d = length(toFrag);
-                if (d > 0.4) {
+                if (d > 0.5) {
                     vec3 dirToFrag = toFrag / d;
                     float coneDot = dot(dirToFrag, beamAxis);
-                    float wideLow = smoothstep(0.66, 0.955, coneDot);
-                    float coreHigh = smoothstep(0.935, 0.996, coneDot);
-                    float groundBias = 1.0 - smoothstep(0.18, 0.62, dirToFrag.y) * 0.55;
-                    beamTotal += (wideLow * 0.52 + coreHigh * 0.72) * groundBias;
+                    float wideLow = smoothstep(0.70, 0.96, coneDot);
+                    float coreHigh = smoothstep(0.945, 0.996, coneDot);
+                    float groundBias = 1.0 - smoothstep(0.16, 0.58, dirToFrag.y) * 0.60;
+                    beamTotal += (wideLow * 0.30 + coreHigh * 0.34) * groundBias;
                 }
             }
-            float ndlHead = max(dot(N, -avgDir), 0.36);
-            float beamFactor = beamTotal * distFade * uHeadlightStrength;
-            headlightContrib = headCol * (beamFactor * ndlHead * 3.1);
+            float ndlHead = max(dot(N, -avgDir), 0.28);
+            float beamFactor = min(beamTotal, 1.05) * distFade * uHeadlightStrength;
+            headlightContrib = min(headCol * (beamFactor * ndlHead * 0.92), vec3(0.78));
             if (uDetailedLighting == 1 && matteKill > 0.005) {
                 vec3 hHead = safeNorm(-avgDir + V, N);
-                float specHead = pow(max(dot(N, hHead), 0.0001), mix(56.0, 12.0, clamp(effRoughness, 0.05, 1.0)));
-                headlightSpec = headCol * specTint * (specHead * beamFactor * specIntensity * (1.6 + uWetness * 1.4));
+                float specHead = pow(max(dot(N, hHead), 0.0001), mix(56.0, 14.0, clamp(effRoughness, 0.05, 1.0)));
+                headlightSpec = min(headCol * specTint * (specHead * beamFactor * specIntensity * (0.48 + uWetness * 0.38)), vec3(0.45));
             }
         }
     }

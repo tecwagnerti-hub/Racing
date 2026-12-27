@@ -32,6 +32,7 @@ class TextureManager {
     val dirtRoadTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createDirtRoadBitmap(), repeat = true) }
     val gravelRoadTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createGravelRoadBitmap(), repeat = true) }
     val mudPuddleTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createMudPuddleBitmap(), repeat = true) }
+    val woodBridgeTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createWoodBridgeBitmap(), repeat = true) }
     val herbieDecalTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createHerbieBitmap(), repeat = false) }
     val herbieDoorTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createHerbieDoorBitmap(), repeat = false) }
     val fuscaPlateTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createFuscaPlateBitmap(), repeat = false) }
@@ -2347,46 +2348,56 @@ class TextureManager {
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val p = Paint()
-        // Packed red-ochre Brazilian farm dirt with darker compacted tire ruts
+        // Warm sunlit reddish-terracotta dirt road with darker wheel ruts & golden-tan grassy shoulders
         p.shader = LinearGradient(
             0f, 0f, size.toFloat(), 0f,
             intArrayOf(
-                Color.rgb(112, 82, 46),
-                Color.rgb(154, 102, 58),
-                Color.rgb(106, 67, 36),
-                Color.rgb(162, 110, 62),
-                Color.rgb(162, 110, 62),
-                Color.rgb(106, 67, 36),
-                Color.rgb(154, 102, 58),
-                Color.rgb(112, 82, 46)
+                Color.rgb(122, 108, 60),
+                Color.rgb(168, 122, 74),
+                Color.rgb(184, 126, 78),
+                Color.rgb(138, 86, 52),
+                Color.rgb(176, 118, 72),
+                Color.rgb(186, 130, 82),
+                Color.rgb(176, 118, 72),
+                Color.rgb(138, 86, 52),
+                Color.rgb(184, 126, 78),
+                Color.rgb(168, 122, 74),
+                Color.rgb(122, 108, 60)
             ),
-            floatArrayOf(0f, 0.12f, 0.27f, 0.44f, 0.56f, 0.73f, 0.88f, 1f),
+            floatArrayOf(0f, 0.06f, 0.14f, 0.27f, 0.39f, 0.50f, 0.61f, 0.73f, 0.86f, 0.94f, 1f),
             Shader.TileMode.CLAMP
         )
         c.drawRect(0f, 0f, size.toFloat(), size.toFloat(), p)
         p.shader = null
         val rng = Random(902)
-        // Earthy soil & fine clay variation
-        for (i in 0 until 4500) {
+        // Broad smooth packed clay streaks
+        for (i in 0 until 44) {
+            val sx = rng.nextFloat() * size
+            val sw = 8f + rng.nextFloat() * 24f
+            p.color = if (i % 2 == 0) Color.argb(26, 108, 62, 34) else Color.argb(24, 212, 162, 108)
+            c.drawRect(sx, 0f, sx + sw, size.toFloat(), p)
+        }
+        // Fine warm ochre soil & reddish dust speckle
+        for (i in 0 until 5200) {
             val dark = rng.nextBoolean()
-            val a = rng.nextInt(32, 92)
-            p.color = if (dark) Color.argb(a, 78, 48, 24) else Color.argb(a, 188, 134, 80)
+            val a = rng.nextInt(28, 78)
+            p.color = if (dark) Color.argb(a, 104, 62, 34) else Color.argb(a, 212, 158, 102)
             val x = rng.nextFloat() * size
             val y = rng.nextFloat() * size
-            val s = if (i % 6 == 0) 4.2f else 2.4f
-            c.drawRect(x, y, x + s, y + s * 1.4f, p)
+            val s = if (i % 7 == 0) 4.4f else 2.2f
+            c.drawRect(x, y, x + s, y + s * 1.35f, p)
         }
-        // Subtle longitudinal tire tread streaks in the ruts
-        p.color = Color.argb(50, 66, 40, 20)
-        for (k in 0 until 20) {
-            val lx = if (k < 10) 104f + rng.nextFloat() * 72f else 334f + rng.nextFloat() * 72f
-            c.drawRect(lx, 0f, lx + 2.6f + rng.nextFloat() * 3f, size.toFloat(), p)
+        // Defined longitudinal tire ruts along left & right tracks
+        p.color = Color.argb(56, 88, 52, 28)
+        for (k in 0 until 24) {
+            val lx = if (k < 12) 108f + rng.nextFloat() * 68f else 336f + rng.nextFloat() * 68f
+            c.drawRect(lx, 0f, lx + 2.6f + rng.nextFloat() * 3.5f, size.toFloat(), p)
         }
-        // Scattered small farm stones & dusty shoulder edges
-        for (i in 0 until 260) {
-            val v = rng.nextInt(135, 195)
-            p.color = Color.argb(140, v, (v * 0.86f).toInt(), (v * 0.68f).toInt())
-            c.drawCircle(rng.nextFloat() * size, rng.nextFloat() * size, 1.5f + rng.nextFloat() * 2.2f, p)
+        // Scattered pebbles & dusty sunlit edge stones
+        for (i in 0 until 340) {
+            val v = rng.nextInt(152, 214)
+            p.color = Color.argb(160, v, (v * 0.85f).toInt(), (v * 0.65f).toInt())
+            c.drawCircle(rng.nextFloat() * size, rng.nextFloat() * size, 1.4f + rng.nextFloat() * 2.4f, p)
         }
         return bmp
     }
@@ -2396,17 +2407,17 @@ class TextureManager {
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val p = Paint()
-        // Coarse crushed stone base (cascalho) with slightly clearer swept tracks
+        // Crisp light-grey/warm-tan crushed stone (cascalho) clearly contrasting against reddish dirt
         p.shader = LinearGradient(
             0f, 0f, size.toFloat(), 0f,
             intArrayOf(
-                Color.rgb(122, 114, 102),
-                Color.rgb(138, 130, 116),
-                Color.rgb(112, 104, 92),
-                Color.rgb(142, 134, 120),
-                Color.rgb(112, 104, 92),
-                Color.rgb(138, 130, 116),
-                Color.rgb(122, 114, 102)
+                Color.rgb(138, 128, 108),
+                Color.rgb(168, 160, 145),
+                Color.rgb(138, 130, 118),
+                Color.rgb(174, 166, 152),
+                Color.rgb(138, 130, 118),
+                Color.rgb(168, 160, 145),
+                Color.rgb(138, 128, 108)
             ),
             floatArrayOf(0f, 0.12f, 0.28f, 0.50f, 0.72f, 0.88f, 1f),
             Shader.TileMode.CLAMP
@@ -2414,22 +2425,22 @@ class TextureManager {
         c.drawRect(0f, 0f, size.toFloat(), size.toFloat(), p)
         p.shader = null
         val rng = Random(917)
-        for (i in 0 until 5800) {
-            val base = rng.nextInt(78, 196)
-            val warm = rng.nextInt(-8, 18)
-            p.color = Color.argb(185, (base + warm).coerceIn(0, 255), base.coerceIn(0, 255), (base - 12).coerceIn(0, 255))
+        for (i in 0 until 6600) {
+            val base = rng.nextInt(94, 218)
+            val warm = rng.nextInt(-6, 16)
+            p.color = Color.argb(200, (base + warm).coerceIn(0, 255), base.coerceIn(0, 255), (base - 10).coerceIn(0, 255))
             val x = rng.nextFloat() * size
             val y = rng.nextFloat() * size
-            val w = 2.0f + rng.nextFloat() * 4.2f
-            val h = 1.8f + rng.nextFloat() * 3.8f
+            val w = 2.2f + rng.nextFloat() * 4.8f
+            val h = 1.9f + rng.nextFloat() * 4.0f
             c.drawRect(x, y, x + w, y + h, p)
         }
-        // Subtle darker gravel shadow flecks for depth
-        for (i in 0 until 1200) {
-            p.color = Color.argb(110, 56, 48, 40)
+        // Crisp dark stone crevices for unmistakable pebble crunch
+        for (i in 0 until 1500) {
+            p.color = Color.argb(120, 62, 54, 46)
             val x = rng.nextFloat() * size
             val y = rng.nextFloat() * size
-            c.drawRect(x, y, x + 3f, y + 3f, p)
+            c.drawRect(x, y, x + 3.2f, y + 3.2f, p)
         }
         return bmp
     }
@@ -2438,41 +2449,98 @@ class TextureManager {
         val size = 512
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        c.drawColor(Color.rgb(58, 36, 18))
+        c.drawColor(Color.rgb(66, 40, 22))
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         val rng = Random(944)
-        // Outer damp thick mud swirls
-        for (i in 0 until 42) {
-            val cx = 64f + rng.nextFloat() * (size - 128f)
+        // Transition edges blending into warm dirt road
+        p.shader = LinearGradient(
+            0f, 0f, size.toFloat(), 0f,
+            intArrayOf(
+                Color.rgb(154, 108, 66), Color.rgb(74, 46, 24),
+                Color.rgb(52, 32, 16), Color.rgb(74, 46, 24),
+                Color.rgb(154, 108, 66)
+            ),
+            floatArrayOf(0f, 0.14f, 0.50f, 0.86f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        c.drawRect(0f, 0f, size.toFloat(), size.toFloat(), p)
+        p.shader = null
+        // Thick churned wet mud swirls
+        for (i in 0 until 54) {
+            val cx = 56f + rng.nextFloat() * (size - 112f)
             val cy = rng.nextFloat() * size
-            val rx = 38f + rng.nextFloat() * 90f
-            val ry = 28f + rng.nextFloat() * 76f
-            p.color = if (i % 3 == 0) Color.argb(140, 40, 24, 12) else Color.argb(120, 82, 52, 26)
+            val rx = 38f + rng.nextFloat() * 94f
+            val ry = 26f + rng.nextFloat() * 78f
+            p.color = if (i % 3 == 0) Color.argb(165, 36, 22, 12) else Color.argb(135, 88, 56, 28)
             c.drawOval(RectF(cx - rx, cy - ry, cx + rx, cy + ry), p)
         }
-        // Glossy wet standing water pools in center of mud bog
-        for (i in 0 until 18) {
-            val cx = 110f + rng.nextFloat() * (size - 220f)
+        // Deep glossy standing mud-water pools reflecting warm sunset sky
+        for (i in 0 until 24) {
+            val cx = 92f + rng.nextFloat() * (size - 184f)
             val cy = rng.nextFloat() * size
-            val rx = 44f + rng.nextFloat() * 88f
-            val ry = 36f + rng.nextFloat() * 68f
+            val rx = 44f + rng.nextFloat() * 92f
+            val ry = 36f + rng.nextFloat() * 72f
             p.shader = RadialGradient(
                 cx, cy, max(rx, ry),
-                intArrayOf(Color.argb(215, 36, 28, 22), Color.argb(190, 56, 40, 26), Color.argb(0, 56, 36, 18)),
+                intArrayOf(Color.argb(228, 32, 24, 18), Color.argb(200, 56, 38, 24), Color.argb(0, 56, 36, 18)),
                 floatArrayOf(0f, 0.65f, 1f),
                 Shader.TileMode.CLAMP
             )
             c.drawOval(RectF(cx - rx, cy - ry, cx + rx, cy + ry), p)
             p.shader = null
-            // Sky-tinted slick sheen on wet mud puddles
-            p.color = Color.argb(46, 210, 170, 130)
-            c.drawOval(RectF(cx - rx * 0.55f, cy - ry * 0.25f, cx + rx * 0.55f, cy + ry * 0.15f), p)
+            // Warm golden-amber sunset reflection glint on slick mud puddles
+            p.color = Color.argb(68, 248, 192, 128)
+            c.drawOval(RectF(cx - rx * 0.56f, cy - ry * 0.24f, cx + rx * 0.56f, cy + ry * 0.14f), p)
         }
-        // Splashed dark mud droplets & muddy tire ruts
-        p.color = Color.argb(120, 34, 20, 10)
-        for (rx in floatArrayOf(138f, 374f)) {
-            c.drawRect(rx - 26f, 0f, rx + 26f, size.toFloat(), p)
+        // Heavy carved wet tire tracks through the mud bog
+        p.color = Color.argb(150, 28, 16, 8)
+        for (rx in floatArrayOf(136f, 376f)) {
+            c.drawRect(rx - 30f, 0f, rx + 30f, size.toFloat(), p)
         }
+        return bmp
+    }
+
+    private fun createWoodBridgeBitmap(): Bitmap {
+        val size = 512
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val p = Paint()
+        c.drawColor(Color.rgb(92, 58, 32))
+        val rng = Random(977)
+        val plankCount = 14
+        val plankH = size.toFloat() / plankCount
+        for (i in 0 until plankCount) {
+            val y0 = i * plankH
+            val tone = rng.nextInt(-18, 22)
+            val r = (138 + tone).coerceIn(72, 184)
+            val g = (92 + (tone * 0.72f).toInt()).coerceIn(48, 134)
+            val b = (54 + (tone * 0.48f).toInt()).coerceIn(28, 86)
+            p.color = Color.rgb(r, g, b)
+            c.drawRect(0f, y0 + 2f, size.toFloat(), y0 + plankH - 2f, p)
+            // Wood grain fibers across each plank
+            for (gIdx in 0 until 14) {
+                val gy = y0 + 3f + rng.nextFloat() * (plankH - 6f)
+                p.color = if (gIdx % 2 == 0) Color.argb(38, 62, 34, 16) else Color.argb(28, 188, 140, 92)
+                c.drawRect(0f, gy, size.toFloat(), gy + 1.8f, p)
+            }
+            // Dark plank gap seam
+            p.color = Color.rgb(42, 24, 12)
+            c.drawRect(0f, y0, size.toFloat(), y0 + 3.2f, p)
+            // Iron bolts/nails near both outer edges
+            p.color = Color.rgb(48, 44, 40)
+            for (nx in floatArrayOf(28f, 64f, size - 64f, size - 28f)) {
+                c.drawCircle(nx, y0 + plankH * 0.5f, 3.8f, p)
+            }
+        }
+        // Subtle longitudinal worn rubber/dust tire track strips along wooden deck
+        p.color = Color.argb(46, 52, 32, 18)
+        for (rx in floatArrayOf(132f, 380f)) {
+            c.drawRect(rx - 42f, 0f, rx + 42f, size.toFloat(), p)
+        }
+        // Heavy timber curb runner planks along both deck edges
+        p.color = Color.rgb(86, 54, 28)
+        c.drawRect(0f, 0f, 20f, size.toFloat(), p)
+        c.drawRect(size - 20f, 0f, size.toFloat(), size.toFloat(), p)
         return bmp
     }
 

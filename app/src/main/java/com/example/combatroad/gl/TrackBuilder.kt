@@ -19,7 +19,8 @@ class RoadRibbonChunk(
     val emissiveMesh: Mesh?,
     val gravelRoadMesh: Mesh? = null,
     val mudRoadMesh: Mesh? = null,
-    val tunnelHazardMesh: Mesh? = null
+    val tunnelHazardMesh: Mesh? = null,
+    val bridgeRoadMesh: Mesh? = null
 ) {
     fun dispose() {
         roadMesh.dispose()
@@ -31,6 +32,7 @@ class RoadRibbonChunk(
         gravelRoadMesh?.dispose()
         mudRoadMesh?.dispose()
         tunnelHazardMesh?.dispose()
+        bridgeRoadMesh?.dispose()
     }
 }
 
@@ -425,6 +427,7 @@ class TrackBuilder(private val textures: TextureManager) {
             TrackTheme.RIO_COAST -> 0xFFBCC4CE.toInt()
             TrackTheme.CANYON -> 0xFFD97706.toInt()
             TrackTheme.ALPINE -> 0xFFE2E8F0.toInt()
+            TrackTheme.FARM -> 0xFF938748.toInt()
             TrackTheme.NEON, TrackTheme.CYBERPUNK -> 0xFF1E293B.toInt()
             else -> spec.groundHex
         }
@@ -491,15 +494,18 @@ class TrackBuilder(private val textures: TextureManager) {
 
             val gravelRoadI = ArrayList<Int>(segs * 6)
             val mudRoadI = ArrayList<Int>(segs * 6)
+            val bridgeRoadI = ArrayList<Int>(segs * 6)
             val hasJump = spec.jumpZones.isNotEmpty()
             val hasGravel = spec.gravelZones.isNotEmpty()
             val hasMud = spec.mudZones.isNotEmpty()
+            val hasFarmBridge = spec.theme == TrackTheme.FARM && spec.viaductZones.isNotEmpty()
             for (k in 0 until segs) {
                 val idxA = (i0 + k) % n
                 val progMid = (idxA + 0.5f) / max(1, n - 1)
                 if (hasJump && TrackMath.isProgressInZones(progMid, spec.jumpZones)) continue
                 val a = k * 2; val b = a + 1; val c = a + 2; val d = a + 3
                 when {
+                    hasFarmBridge && TrackMath.isProgressInZones(progMid, spec.viaductZones) -> bridgeRoadI.addAll(listOf(a, c, d, a, d, b))
                     hasMud && TrackMath.isProgressInZones(progMid, spec.mudZones) -> mudRoadI.addAll(listOf(a, c, d, a, d, b))
                     hasGravel && TrackMath.isProgressInZones(progMid, spec.gravelZones) -> gravelRoadI.addAll(listOf(a, c, d, a, d, b))
                     else -> roadI.addAll(listOf(a, c, d, a, d, b))
@@ -532,7 +538,7 @@ class TrackBuilder(private val textures: TextureManager) {
                     if (sA.inLoop || sB.inLoop) continue
                     val progMid = (idxA + 0.5f) / max(1, n - 1)
                     if (hasJump && TrackMath.isProgressInZones(progMid, spec.jumpZones)) continue
-                    if (spec.theme == TrackTheme.FARM && !(spec.viaductZones.isNotEmpty() && TrackMath.isProgressInZones(progMid, spec.viaductZones))) continue
+                    if (spec.theme == TrackTheme.FARM) continue
                     // On Rio Coast, +s.rx (side > 0f) is LEFT oceanfront -> keep completely open into Copacabana sidewalk!
                     // Keep sage-green metal highway guardrail on RIGHT (-s.rx, side < 0f), except inside tunnel lining.
                     if (spec.theme == TrackTheme.RIO_COAST) {
@@ -1180,26 +1186,75 @@ class TrackBuilder(private val textures: TextureManager) {
                 val yaw = atan2(s.tx, s.tz)
                 val prog = idx.toFloat() / max(1, n - 1)
                 if (k % 6 == 0 && spec.viaductZones.isNotEmpty() && TrackMath.isProgressInZones(prog, spec.viaductZones) && s.y >= 1.5f) {
-                    val h = s.y + 6f
-                    val pierCol = if (isDarkTheme) 0xFF1E293B.toInt() else 0xFF475569.toInt()
-                    val capW = track.roadWidth + 3.2f
-                    // Crosshead cap-beam + girder deck underside
-                    chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(capW, 1.85f, 3.2f), tx = s.x, ty = s.y - 1.05f, tz = s.z, ry = yaw), pierCol))
-                    // Twin tapered structural columns anchored solidly down into the city/valley
-                    for (side in floatArrayOf(-1f, 1f)) {
-                        val colLat = halfW * 0.62f * side
-                        chunkStruct.add(
-                            MeshBuilder.colorize(
-                                MeshBuilder.transformMesh(
-                                    MeshBuilder.createTaperedBox(2.0f, h, 2.2f, 0.85f, 0.85f),
-                                    tx = s.x + s.rx * colLat, ty = s.y - h * 0.5f - 1.4f, tz = s.z + s.rz * colLat, ry = yaw
-                                ),
-                                pierCol
+                    val h = s.y + 5.5f
+                    if (spec.theme == TrackTheme.FARM) {
+                        val timberDark = 0xFF5C3A21.toInt()
+                        val timberMid = 0xFF7B4F2C.toInt()
+                        val capW = track.roadWidth + 4.0f
+                        // Underside timber deck girders & crosshead cap beam spanning cleanly above the lower road
+                        chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(capW, 1.35f, 2.2f), tx = s.x, ty = s.y - 0.85f, tz = s.z, ry = yaw), timberDark))
+                        for (gLat in floatArrayOf(-halfW * 0.72f, 0f, halfW * 0.72f)) {
+                            chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.95f, 0.95f, 18.0f), tx = s.x + s.rx * gLat, ty = s.y - 0.55f, tz = s.z + s.rz * gLat, ry = yaw), timberMid))
+                        }
+                        // Only anchor vertical timber trestle legs when safely clear of the lower crossing road!
+                        for (side in floatArrayOf(-1f, 1f)) {
+                            val colLat = (halfW + 1.1f) * side
+                            val px = s.x + s.rx * colLat
+                            val pz = s.z + s.rz * colLat
+                            var hitsLowerRoad = false
+                            for (j in samples.indices step 3) {
+                                if (abs(j - idx) < 28) continue
+                                val other = samples[j]
+                                if (abs(other.y - s.y) < 3.5f) continue
+                                val dx = px - other.x; val dz = pz - other.z
+                                if (dx * dx + dz * dz < (halfW + 3.8f) * (halfW + 3.8f)) {
+                                    hitsLowerRoad = true; break
+                                }
+                            }
+                            if (!hitsLowerRoad) {
+                                chunkStruct.add(
+                                    MeshBuilder.colorize(
+                                        MeshBuilder.transformMesh(
+                                            MeshBuilder.createBox(1.15f, h, 1.15f),
+                                            tx = px, ty = s.y - h * 0.5f - 1.1f, tz = pz, ry = yaw
+                                        ),
+                                        timberDark
+                                    )
+                                )
+                                // Angled timber knee brace supporting the bridge cap beam
+                                chunkStruct.add(
+                                    MeshBuilder.colorize(
+                                        MeshBuilder.transformMesh(
+                                            MeshBuilder.createBox(0.55f, 4.6f, 0.55f),
+                                            tx = px - s.rx * side * 1.4f, ty = s.y - 2.6f, tz = pz - s.rz * side * 1.4f,
+                                            ry = yaw, rz = side * -0.58f
+                                        ),
+                                        timberMid
+                                    )
+                                )
+                            }
+                        }
+                    } else {
+                        val pierCol = if (isDarkTheme) 0xFF1E293B.toInt() else 0xFF475569.toInt()
+                        val capW = track.roadWidth + 3.2f
+                        // Crosshead cap-beam + girder deck underside
+                        chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(capW, 1.85f, 3.2f), tx = s.x, ty = s.y - 1.05f, tz = s.z, ry = yaw), pierCol))
+                        // Twin tapered structural columns anchored solidly down into the city/valley
+                        for (side in floatArrayOf(-1f, 1f)) {
+                            val colLat = halfW * 0.62f * side
+                            chunkStruct.add(
+                                MeshBuilder.colorize(
+                                    MeshBuilder.transformMesh(
+                                        MeshBuilder.createTaperedBox(2.0f, h, 2.2f, 0.85f, 0.85f),
+                                        tx = s.x + s.rx * colLat, ty = s.y - h * 0.5f - 1.4f, tz = s.z + s.rz * colLat, ry = yaw
+                                    ),
+                                    pierCol
+                                )
                             )
-                        )
-                    }
-                    if (isDarkTheme) {
-                        chunkEmissive.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(capW + 0.4f, 0.35f, 3.5f), tx = s.x, ty = s.y - 1.9f, tz = s.z, ry = yaw), spec.accentLightHex))
+                        }
+                        if (isDarkTheme) {
+                            chunkEmissive.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(capW + 0.4f, 0.35f, 3.5f), tx = s.x, ty = s.y - 1.9f, tz = s.z, ry = yaw), spec.accentLightHex))
+                        }
                     }
                 }
                 val inTun = spec.tunnelZones.isNotEmpty() && TrackMath.isProgressInZones(prog, spec.tunnelZones)
@@ -1262,6 +1317,7 @@ class TrackBuilder(private val textures: TextureManager) {
             val rad = (sqrt((maxX - cx) * (maxX - cx) + (maxY - cy) * (maxY - cy) + (maxZ - cz) * (maxZ - cz)) + 25f)
             val gravelMesh = if (gravelRoadI.isNotEmpty()) Mesh(roadV.toFloatArray(), gravelRoadI.toIntArray(), hasVertexColors = false) else null
             val mudMesh = if (mudRoadI.isNotEmpty()) Mesh(roadV.toFloatArray(), mudRoadI.toIntArray(), hasVertexColors = false) else null
+            val bridgeMesh = if (bridgeRoadI.isNotEmpty()) Mesh(roadV.toFloatArray(), bridgeRoadI.toIntArray(), hasVertexColors = false) else null
             val hazardMesh = if (hazI.isNotEmpty()) Mesh(hazV.toFloatArray(), hazI.toIntArray(), hasVertexColors = false) else null
             roadChunks.add(
                 RoadRibbonChunk(
@@ -1274,7 +1330,8 @@ class TrackBuilder(private val textures: TextureManager) {
                     if (chunkEmissive.isNotEmpty()) MeshBuilder.merge(chunkEmissive, forceColors = true).toMesh() else null,
                     gravelMesh,
                     mudMesh,
-                    hazardMesh
+                    hazardMesh,
+                    bridgeMesh
                 )
             )
             i0 += segs
@@ -1434,14 +1491,24 @@ class TrackBuilder(private val textures: TextureManager) {
         skyShader.setFloat("uSunIntensity", sunIntensity)
         skyShader.setFloat("uNightFactor", nightFactor)
         skyDomeMesh.draw()
-        // Crisp 3D faceted low-poly white clouds matching bright coastal daylight aesthetic
-        if (showLowPolyClouds && nightFactor < 0.25f && sunDirY > 0.35f && unlitShader != null) {
+        // Crisp 3D faceted low-poly clouds: bright white on Rio daylight, warm peach/salmon/gold at sunset on Fazenda Aurora GP!
+        if (showLowPolyClouds && unlitShader != null && (showRioHorizon && nightFactor < 0.25f && sunDirY > 0.35f || !showRioHorizon)) {
             unlitShader.use()
             unlitShader.setMat4("uMvpMatrix", scratchMvp)
             unlitShader.setInt("uUseTexture", 0)
             unlitShader.setInt("uUseVertexColor", 1)
             unlitShader.setVec2("uUvScale", 1f, 1f)
-            unlitShader.setVec4("uColor", 1f, 1f, 1f, 0.98f)
+            if (showRioHorizon) {
+                unlitShader.setVec4("uColor", 1f, 1f, 1f, 0.98f)
+            } else {
+                // Blend warm sunset clouds (peachy-coral/gold) smoothly into dim slate-indigo night clouds
+                val nf = nightFactor.coerceIn(0f, 1f)
+                val cr = 1.00f * (1f - nf) + 0.16f * nf
+                val cg = 0.72f * (1f - nf) + 0.20f * nf
+                val cb = 0.56f * (1f - nf) + 0.32f * nf
+                val ca = 0.92f * (1f - nf) + 0.42f * nf
+                unlitShader.setVec4("uColor", cr, cg, cb, ca)
+            }
             lowPolyCloudRingMesh.draw()
         }
         // Single distant Rio horizon panorama (1x Pão de Açúcar + Bondinho, 1x Cristo Redentor, distant capes)
@@ -1612,6 +1679,10 @@ class TrackBuilder(private val textures: TextureManager) {
             rc.mudRoadMesh?.let { mm ->
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures.mudPuddleTexId)
                 drawLit(lit, mm, id, viewProj, useTexture = true, useVertexColor = false, roughness = 0.08f, metalness = 0.72f)
+            }
+            rc.bridgeRoadMesh?.let { bm ->
+                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures.woodBridgeTexId)
+                drawLit(lit, bm, id, viewProj, useTexture = true, useVertexColor = false, roughness = 0.82f, metalness = 0.06f)
             }
 
             if (!isFarm) {

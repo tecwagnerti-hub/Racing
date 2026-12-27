@@ -3990,63 +3990,72 @@ class CombatRoadEngine(
         val inGravel = currentTrackSpec.gravelZones.isNotEmpty() && TrackMath.isProgressInZones(r.progress, currentTrackSpec.gravelZones)
         val isFarmTrack = currentTrackSpec.theme == TrackTheme.FARM
 
-        // Thick mud splashes flung outward & upward from both rear tires inside the mud bog!
-        if (inMud && r.speed > 5f && r.airHeight < 0.35f) {
+        // Heavy mud splashes flung outward, backward & upward from tires at high speed inside mud bogs!
+        if (inMud && r.speed > 4f && r.airHeight < 0.45f) {
             val rx = cos(r.heading); val rz = -sin(r.heading)
             val fx = sin(r.heading); val fz = cos(r.heading)
-            val sprayScale = (r.speed / 30f).coerceIn(0.45f, 1.45f)
-            for (side in floatArrayOf(-0.82f, 0.82f)) {
-                if (Random.nextFloat() < 0.78f) {
-                    if (smokeParticles.size > 240) smokeParticles.removeAt(0)
-                    smokeParticles.add(
-                        ParticleData(
-                            x = r.x - fx * 1.35f + rx * side + (Random.nextFloat() - 0.5f) * 0.28f,
-                            y = r.y + 0.22f,
-                            z = r.z - fz * 1.35f + rz * side + (Random.nextFloat() - 0.5f) * 0.28f,
-                            vx = (-fx * 3.8f + rx * side * 2.6f + (Random.nextFloat() - 0.5f) * 1.8f) * sprayScale,
-                            vy = (2.1f + Random.nextFloat() * 2.8f) * sprayScale,
-                            vz = (-fz * 3.8f + rz * side * 2.6f + (Random.nextFloat() - 0.5f) * 1.8f) * sprayScale,
-                            life = 0.58f,
-                            maxLife = 0.58f,
-                            size = 0.52f + Random.nextFloat() * 0.38f,
-                            r = 0.30f + Random.nextFloat() * 0.12f,
-                            g = 0.18f + Random.nextFloat() * 0.08f,
-                            b = 0.09f + Random.nextFloat() * 0.05f,
-                            additive = false
+            val spdNorm = (r.speed / 28f).coerceIn(0.35f, 1.95f)
+            val burstCount = if (r.speed > 42f) 3 else if (r.speed > 20f) 2 else 1
+            for (side in floatArrayOf(-0.88f, 0.88f)) {
+                for (b in 0 until burstCount) {
+                    if (Random.nextFloat() < 0.88f) {
+                        if (smokeParticles.size > 340) smokeParticles.removeAt(0)
+                        val isClod = (b == 0)
+                        val latSpread = side * (2.8f + Random.nextFloat() * 3.6f) * spdNorm
+                        val backKick = -(2.6f + Random.nextFloat() * 4.2f) * spdNorm
+                        val upSpray = (if (isClod) (2.6f + Random.nextFloat() * 3.4f) else (1.5f + Random.nextFloat() * 2.2f)) * spdNorm
+                        val wX = r.x - fx * (if (isClod) 1.32f else 0.95f) + rx * side + (Random.nextFloat() - 0.5f) * 0.34f
+                        val wZ = r.z - fz * (if (isClod) 1.32f else 0.95f) + rz * side + (Random.nextFloat() - 0.5f) * 0.34f
+                        smokeParticles.add(
+                            ParticleData(
+                                x = wX,
+                                y = r.y + (if (isClod) 0.24f else 0.16f),
+                                z = wZ,
+                                vx = fx * backKick + rx * latSpread + (Random.nextFloat() - 0.5f) * 1.4f,
+                                vy = upSpray,
+                                vz = fz * backKick + rz * latSpread + (Random.nextFloat() - 0.5f) * 1.4f,
+                                life = if (isClod) 0.58f else 0.72f,
+                                maxLife = if (isClod) 0.58f else 0.72f,
+                                size = (if (isClod) (0.34f + Random.nextFloat() * 0.32f) else (0.76f + Random.nextFloat() * 0.44f)) * (0.85f + spdNorm * 0.25f),
+                                r = if (isClod) 0.22f + Random.nextFloat() * 0.10f else 0.40f + Random.nextFloat() * 0.12f,
+                                g = if (isClod) 0.13f + Random.nextFloat() * 0.06f else 0.25f + Random.nextFloat() * 0.08f,
+                                b = if (isClod) 0.06f + Random.nextFloat() * 0.04f else 0.12f + Random.nextFloat() * 0.05f,
+                                additive = false
+                            )
                         )
-                    )
+                    }
                 }
-                if (Random.nextFloat() < 0.65f) {
-                    if (skidMarks.size > 380) skidMarks.removeAt(0)
+                if (Random.nextFloat() < 0.78f) {
+                    if (skidMarks.size > 420) skidMarks.removeAt(0)
                     skidMarks.add(
                         SkidMarkData(
                             x = r.x - fx * 1.2f + rx * side,
                             y = r.y,
                             z = r.z - fz * 1.2f + rz * side,
                             heading = r.heading,
-                            life = 3.2f,
-                            maxLife = 3.2f
+                            life = 3.8f,
+                            maxLife = 3.8f
                         )
                     )
                 }
             }
-        } else if ((isFarmTrack || inGravel) && r.speed > 16f && r.airHeight < 0.25f && Random.nextFloat() < (if (r.drifting) 0.72f else 0.34f)) {
-            if (smokeParticles.size > 240) smokeParticles.removeAt(0)
+        } else if ((isFarmTrack || inGravel) && r.speed > 14f && r.airHeight < 0.28f && Random.nextFloat() < (if (r.drifting) 0.80f else 0.42f)) {
+            if (smokeParticles.size > 340) smokeParticles.removeAt(0)
             val fx = sin(r.heading); val fz = cos(r.heading)
-            val dustR = if (inGravel) 0.68f else 0.72f
-            val dustG = if (inGravel) 0.64f else 0.52f
-            val dustB = if (inGravel) 0.58f else 0.36f
+            val dustR = if (inGravel) 0.70f else 0.74f
+            val dustG = if (inGravel) 0.65f else 0.50f
+            val dustB = if (inGravel) 0.57f else 0.34f
             smokeParticles.add(
                 ParticleData(
-                    x = r.x - fx * 1.6f + (Random.nextFloat() - 0.5f) * 1.2f,
-                    y = r.y + 0.26f,
-                    z = r.z - fz * 1.6f + (Random.nextFloat() - 0.5f) * 1.2f,
-                    vx = (Random.nextFloat() - 0.5f) * 2.1f,
-                    vy = 0.9f + Random.nextFloat() * 1.6f,
-                    vz = (Random.nextFloat() - 0.5f) * 2.1f,
-                    life = 0.62f,
-                    maxLife = 0.62f,
-                    size = if (r.drifting) 0.85f else 0.62f,
+                    x = r.x - fx * 1.65f + (Random.nextFloat() - 0.5f) * 1.45f,
+                    y = r.y + 0.24f,
+                    z = r.z - fz * 1.65f + (Random.nextFloat() - 0.5f) * 1.45f,
+                    vx = (Random.nextFloat() - 0.5f) * 2.4f,
+                    vy = 0.8f + Random.nextFloat() * 1.6f,
+                    vz = (Random.nextFloat() - 0.5f) * 2.4f,
+                    life = 0.68f,
+                    maxLife = 0.68f,
+                    size = if (r.drifting) 0.96f else 0.68f,
                     r = dustR, g = dustG, b = dustB,
                     additive = false
                 )
@@ -4397,43 +4406,43 @@ class CombatRoadEngine(
                     (((ag + (bg - ag) * u).toInt()) shl 8) or
                     (ab + (bb - ab) * u).toInt()
             }
-            val dusk = if (currentWeather == WeatherType.NIGHT) 1f else ((raceTime - 6f) / 115f).coerceIn(0f, 1f)
-            val skyTop = if (dusk < 0.55f) {
-                lerpArgb(0xFF1E3A8A.toInt(), 0xFF3B155F.toInt(), dusk / 0.55f)
+            val dusk = if (currentWeather == WeatherType.NIGHT) 1f else ((raceTime - 8f) / 108f).coerceIn(0f, 1f)
+            val skyTop = if (dusk < 0.52f) {
+                lerpArgb(0xFF433875.toInt(), 0xFF2D1B54.toInt(), dusk / 0.52f)
             } else {
-                lerpArgb(0xFF3B155F.toInt(), 0xFF040918.toInt(), (dusk - 0.55f) / 0.45f)
+                lerpArgb(0xFF2D1B54.toInt(), 0xFF060C1E.toInt(), (dusk - 0.52f) / 0.48f)
             }
-            val skyHor = if (dusk < 0.55f) {
-                lerpArgb(0xFFFB923C.toInt(), 0xFFBE185D.toInt(), dusk / 0.55f)
+            val skyHor = if (dusk < 0.52f) {
+                lerpArgb(0xFFFFAE54.toInt(), 0xFFD96459.toInt(), dusk / 0.52f)
             } else {
-                lerpArgb(0xFFBE185D.toInt(), 0xFF14223C.toInt(), (dusk - 0.55f) / 0.45f)
+                lerpArgb(0xFFD96459.toInt(), 0xFF162442.toInt(), (dusk - 0.52f) / 0.48f)
             }
-            val fogHex = if (dusk < 0.55f) {
-                lerpArgb(0xFFFDBA74.toInt(), 0xFF702459.toInt(), dusk / 0.55f)
+            val fogHex = if (dusk < 0.52f) {
+                lerpArgb(0xFFEBA56A.toInt(), 0xFF8C4558.toInt(), dusk / 0.52f)
             } else {
-                lerpArgb(0xFF702459.toInt(), 0xFF0E192E.toInt(), (dusk - 0.55f) / 0.45f)
+                lerpArgb(0xFF8C4558.toInt(), 0xFF101C34.toInt(), (dusk - 0.52f) / 0.48f)
             }
-            val sunCol = if (dusk < 0.65f) {
-                lerpArgb(0xFFFFC266.toInt(), 0xFFFF5E2A.toInt(), dusk / 0.65f)
+            val sunCol = if (dusk < 0.60f) {
+                lerpArgb(0xFFFFD885.toInt(), 0xFFFF7A3B.toInt(), dusk / 0.60f)
             } else {
-                lerpArgb(0xFFFF5E2A.toInt(), 0xFFBBD7FF.toInt(), (dusk - 0.65f) / 0.35f)
+                lerpArgb(0xFFFF7A3B.toInt(), 0xFFBBD7FF.toInt(), (dusk - 0.60f) / 0.40f)
             }
-            val sunY = if (dusk < 0.80f) (0.28f * (1f - dusk / 0.80f) + 0.025f) else 0.36f * ((dusk - 0.80f) / 0.20f) + 0.025f
-            val headlights = ((dusk - 0.32f) / 0.42f).coerceIn(0f, 1f) * 1.65f + (if (currentWeather == WeatherType.RAIN) 0.55f else 0f)
+            val sunY = if (dusk < 0.78f) (0.20f * (1f - dusk / 0.78f) + 0.03f) else 0.38f * ((dusk - 0.78f) / 0.22f) + 0.03f
+            val headlights = (((dusk - 0.30f) / 0.45f).coerceIn(0f, 1f) * 0.88f + (if (currentWeather == WeatherType.RAIN) 0.25f else 0f)).coerceAtMost(1.02f)
             return EnvironmentLighting(
                 skyTopHex = skyTop,
                 skyHorizonHex = skyHor,
                 fogHex = fogHex,
-                fogNear = 260f,
-                fogFar = 980f,
-                fogExpDensity = 0.00050f,
-                sunDirX = 0.08f, sunDirY = sunY, sunDirZ = -0.96f, // Low golden sun in the NORTH (-Z)!
+                fogNear = 250f,
+                fogFar = 990f,
+                fogExpDensity = 0.00046f,
+                sunDirX = 0.14f, sunDirY = sunY, sunDirZ = -0.96f, // Golden low sun ahead on the horizon!
                 sunColorHex = sunCol,
-                sunIntensity = (1.12f - dusk * 0.50f) + lightningFlashAlpha * 1.4f,
+                sunIntensity = (1.08f - dusk * 0.46f) + lightningFlashAlpha * 1.4f,
                 hemiSkyHex = skyHor,
-                hemiGroundHex = lerpArgb(currentTrackSpec.groundHex, 0xFF1A2218.toInt(), dusk),
-                ambientIntensity = (0.80f - dusk * 0.16f) + lightningFlashAlpha * 0.9f,
-                nightFactor = ((dusk - 0.25f) / 0.75f).coerceIn(0f, 1f),
+                hemiGroundHex = lerpArgb(0xFF7B6B38.toInt(), 0xFF18221A.toInt(), dusk),
+                ambientIntensity = (0.78f - dusk * 0.14f) + lightningFlashAlpha * 0.9f,
+                nightFactor = ((dusk - 0.30f) / 0.70f).coerceIn(0f, 1f),
                 headlightStrength = headlights
             )
         }
@@ -4475,7 +4484,7 @@ class CombatRoadEngine(
         val fogFar = if (isFog) 360f else if (isSand) 420f else if (isRioBright) 1280f else if (isNight) 920f else 980f
         val sunInt = (if (isNight) 0.62f else if (isStorm || isRain) 0.56f else if (isRioBright) 1.12f else 1.0f) + lightningFlashAlpha * 1.4f
         val ambInt = (if (isNight) 0.68f else if (inTunnel) 0.68f else if (isRioBright) 0.86f else 0.78f) + lightningFlashAlpha * 0.9f
-        val headStrength = if (inTunnel) 1.65f else if (isNight || isStorm) 1.55f else if (isRain || isFog) 0.65f else 0f
+        val headStrength = if (inTunnel) 0.92f else if (isNight || isStorm) 0.86f else if (isRain || isFog) 0.40f else 0f
 
         val hemiSky = when {
             isNight -> 0xFF3E5682.toInt()

@@ -588,7 +588,7 @@ class CombatRoadRenderer(
             env.sunDirX, env.sunDirY, env.sunDirZ,
             env.sunColorHex, env.sunIntensity, env.nightFactor,
             unlitShader = unlitShader,
-            showLowPolyClouds = engine.currentTrackSpec.theme == TrackTheme.RIO_COAST,
+            showLowPolyClouds = engine.currentTrackSpec.theme == TrackTheme.RIO_COAST || engine.currentTrackSpec.theme == TrackTheme.FARM,
             showRioHorizon = engine.currentTrackSpec.theme == TrackTheme.RIO_COAST
         )
 

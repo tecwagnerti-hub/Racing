@@ -185,6 +185,30 @@ object TrackLandmarks {
                                     wy = (sNear.y + (wy - sNear.y).coerceIn(-1.5f, 5.5f))
                                     vr = 0x2A / 255f; vg = 0x9A / 255f; vb = 0x4A / 255f
                                 }
+                            } else if (spec.theme == TrackTheme.FARM) {
+                                // Striped plowed crop rows & golden wheat patchwork matching sunset farm hills
+                                val patchId = floor(wx / 145f).toInt() + floor(wz / 135f).toInt() * 3
+                                val stripe = sin((wx * 0.14f + wz * 0.08f) * (if (patchId % 2 == 0) 1f else -1f))
+                                when {
+                                    (patchId and 3) == 0 -> {
+                                        // Warm golden wheat field rows
+                                        val wMix = if (stripe > 0f) 1.0f else 0.78f
+                                        vr = 0.78f * wMix; vg = 0.62f * wMix; vb = 0.25f * wMix
+                                    }
+                                    (patchId and 3) == 1 -> {
+                                        // Plowed olive-brown & sunlit sage crop stripes
+                                        if (stripe > 0f) {
+                                            vr = 0.56f; vg = 0.58f; vb = 0.24f
+                                        } else {
+                                            vr = 0.42f; vg = 0.36f; vb = 0.19f
+                                        }
+                                    }
+                                    else -> {
+                                        // Rolling warm golden-green pasture meadow
+                                        val pMix = if (stripe > 0.2f) 1.06f else 0.90f
+                                        vr = 0.48f * pMix; vg = 0.56f * pMix; vb = 0.22f * pMix
+                                    }
+                                }
                             }
                             val ridge = (0.5f + 0.5f * sin(wx * 0.017f) * cos(wz * 0.019f)) +
                                 0.35f * sin(wx * 0.033f + wz * 0.029f)

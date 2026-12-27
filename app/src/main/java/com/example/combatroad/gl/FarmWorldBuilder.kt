@@ -1,6 +1,5 @@
 package com.example.combatroad.gl
 
-import android.opengl.GLES30
 import android.opengl.Matrix
 import com.example.combatroad.game.TrackMath
 import com.example.combatroad.model.*
@@ -8,13 +7,16 @@ import kotlin.math.*
 import kotlin.random.Random
 
 /**
- * Procedural rural farm world builder for Fazenda Aurora GP ("fazenda-nordschleife"):
- * - Grazing cattle herds (Nelore & spotted dairy cows) inside split-rail fenced pastures
- * - Classic wooden farm windmill + tall wind-energy turbines with real-time animated rotors
- * - Red timber barn, twin corrugated grain silos, golden hay bales, farm trees (oaks, eucalyptus, golden ipês)
- * - Shimmering horizon river curving along the eastern mud-bog straight
- * - Dramatic broken bridge over the figure-8 crossing with jagged deck ends, exposed girders,
- *   fallen side slabs (clear of the lower road!), warning beacons, and wooden launch ramp.
+ * Rebuilt procedural rural sunset farmland world for Fazenda Aurora GP ("fazenda-nordschleife"):
+ * - Continuous unbroken 3-rail wooden post-and-rail fences lining both sides of the dirt road
+ * - Crisp white/black reflective roadside delineator posts & wild golden grass tufts along fence bases
+ * - Sturdy wooden figure-8 bridge ("ponte de madeira") guardrails, timber entrance portals & warm amber lanterns
+ * - Classic red wooden barns with white trim, X-braced doors & corrugated metal grain silos
+ * - White/cream farmhouses with dark gable roofs & warm glowing sunset windows
+ * - Steel-lattice A-frame farm windmills ("moinhos") with animated multi-blade turbine wheels & tail vanes
+ * - Prominent row of tall white 3-blade wind-energy turbines ("torres de energia eólica") along sunset ridges
+ * - Low-poly faceted deciduous farm trees (olive/moss/forest green), round golden hay bales & grazing cattle herds
+ * - Mud-bog warning markers & shimmering eastern horizon river.
  */
 object FarmWorldBuilder {
 
@@ -40,31 +42,43 @@ object FarmWorldBuilder {
     private fun ensureAnimatedMeshes() {
         if (turbineRotorMesh == null) {
             val parts = mutableListOf<MeshData>()
-            val white = 0xFFF1F5F9.toInt()
+            val white = 0xFFF4F6F9.toInt()
+            val hubShade = 0xFFDDE3EC.toInt()
             val redTip = 0xFFDC2626.toInt()
-            // Tapered nose cone hub pointing forward (+Z)
-            parts.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createCone(1.1f, 2.8f, 10), rx = PI.toFloat() * 0.5f, tz = 1.2f), white))
-            // 3 long aerodynamic blades + aviation red wingtips
+            // Sleek aerodynamic spinner hub pointing forward (+Z)
+            parts.add(
+                MeshBuilder.colorize(
+                    MeshBuilder.transformMesh(MeshBuilder.createCone(1.15f, 3.0f, 10), rx = PI.toFloat() * 0.5f, tz = 1.25f),
+                    hubShade
+                )
+            )
+            // 3 tall clean tapered blades with subtle red wingtip accents
             for (k in 0 until 3) {
                 val ang = k * (2f * PI.toFloat() / 3f)
-                val blade = MeshBuilder.createTaperedBox(0.95f, 18.5f, 0.34f, 0.38f, 0.45f)
-                val tip = MeshBuilder.createTaperedBox(0.46f, 2.6f, 0.24f, 0.55f, 0.65f)
-                parts.add(MeshBuilder.colorize(MeshBuilder.transformMesh(blade, ty = 9.4f, rz = ang), white))
-                parts.add(MeshBuilder.colorize(MeshBuilder.transformMesh(tip, ty = 19.6f, rz = ang), redTip))
+                val blade = MeshBuilder.createTaperedBox(1.05f, 21.0f, 0.34f, 0.34f, 0.48f)
+                val tip = MeshBuilder.createTaperedBox(0.42f, 2.4f, 0.22f, 0.52f, 0.65f)
+                parts.add(MeshBuilder.colorize(MeshBuilder.transformMesh(blade, ty = 10.6f, rz = ang), white))
+                parts.add(MeshBuilder.colorize(MeshBuilder.transformMesh(tip, ty = 22.0f, rz = ang), redTip))
             }
             turbineRotorMesh = MeshBuilder.merge(parts, forceColors = true).toMesh()
         }
         if (windmillWheelMesh == null) {
             val parts = mutableListOf<MeshData>()
-            val steel = 0xFF94A3B8.toInt()
-            val darkSteel = 0xFF475569.toInt()
-            val rust = 0xFF9A3412.toInt()
-            parts.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createCylinder(0.42f, 0.48f, 0.8f, 10), rx = PI.toFloat() * 0.5f), darkSteel))
-            parts.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createTorus(3.4f, 0.11f, 6, 18)), rust))
-            for (k in 0 until 12) {
-                val ang = k * (2f * PI.toFloat() / 12f)
-                val blade = MeshBuilder.createBox(0.55f, 2.9f, 0.08f)
-                parts.add(MeshBuilder.colorize(MeshBuilder.transformMesh(blade, ty = 2.0f, ry = 0.28f, rz = ang), steel))
+            val steel = 0xFFA1ACBA.toInt()
+            val darkSteel = 0xFF4B5563.toInt()
+            val rimCol = 0xFF6B4423.toInt()
+            parts.add(
+                MeshBuilder.colorize(
+                    MeshBuilder.transformMesh(MeshBuilder.createCylinder(0.44f, 0.50f, 0.9f, 10), rx = PI.toFloat() * 0.5f),
+                    darkSteel
+                )
+            )
+            parts.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createTorus(3.8f, 0.12f, 6, 18)), rimCol))
+            parts.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createTorus(2.2f, 0.08f, 6, 14)), darkSteel))
+            for (k in 0 until 14) {
+                val ang = k * (2f * PI.toFloat() / 14f)
+                val blade = MeshBuilder.createBox(0.56f, 3.2f, 0.08f)
+                parts.add(MeshBuilder.colorize(MeshBuilder.transformMesh(blade, ty = 2.2f, ry = 0.32f, rz = ang), steel))
             }
             windmillWheelMesh = MeshBuilder.merge(parts, forceColors = true).toMesh()
         }
@@ -86,128 +100,277 @@ object FarmWorldBuilder {
         structs: MutableList<MeshData>,
         emissives: MutableList<MeshData>
     ) {
-        val wood = 0xFF6B4423.toInt()
-        val woodLight = 0xFF9A6B3F.toInt()
-        val hay = 0xFFD97706.toInt()
-        val hayTop = 0xFFF59E0B.toInt()
-        val rock = 0xFF64748B.toInt()
+        val woodDark = 0xFF5A3921.toInt()
+        val woodMid = 0xFF7B4F2C.toInt()
+        val woodLight = 0xFF9C6B3D.toInt()
+        val hay = 0xFFD99A2E.toInt()
+        val hayTop = 0xFFE8B44C.toInt()
+        val rock = 0xFF6B655D.toInt()
+        val delinWhite = 0xFFF1F5F9.toInt()
+        val delinBlack = 0xFF1F2937.toInt()
+        val grassGold = 0xFF9E8D38.toInt()
+        val grassOlive = 0xFF767A34.toInt()
 
+        val n = samples.size
         for (i in startIdx until endIdx) {
             val s = samples[i]
-            val prog = i.toFloat() / max(1, samples.size - 1)
+            val prog = i.toFloat() / max(1, n - 1)
             val yaw = atan2(s.tx, s.tz)
-            val isBridgeZone = TrackMath.isProgressInZones(prog, spec.viaductZones)
-            val isJumpGap = TrackMath.isProgressInZones(prog, spec.jumpZones)
+            val isBridge = TrackMath.isProgressInZones(prog, spec.viaductZones)
             val isMud = TrackMath.isProgressInZones(prog, spec.mudZones)
 
-            // Split-rail wooden farm fences along ground-level stretches
-            if (!isBridgeZone && i % 4 == 0) {
-                for (side in floatArrayOf(-1f, 1f)) {
-                    val fDist = halfW + 5.2f
-                    val fx = s.x + s.rx * side * fDist
-                    val fz = s.z + s.rz * side * fDist
-                    val fy = s.y - 0.1f
-                    // Fence post
-                    structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.24f, 1.35f, 0.24f), tx = fx, ty = fy + 0.62f, tz = fz, ry = yaw), wood))
-                    // Two horizontal wooden rails
-                    if (i % 8 == 0 && i + 4 < samples.size) {
-                        val sNext = samples[(i + 4) % samples.size]
-                        val mx = (fx + sNext.x + sNext.rx * side * fDist) * 0.5f
-                        val mz = (fz + sNext.z + sNext.rz * side * fDist) * 0.5f
-                        val my = (fy + sNext.y - 0.1f) * 0.5f
-                        val span = hypot(sNext.x - s.x, sNext.z - s.z).coerceIn(3f, 22f)
-                        val rYaw = atan2(sNext.x - s.x, sNext.z - s.z)
-                        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.10f, 0.14f, span), tx = mx, ty = my + 0.96f, tz = mz, ry = rYaw), woodLight))
-                        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.10f, 0.14f, span), tx = mx, ty = my + 0.48f, tz = mz, ry = rYaw), woodLight))
+            val prevProg = ((i - 1 + n) % n).toFloat() / max(1, n - 1)
+            val nextProg = ((i + 1) % n).toFloat() / max(1, n - 1)
+            val prevBridge = TrackMath.isProgressInZones(prevProg, spec.viaductZones)
+            val nextBridge = TrackMath.isProgressInZones(nextProg, spec.viaductZones)
+
+            // 1. Sturdy wooden bridge ("ponte de madeira") side railings, posts, lanterns & entrance portals
+            if (isBridge) {
+                if (!prevBridge) {
+                    buildTimberBridgePortal(structs, emissives, s, halfW)
+                }
+                if (!nextBridge) {
+                    buildTimberBridgePortal(structs, emissives, s, halfW)
+                }
+                if (i % 2 == 0) {
+                    val sNext = samples[(i + 2) % n]
+                    val railDist = halfW + 1.05f
+                    for (side in floatArrayOf(-1f, 1f)) {
+                        val px = s.x + s.rx * side * railDist
+                        val py = s.y + s.ry * side * railDist
+                        val pz = s.z + s.rz * side * railDist
+                        // Heavy bridge timber post
+                        structs.add(
+                            MeshBuilder.colorize(
+                                MeshBuilder.transformMesh(
+                                    MeshBuilder.createBox(0.36f, 1.95f, 0.36f),
+                                    tx = px, ty = py + 0.88f, tz = pz, ry = yaw
+                                ),
+                                woodDark
+                            )
+                        )
+                        // Subtle warm bridge lantern crowning every 8th sample
+                        if (i % 8 == 0) {
+                            structs.add(
+                                MeshBuilder.colorize(
+                                    MeshBuilder.transformMesh(MeshBuilder.createBox(0.46f, 0.14f, 0.46f), tx = px, ty = py + 1.92f, tz = pz, ry = yaw),
+                                    woodDark
+                                )
+                            )
+                            emissives.add(
+                                MeshBuilder.colorize(
+                                    MeshBuilder.transformMesh(MeshBuilder.createBox(0.28f, 0.28f, 0.28f), tx = px, ty = py + 1.72f, tz = pz, ry = yaw),
+                                    0xFFFFCF70.toInt()
+                                )
+                            )
+                        }
+                        // Continuous timber rails connecting cleanly to next bridge post
+                        if (nextBridge || TrackMath.isProgressInZones(((i + 2) % n).toFloat() / max(1, n - 1), spec.viaductZones)) {
+                            val nx = sNext.x + sNext.rx * side * railDist
+                            val ny = sNext.y + sNext.ry * side * railDist
+                            val nz = sNext.z + sNext.rz * side * railDist
+                            addConnectingBeam(structs, px, py + 1.48f, pz, nx, ny + 1.48f, nz, 0.24f, 0.22f, woodMid)
+                            addConnectingBeam(structs, px, py + 0.92f, pz, nx, ny + 0.92f, nz, 0.18f, 0.18f, woodLight)
+                            addConnectingBeam(structs, px, py + 0.32f, pz, nx, ny + 0.32f, nz, 0.28f, 0.32f, woodDark)
+                        }
+                    }
+                }
+            } else {
+                // 2. Continuous unbroken 3-rail wooden farm fences lining BOTH sides of the dirt road!
+                if (i % 2 == 0) {
+                    val fDist = halfW + 4.35f
+                    val sNext = samples[(i + 2) % n]
+                    val nextIsBridge = TrackMath.isProgressInZones(((i + 2) % n).toFloat() / max(1, n - 1), spec.viaductZones)
+                    for (side in floatArrayOf(-1f, 1f)) {
+                        val fx = s.x + s.rx * side * fDist
+                        val fy = s.y - 0.12f
+                        val fz = s.z + s.rz * side * fDist
+                        if (isTooCloseToOtherRoad(fx, fz, samples, i, halfW + 2.2f)) continue
+
+                        // Sturdy rustic fence post
+                        structs.add(
+                            MeshBuilder.colorize(
+                                MeshBuilder.transformMesh(
+                                    MeshBuilder.createBox(0.24f, 1.52f, 0.24f),
+                                    tx = fx, ty = fy + 0.68f, tz = fz, ry = yaw
+                                ),
+                                woodDark
+                            )
+                        )
+                        // Three horizontal connecting wooden rails (top, middle, bottom) — zero gaps!
+                        if (!nextIsBridge) {
+                            val nx = sNext.x + sNext.rx * side * fDist
+                            val ny = sNext.y - 0.12f
+                            val nz = sNext.z + sNext.rz * side * fDist
+                            if (!isTooCloseToOtherRoad(nx, nz, samples, (i + 2) % n, halfW + 2.2f) &&
+                                hypot(nx - fx, nz - fz) < 28f
+                            ) {
+                                addConnectingBeam(structs, fx, fy + 1.24f, fz, nx, ny + 1.24f, nz, 0.09f, 0.16f, woodLight)
+                                addConnectingBeam(structs, fx, fy + 0.78f, fz, nx, ny + 0.78f, nz, 0.09f, 0.15f, woodMid)
+                                addConnectingBeam(structs, fx, fy + 0.34f, fz, nx, ny + 0.34f, nz, 0.09f, 0.14f, woodLight)
+                            }
+                        }
+
+                        // Wild golden tall grass / wheat tufts hugging the base of the wooden fence
+                        if (i % 4 == 0 && rng.nextFloat() < 0.78f) {
+                            val gx = fx + s.rx * side * (0.45f + rng.nextFloat() * 0.85f)
+                            val gz = fz + s.rz * side * (0.45f + rng.nextFloat() * 0.85f)
+                            val gh = 0.72f + rng.nextFloat() * 0.55f
+                            structs.add(
+                                MeshBuilder.colorize(
+                                    MeshBuilder.transformMesh(
+                                        MeshBuilder.createTaperedBox(0.92f, gh, 0.42f, 0.38f, 0.45f),
+                                        tx = gx, ty = fy + gh * 0.42f, tz = gz,
+                                        ry = yaw + (rng.nextFloat() - 0.5f) * 0.9f
+                                    ),
+                                    if (rng.nextBoolean()) grassGold else grassOlive
+                                )
+                            )
+                        }
+                    }
+                }
+
+                // 3. Crisp white/black roadside delineator posts ("balizadores") just like the reference image!
+                if (i % 8 == 0) {
+                    val dDist = halfW + 2.45f
+                    for (side in floatArrayOf(-1f, 1f)) {
+                        val dx = s.x + s.rx * side * dDist
+                        val dy = s.y - 0.04f
+                        val dz = s.z + s.rz * side * dDist
+                        if (isTooCloseToOtherRoad(dx, dz, samples, i, halfW + 1.6f)) continue
+                        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.16f, 0.96f, 0.10f), tx = dx, ty = dy + 0.46f, tz = dz, ry = yaw), delinWhite))
+                        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.175f, 0.22f, 0.115f), tx = dx, ty = dy + 0.76f, tz = dz, ry = yaw), delinBlack))
+                        emissives.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.11f, 0.10f, 0.125f), tx = dx, ty = dy + 0.76f, tz = dz, ry = yaw), if (side > 0f) 0xFFFDE68A.toInt() else 0xFFFFFFFF.toInt()))
                     }
                 }
             }
 
-            // Wooden warning marker posts & mud-bog embankment boulders around the mud puddle
+            // 4. Mud-bog embankment boulders & amber reflective warning stakes flanking wet mud puddles
             if (isMud && i % 3 == 0) {
                 for (side in floatArrayOf(-1f, 1f)) {
-                    val mx = s.x + s.rx * side * (halfW + 4.4f)
-                    val mz = s.z + s.rz * side * (halfW + 4.4f)
-                    if (!TrackLandmarks.isPointClearOfRoad(mx, mz, samples, halfW + 3.2f)) continue
-                    structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.28f, 1.25f, 0.28f), tx = mx, ty = s.y + 0.60f, tz = mz), wood))
-                    emissives.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.32f, 0.22f, 0.32f), tx = mx, ty = s.y + 1.15f, tz = mz), 0xFFF59E0B.toInt()))
-                    val rxB = mx + s.rx * side * 2.2f
-                    val rzB = mz + s.rz * side * 2.2f
-                    if (TrackLandmarks.isPointClearOfRoad(rxB, rzB, samples, halfW + 5.2f)) {
-                        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createSphere(0.75f + rng.nextFloat() * 0.55f, 7, 5), tx = rxB, ty = s.y + 0.22f, tz = rzB, sy = 0.6f), rock))
+                    val mx = s.x + s.rx * side * (halfW + 3.4f)
+                    val mz = s.z + s.rz * side * (halfW + 3.4f)
+                    if (!TrackLandmarks.isPointClearOfRoad(mx, mz, samples, halfW + 2.2f)) continue
+                    structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.22f, 1.18f, 0.22f), tx = mx, ty = s.y + 0.56f, tz = mz), woodDark))
+                    emissives.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.26f, 0.22f, 0.26f), tx = mx, ty = s.y + 1.08f, tz = mz), 0xFFF59E0B.toInt()))
+                    val rxB = mx + s.rx * side * 2.4f
+                    val rzB = mz + s.rz * side * 2.4f
+                    if (TrackLandmarks.isPointClearOfRoad(rxB, rzB, samples, halfW + 4.8f)) {
+                        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createSphere(0.75f + rng.nextFloat() * 0.55f, 6, 4), tx = rxB, ty = s.y + 0.20f, tz = rzB, sy = 0.58f), rock))
                     }
                 }
             }
 
-            // Rural trees framing pastures & horizon ridges
-            if (!isBridgeZone && i % 5 == 0) {
+            // 5. Low-poly faceted deciduous farm trees framing pastures & horizon
+            if (!isBridge && i % 5 == 0) {
                 for (side in floatArrayOf(-1f, 1f)) {
-                    if (rng.nextFloat() < 0.30f) continue
-                    val dist = halfW + 14f + rng.nextFloat() * 38f
+                    if (rng.nextFloat() < 0.34f) continue
+                    val dist = halfW + 13f + rng.nextFloat() * 44f
                     val tx = s.x + s.rx * side * dist
                     val tz = s.z + s.rz * side * dist
-                    if (isTooCloseToOtherRoad(tx, tz, samples, i, halfW + 9f)) continue
+                    if (isTooCloseToOtherRoad(tx, tz, samples, i, halfW + 10f)) continue
                     val ty = s.y - 0.8f
-                    val treeType = rng.nextInt(3)
-                    addFarmTree(structs, tx, ty, tz, treeType, rng.nextFloat())
+                    addLowPolyFarmTree(structs, tx, ty, tz, rng.nextInt(3), rng.nextFloat())
                 }
             }
 
-            // Golden round hay bales scattered along the dirt straight & pastures
-            if (!isBridgeZone && i % 22 == 0) {
-                val side = if ((i / 22) % 2 == 0) 1f else -1f
-                val bx = s.x + s.rx * side * (halfW + 11f + rng.nextFloat() * 10f)
-                val bz = s.z + s.rz * side * (halfW + 11f + rng.nextFloat() * 10f)
-                if (!isTooCloseToOtherRoad(bx, bz, samples, i, halfW + 7f)) {
-                    for (k in 0..1) {
-                        val ox = bx + s.tx * k * 2.1f; val oz = bz + s.tz * k * 2.1f
-                        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createCylinder(1.05f, 1.05f, 1.55f, 10), tx = ox, ty = s.y + 0.88f, tz = oz, rz = PI.toFloat() * 0.5f, ry = yaw + k * 0.4f), if (k == 0) hay else hayTop))
+            // 6. Golden round hay bales grouped naturally inside fenced pastures
+            if (!isBridge && i % 18 == 0) {
+                val side = if ((i / 18) % 2 == 0) 1f else -1f
+                val bx = s.x + s.rx * side * (halfW + 11f + rng.nextFloat() * 14f)
+                val bz = s.z + s.rz * side * (halfW + 11f + rng.nextFloat() * 14f)
+                if (!isTooCloseToOtherRoad(bx, bz, samples, i, halfW + 8f)) {
+                    for (k in 0..2) {
+                        val ox = bx + s.tx * (k * 2.15f) + (rng.nextFloat() - 0.5f) * 0.8f
+                        val oz = bz + s.tz * (k * 2.15f) + (rng.nextFloat() - 0.5f) * 0.8f
+                        val oy = if (k == 2) s.y + 2.35f else s.y + 0.88f
+                        structs.add(
+                            MeshBuilder.colorize(
+                                MeshBuilder.transformMesh(
+                                    MeshBuilder.createCylinder(1.02f, 1.02f, 1.55f, 10),
+                                    tx = ox, ty = oy, tz = oz, rz = PI.toFloat() * 0.5f, ry = yaw + k * 0.25f
+                                ),
+                                if (k % 2 == 0) hay else hayTop
+                            )
+                        )
                     }
                 }
             }
 
-            // Grazing cattle herds (gado no horizonte) in open fields!
-            if (!isBridgeZone && i % 28 == 0 && !isMud) {
-                val side = if ((i / 28) % 2 == 0) -1f else 1f
-                val hx = s.x + s.rx * side * (halfW + 26f + rng.nextFloat() * 24f)
-                val hz = s.z + s.rz * side * (halfW + 26f + rng.nextFloat() * 24f)
+            // 7. Grazing cattle herds in open fields
+            if (!isBridge && i % 26 == 0 && !isMud) {
+                val side = if ((i / 26) % 2 == 0) -1f else 1f
+                val hx = s.x + s.rx * side * (halfW + 28f + rng.nextFloat() * 24f)
+                val hz = s.z + s.rz * side * (halfW + 28f + rng.nextFloat() * 24f)
                 if (!isTooCloseToOtherRoad(hx, hz, samples, i, halfW + 14f)) {
                     val count = 3 + rng.nextInt(3)
                     for (ci in 0 until count) {
                         val cx = hx + (rng.nextFloat() - 0.5f) * 18f
                         val cz = hz + (rng.nextFloat() - 0.5f) * 18f
-                        val cyaw = rng.nextFloat() * PI.toFloat() * 2f
-                        val isDairy = (ci + i) % 2 == 0
-                        addCow(structs, cx, s.y - 0.6f, cz, cyaw, isDairy)
+                        addCow(structs, cx, s.y - 0.6f, cz, rng.nextFloat() * PI.toFloat() * 2f, (ci + i) % 2 == 0)
                     }
-                }
-            }
-
-            // Broken bridge jagged ends, wooden launch ramp, fallen deck slabs & flashing beacons
-            if (isJumpGap) {
-                val prevProg = ((i - 1 + samples.size) % samples.size).toFloat() / max(1, samples.size - 1)
-                val nextProg = ((i + 1) % samples.size).toFloat() / max(1, samples.size - 1)
-                val prevGap = TrackMath.isProgressInZones(prevProg, spec.jumpZones)
-                val nextGap = TrackMath.isProgressInZones(nextProg, spec.jumpZones)
-                if (!prevGap) {
-                    buildBrokenBridgeLip(structs, emissives, s, halfW, isLaunchSide = true)
-                }
-                if (!nextGap) {
-                    buildBrokenBridgeLip(structs, emissives, s, halfW, isLaunchSide = false)
                 }
             }
         }
 
-        // Major farm landmarks built once (startIdx == 0)
+        // Major iconic farm landmarks built once (startIdx == 0)
         if (startIdx == 0) {
             buildFarmLandmarks(samples, halfW, structs, emissives)
         }
     }
 
+    private fun addConnectingBeam(
+        structs: MutableList<MeshData>,
+        x0: Float, y0: Float, z0: Float,
+        x1: Float, y1: Float, z1: Float,
+        thicknessX: Float, heightY: Float, colorHex: Int
+    ) {
+        val dx = x1 - x0; val dy = y1 - y0; val dz = z1 - z0
+        val horiz = hypot(dx, dz)
+        val len = sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(0.5f)
+        val yaw = atan2(dx, dz)
+        val pitch = -atan2(dy, horiz.coerceAtLeast(0.01f))
+        val mx = (x0 + x1) * 0.5f
+        val my = (y0 + y1) * 0.5f
+        val mz = (z0 + z1) * 0.5f
+        structs.add(
+            MeshBuilder.colorize(
+                MeshBuilder.transformMesh(
+                    MeshBuilder.createBox(thicknessX, heightY, len + 0.14f),
+                    tx = mx, ty = my, tz = mz, ry = yaw, rx = pitch
+                ),
+                colorHex
+            )
+        )
+    }
+
+    private fun buildTimberBridgePortal(
+        structs: MutableList<MeshData>,
+        emissives: MutableList<MeshData>,
+        s: TrackSample,
+        halfW: Float
+    ) {
+        val yaw = atan2(s.tx, s.tz)
+        val woodDark = 0xFF4E2F1A.toInt()
+        val woodMid = 0xFF7B4F2C.toInt()
+        val span = halfW + 1.15f
+        for (side in floatArrayOf(-1f, 1f)) {
+            val px = s.x + s.rx * side * span
+            val pz = s.z + s.rz * side * span
+            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.85f, 8.6f, 0.85f), tx = px, ty = s.y + 4.1f, tz = pz, ry = yaw), woodDark))
+            // Diagonal wooden truss knee braces
+            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.45f, 4.2f, 0.45f), tx = px - s.rx * side * 1.4f, ty = s.y + 6.9f, tz = pz - s.rz * side * 1.4f, ry = yaw, rz = side * 0.72f), woodMid))
+            emissives.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.36f, 0.36f, 0.36f), tx = px, ty = s.y + 5.6f, tz = pz, ry = yaw), 0xFFFFCF70.toInt()))
+        }
+        // Overhead rustic timber crossbeam crowning the wooden bridge entrance
+        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(span * 2f + 1.8f, 0.92f, 0.92f), tx = s.x, ty = s.y + 8.3f, tz = s.z, ry = yaw), woodDark))
+        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(span * 2f + 2.4f, 0.36f, 1.38f), tx = s.x, ty = s.y + 8.9f, tz = s.z, ry = yaw), woodMid))
+    }
+
     private fun isTooCloseToOtherRoad(x: Float, z: Float, samples: List<TrackSample>, skipIdx: Int, minClear: Float): Boolean {
         val c2 = minClear * minClear
         for (j in samples.indices step 4) {
-            if (abs(j - skipIdx) < 16) continue
+            if (abs(j - skipIdx) < 18) continue
             val s = samples[j]
             val dx = x - s.x; val dz = z - s.z
             if (dx * dx + dz * dz < c2) return true
@@ -215,30 +378,140 @@ object FarmWorldBuilder {
         return false
     }
 
-    private fun addFarmTree(structs: MutableList<MeshData>, x: Float, y: Float, z: Float, style: Int, r: Float) {
-        val trunk = 0xFF5C3A21.toInt()
+    private fun addLowPolyFarmTree(structs: MutableList<MeshData>, x: Float, y: Float, z: Float, style: Int, r: Float) {
+        val trunk = 0xFF563822.toInt()
         when (style) {
             0 -> {
-                // Wide lush farm oak
-                val h = 4.6f + r * 2.4f
-                structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createCylinder(0.36f, 0.54f, h, 7), tx = x, ty = y + h * 0.5f, tz = z), trunk))
-                structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createSphere(3.4f + r * 1.4f, 8, 6), tx = x, ty = y + h + 1.8f, tz = z, sy = 0.78f), 0xFF2E6F2D.toInt()))
-                structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createSphere(2.4f + r * 0.9f, 7, 5), tx = x + 1.4f, ty = y + h + 2.5f, tz = z - 0.8f, sy = 0.75f), 0xFF3F8A3A.toInt()))
+                // Iconic faceted low-poly olive/moss sunset oak matching reference
+                val h = 5.2f + r * 2.6f
+                structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createCylinder(0.34f, 0.56f, h, 6), tx = x, ty = y + h * 0.5f, tz = z), trunk))
+                structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createSphere(3.6f + r * 1.4f, 6, 4), tx = x, ty = y + h + 2.1f, tz = z, sy = 0.86f), 0xFF5E6F30.toInt()))
+                structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createSphere(2.4f + r * 0.9f, 5, 4), tx = x + 1.5f, ty = y + h + 2.9f, tz = z - 0.7f, sy = 0.78f), 0xFF7B8539.toInt()))
             }
             1 -> {
-                // Tall Brazilian eucalyptus
-                val h = 9.0f + r * 5.0f
-                structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createCylinder(0.24f, 0.42f, h, 6), tx = x, ty = y + h * 0.5f, tz = z), 0xFF78716C.toInt()))
-                structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createCone(2.6f, 6.2f, 7), tx = x, ty = y + h - 0.6f, tz = z), 0xFF1F5132.toInt()))
-                structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createCone(2.0f, 4.4f, 7), tx = x, ty = y + h + 2.8f, tz = z), 0xFF2C6B42.toInt()))
+                // Tall dark-olive cypress / eucalyptus grouping
+                val h = 8.4f + r * 4.4f
+                structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createCylinder(0.24f, 0.42f, h, 6), tx = x, ty = y + h * 0.5f, tz = z), trunk))
+                structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createSphere(2.7f, 6, 4), tx = x, ty = y + h - 0.2f, tz = z, sy = 1.45f), 0xFF3E5629.toInt()))
+                structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createSphere(2.1f, 5, 4), tx = x, ty = y + h + 2.8f, tz = z, sy = 1.25f), 0xFF4F6B33.toInt()))
             }
             else -> {
-                // Golden-yellow Brazilian Ipê blossom tree!
-                val h = 4.2f + r * 1.8f
-                structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createCylinder(0.30f, 0.46f, h, 6), tx = x, ty = y + h * 0.5f, tz = z), trunk))
-                structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createSphere(3.1f + r * 1.0f, 8, 6), tx = x, ty = y + h + 1.6f, tz = z, sy = 0.72f), 0xFFEAB308.toInt()))
+                // Warm golden-amber autumn oak / ipê catching low sunset light
+                val h = 4.6f + r * 2.0f
+                structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createCylinder(0.30f, 0.48f, h, 6), tx = x, ty = y + h * 0.5f, tz = z), trunk))
+                structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createSphere(3.2f + r * 1.1f, 6, 4), tx = x, ty = y + h + 1.9f, tz = z, sy = 0.80f), 0xFFC89B2D.toInt()))
+                structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createSphere(2.2f + r * 0.7f, 5, 4), tx = x - 1.2f, ty = y + h + 2.5f, tz = z + 0.6f, sy = 0.74f), 0xFF7D8235.toInt()))
             }
         }
+    }
+
+    private fun addRedBarnWithSilos(
+        structs: MutableList<MeshData>,
+        emissives: MutableList<MeshData>,
+        bx: Float, by: Float, bz: Float, yaw: Float, scale: Float = 1f
+    ) {
+        val redBarn = 0xFF9E2B25.toInt()
+        val barnTrim = 0xFFF3EFEA.toInt()
+        val barnRoof = 0xFF4A4346.toInt()
+        val siloSteel = 0xFFCBD2DA.toInt()
+        val siloDome = 0xFF6B7280.toInt()
+        val windowGlow = 0xFFFFD885.toInt()
+        val c = cos(yaw); val s = sin(yaw)
+        fun loc(lx: Float, ly: Float, lz: Float, m: MeshData, col: Int, emissive: Boolean = false, rz: Float = 0f) {
+            val wx = bx + (lx * c + lz * s) * scale
+            val wz = bz + (-lx * s + lz * c) * scale
+            val t = MeshBuilder.colorize(MeshBuilder.transformMesh(m, tx = wx, ty = by + ly * scale, tz = wz, ry = yaw, rz = rz, sx = scale, sy = scale, sz = scale), col)
+            if (emissive) emissives.add(t) else structs.add(t)
+        }
+        // Main red wooden barn hull + dark gambrel roof + ridge cupola
+        loc(0f, 5.2f, 0f, MeshBuilder.createBox(20f, 10.6f, 28f), redBarn)
+        loc(0f, 12.6f, 0f, MeshBuilder.createTaperedBox(22.6f, 5.8f, 29.8f, 0.34f, 0.96f), barnRoof)
+        loc(0f, 16.5f, 0f, MeshBuilder.createBox(3.4f, 2.8f, 3.4f), redBarn)
+        loc(0f, 18.4f, 0f, MeshBuilder.createCone(2.6f, 2.0f, 4), barnRoof)
+        // White barn doors & X-trim framing
+        loc(0f, 3.4f, 14.1f, MeshBuilder.createBox(7.2f, 6.6f, 0.25f), barnTrim)
+        loc(0f, 3.4f, 14.24f, MeshBuilder.createBox(6.3f, 5.8f, 0.16f), redBarn)
+        loc(0f, 3.4f, 14.34f, MeshBuilder.createBox(0.45f, 7.6f, 0.16f), barnTrim, rz = 0.78f)
+        loc(0f, 3.4f, 14.34f, MeshBuilder.createBox(0.45f, 7.6f, 0.16f), barnTrim, rz = -0.78f)
+        // Warm glowing loft & side windows
+        loc(0f, 8.6f, 14.2f, MeshBuilder.createBox(3.2f, 2.4f, 0.25f), windowGlow, emissive = true)
+        for (wz in floatArrayOf(-8f, 0f, 8f)) {
+            loc(10.12f, 6.4f, wz, MeshBuilder.createBox(0.24f, 2.1f, 2.1f), windowGlow, emissive = true)
+            loc(-10.12f, 6.4f, wz, MeshBuilder.createBox(0.24f, 2.1f, 2.1f), windowGlow, emissive = true)
+        }
+        // Twin galvanized grain silos
+        for (sz in floatArrayOf(-6.8f, 3.6f)) {
+            loc(-14.5f, 9.2f, sz, MeshBuilder.createCylinder(4.0f, 4.0f, 19.0f, 12), siloSteel)
+            loc(-14.5f, 19.0f, sz, MeshBuilder.createSphere(4.05f, 12, 8), siloDome)
+        }
+    }
+
+    private fun addWhiteFarmhouse(
+        structs: MutableList<MeshData>,
+        emissives: MutableList<MeshData>,
+        hx: Float, hy: Float, hz: Float, yaw: Float
+    ) {
+        val cream = 0xFFEFECE6.toInt()
+        val roofDark = 0xFF474449.toInt()
+        val wood = 0xFF6B4423.toInt()
+        val glow = 0xFFFFD885.toInt()
+        val c = cos(yaw); val s = sin(yaw)
+        fun loc(lx: Float, ly: Float, lz: Float, m: MeshData, col: Int, emissive: Boolean = false) {
+            val wx = hx + lx * c + lz * s
+            val wz = hz - lx * s + lz * c
+            val t = MeshBuilder.colorize(MeshBuilder.transformMesh(m, tx = wx, ty = hy + ly, tz = wz, ry = yaw), col)
+            if (emissive) emissives.add(t) else structs.add(t)
+        }
+        loc(0f, 3.8f, 0f, MeshBuilder.createBox(15f, 7.2f, 11f), cream)
+        loc(0f, 9.0f, 0f, MeshBuilder.createTaperedBox(16.8f, 3.6f, 12.6f, 0.25f, 0.96f), roofDark)
+        // Side wing & porch overhang
+        loc(9.5f, 2.7f, -0.5f, MeshBuilder.createBox(6.8f, 5.0f, 8.2f), cream)
+        loc(9.5f, 6.2f, -0.5f, MeshBuilder.createTaperedBox(7.8f, 2.4f, 9.2f, 0.28f, 0.95f), roofDark)
+        loc(0f, 2.8f, 6.2f, MeshBuilder.createBox(13.5f, 0.35f, 2.2f), wood)
+        // Warm sunset lit windows
+        for (wx in floatArrayOf(-4.2f, 0f, 4.2f)) {
+            loc(wx, 4.4f, 5.62f, MeshBuilder.createBox(1.8f, 1.9f, 0.2f), glow, emissive = true)
+            loc(wx, 4.4f, -5.62f, MeshBuilder.createBox(1.8f, 1.9f, 0.2f), glow, emissive = true)
+        }
+        loc(0f, 1.6f, 5.62f, MeshBuilder.createBox(1.8f, 3.0f, 0.24f), wood)
+    }
+
+    private fun addSteelFarmWindmill(
+        structs: MutableList<MeshData>,
+        wx: Float, wy: Float, wz: Float, yawDeg: Float, scale: Float = 1f
+    ) {
+        val steelDark = 0xFF4F4640.toInt()
+        val steelMid = 0xFF6B5E54.toInt()
+        val tailCol = 0xFF8B4535.toInt()
+        val rad = yawDeg * (PI.toFloat() / 180f)
+        val towerH = 22f * scale
+        // 4 tapered steel lattice A-frame legs
+        for (lx in floatArrayOf(-1f, 1f)) {
+            for (lz in floatArrayOf(-1f, 1f)) {
+                structs.add(
+                    MeshBuilder.colorize(
+                        MeshBuilder.transformMesh(
+                            MeshBuilder.createBox(0.42f * scale, towerH, 0.42f * scale),
+                            tx = wx + lx * 2.2f * scale, ty = wy + towerH * 0.48f, tz = wz + lz * 2.2f * scale,
+                            rx = -lz * 0.14f, rz = lx * 0.14f
+                        ),
+                        steelDark
+                    )
+                )
+            }
+        }
+        // Horizontal lattice brace rings up the tower
+        for (tier in floatArrayOf(0.26f, 0.52f, 0.78f)) {
+            val wTier = (5.4f - tier * 3.4f) * scale
+            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(wTier, 0.24f * scale, wTier), tx = wx, ty = wy + towerH * tier, tz = wz), steelMid))
+        }
+        // Tail vane behind nacelle
+        val tailX = wx - sin(rad) * 3.6f * scale
+        val tailZ = wz - cos(rad) * 3.6f * scale
+        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.22f * scale, 1.9f * scale, 4.4f * scale), tx = tailX, ty = wy + towerH, tz = tailZ, ry = rad), tailCol))
+        val hubX = wx + sin(rad) * 1.4f * scale
+        val hubZ = wz + cos(rad) * 1.4f * scale
+        rotors.add(SpinningRotor(hubX, wy + towerH, hubZ, yawDeg = yawDeg, scale = 1.65f * scale, speedDegPerSec = 50f, phaseDeg = (wx + wz) % 360f, isWindmill = true))
     }
 
     private fun addCow(structs: MutableList<MeshData>, x: Float, y: Float, z: Float, yaw: Float, isDairy: Boolean) {
@@ -252,113 +525,18 @@ object FarmWorldBuilder {
             val wz = z - lx * s + lz * c
             structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(m, tx = wx, ty = y + ly, tz = wz, ry = yaw, rx = rx), col))
         }
-        // Sturdy cattle torso & spotted flank patch
         loc(0f, 1.32f, 0f, MeshBuilder.createTaperedBox(0.92f, 0.96f, 2.08f, 0.92f, 0.95f), base)
         loc(0.02f, 1.48f, -0.22f, MeshBuilder.createBox(0.98f, 0.66f, 0.78f), patch)
         loc(-0.02f, 1.36f, 0.56f, MeshBuilder.createBox(0.96f, 0.44f, 0.42f), patch)
-        // Neck + head + pink snout + ears/horns
         loc(0f, 1.46f, 1.18f, MeshBuilder.createTaperedBox(0.56f, 0.62f, 0.55f, 0.85f, 0.80f), base, rx = 0.25f)
         loc(0f, 1.44f, 1.62f, MeshBuilder.createTaperedBox(0.46f, 0.46f, 0.68f, 0.72f, 0.80f), base, rx = 0.35f)
         loc(0f, 1.28f, 1.94f, MeshBuilder.createBox(0.32f, 0.24f, 0.18f), snout, rx = 0.35f)
         for (side in floatArrayOf(-1f, 1f)) {
             loc(side * 0.26f, 1.66f, 1.52f, MeshBuilder.createCone(0.06f, 0.26f, 5), horn, rx = -0.35f)
-            // 4 legs anchored to pasture ground
             loc(side * 0.30f, 0.48f, 0.74f, MeshBuilder.createBox(0.18f, 0.96f, 0.18f), base)
             loc(side * 0.30f, 0.48f, -0.74f, MeshBuilder.createBox(0.18f, 0.96f, 0.18f), base)
         }
-        // Tail
         loc(0f, 1.10f, -1.12f, MeshBuilder.createBox(0.08f, 0.66f, 0.08f), patch, rx = 0.18f)
-    }
-
-    private fun buildBrokenBridgeLip(
-        structs: MutableList<MeshData>,
-        emissives: MutableList<MeshData>,
-        s: TrackSample,
-        halfW: Float,
-        isLaunchSide: Boolean
-    ) {
-        val yaw = atan2(s.tx, s.tz)
-        val dir = if (isLaunchSide) 1f else -1f
-        val concrete = 0xFF64748B.toInt()
-        val brokenTimber = 0xFF78350F.toInt()
-        val rustyRebar = 0xFF451A03.toInt()
-
-        // Sloped wooden plank launch ramp on approach side (+0.85m lip!)
-        if (isLaunchSide) {
-            structs.add(
-                MeshBuilder.colorize(
-                    MeshBuilder.transformMesh(
-                        MeshBuilder.createBox(halfW * 1.92f, 0.42f, 10.5f),
-                        tx = s.x - s.tx * 5.0f, ty = s.y + 0.34f, tz = s.z - s.tz * 5.0f,
-                        ry = yaw, rx = -0.11f
-                    ),
-                    brokenTimber
-                )
-            )
-            // Painted yellow chevron warning planks right on the jump edge
-            emissives.add(
-                MeshBuilder.colorize(
-                    MeshBuilder.transformMesh(
-                        MeshBuilder.createBox(halfW * 1.72f, 0.16f, 1.4f),
-                        tx = s.x - s.tx * 0.6f, ty = s.y + 0.86f, tz = s.z - s.tz * 0.6f,
-                        ry = yaw
-                    ),
-                    0xFFFACC15.toInt()
-                )
-            )
-        }
-
-        // Jagged broken concrete slab teeth + exposed bent girders pointing over the void
-        for (xi in -3..3) {
-            val lat = xi * (halfW * 0.27f)
-            val jag = (1.6f + ((xi * 7 + 13) % 5) * 0.65f)
-            structs.add(
-                MeshBuilder.colorize(
-                    MeshBuilder.transformMesh(
-                        MeshBuilder.createBox(2.3f, 0.95f, jag),
-                        tx = s.x + s.rx * lat + s.tx * dir * (jag * 0.45f),
-                        ty = s.y - 0.35f,
-                        tz = s.z + s.rz * lat + s.tz * dir * (jag * 0.45f),
-                        ry = yaw, rx = dir * 0.20f
-                    ),
-                    concrete
-                )
-            )
-            // Exposed rebar steel rods sticking out of the snap
-            structs.add(
-                MeshBuilder.colorize(
-                    MeshBuilder.transformMesh(
-                        MeshBuilder.createCylinder(0.08f, 0.08f, 2.8f, 6),
-                        tx = s.x + s.rx * lat + s.tx * dir * (jag + 0.6f),
-                        ty = s.y - 0.32f,
-                        tz = s.z + s.rz * lat + s.tz * dir * (jag + 0.6f),
-                        ry = yaw, rx = PI.toFloat() * 0.5f + dir * 0.28f
-                    ),
-                    rustyRebar
-                )
-            )
-        }
-
-        // Tall timber hazard beacon pylons flanking the broken bridge edge
-        for (side in floatArrayOf(-1f, 1f)) {
-            val px = s.x + s.rx * side * (halfW + 1.8f)
-            val pz = s.z + s.rz * side * (halfW + 1.8f)
-            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.55f, 4.8f, 0.55f), tx = px, ty = s.y + 2.2f, tz = pz, ry = yaw), brokenTimber))
-            emissives.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createSphere(0.52f, 8, 6), tx = px, ty = s.y + 4.85f, tz = pz), 0xFFEF4444.toInt()))
-        }
-
-        // Heavy collapsed bridge piers resting safely on the FAR sides of the crossing (outside lower road!)
-        val fallenDist = 17.5f * dir
-        structs.add(
-            MeshBuilder.colorize(
-                MeshBuilder.transformMesh(
-                    MeshBuilder.createBox(halfW * 1.4f, 1.0f, 7.2f),
-                    tx = s.x + s.tx * fallenDist, ty = 2.6f, tz = s.z + s.tz * fallenDist,
-                    ry = yaw + 0.14f * dir, rx = dir * 0.42f, rz = 0.08f
-                ),
-                concrete
-            )
-        )
     }
 
     private fun buildFarmLandmarks(
@@ -367,99 +545,95 @@ object FarmWorldBuilder {
         structs: MutableList<MeshData>,
         emissives: MutableList<MeshData>
     ) {
-        val redBarn = 0xFF991B1B.toInt()
-        val barnTrim = 0xFFF8FAFC.toInt()
-        val barnRoof = 0xFF334155.toInt()
-        val siloSteel = 0xFFCBD5E1.toInt()
-        val siloBand = 0xFF64748B.toInt()
-        val whiteTower = 0xFFF1F5F9.toInt()
-        val wood = 0xFF6B4423.toInt()
-        val windowGlow = 0xFFFDE68A.toInt()
+        val whiteTower = 0xFFF3F6FA.toInt()
 
-        // 1. Classic Red Farm Barn + Twin Grain Silos near start straight
-        val bx = -58f; val bz = -88f
-        if (TrackLandmarks.isPointClearOfRoad(bx, bz, samples, halfW + 24f)) {
-            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(22f, 10.5f, 32f), tx = bx, ty = 4.6f, tz = bz), redBarn))
-            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createTaperedBox(24.5f, 6.2f, 33.8f, 0.22f, 0.96f), tx = bx, ty = 12.6f, tz = bz), barnRoof))
-            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.3f, 6.2f, 7.6f), tx = bx + 11.1f, ty = 2.8f, tz = bz), barnTrim))
-            for (wz in floatArrayOf(-10f, 0f, 10f)) {
-                emissives.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.4f, 2.2f, 2.2f), tx = bx + 11.15f, ty = 7.4f, tz = bz + wz), windowGlow))
-            }
-            for (sz in floatArrayOf(-21f, -31f)) {
-                if (TrackLandmarks.isPointClearOfRoad(bx - 3f, bz + sz, samples, halfW + 10f)) {
-                    structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createCylinder(4.6f, 4.6f, 19.5f, 12), tx = bx - 3f, ty = 9.0f, tz = bz + sz), siloSteel))
-                    structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createSphere(4.65f, 12, 8), tx = bx - 3f, ty = 18.8f, tz = bz + sz, sy = 0.65f), siloBand))
-                }
+        // 1. Classic Red Wooden Barns + Silos around the circuit
+        val barnPlacements = arrayOf(
+            floatArrayOf(-68f, -0.5f, -96f, 0.35f, 1.05f),
+            floatArrayOf(210f, 1.0f, -630f, -0.25f, 1.12f),
+            floatArrayOf(460f, 2.2f, 280f, 2.15f, 0.95f)
+        )
+        for (b in barnPlacements) {
+            if (TrackLandmarks.isPointClearOfRoad(b[0], b[2], samples, halfW + 24f)) {
+                addRedBarnWithSilos(structs, emissives, b[0], b[1], b[2], b[3], b[4])
             }
         }
 
-        // 2. Classic Wooden Farm Windmill ("moinho") overlooking the Karussell hairpin
-        val wx = 335f; val wz = 365f; val wy = 3.2f
-        if (TrackLandmarks.isPointClearOfRoad(wx, wz, samples, halfW + 14f)) {
-            for (lx in floatArrayOf(-1f, 1f)) {
-                for (lz in floatArrayOf(-1f, 1f)) {
-                    structs.add(
-                        MeshBuilder.colorize(
-                            MeshBuilder.transformMesh(
-                                MeshBuilder.createBox(0.65f, 22f, 0.65f),
-                                tx = wx + lx * 2.2f, ty = wy + 10.5f, tz = wz + lz * 2.2f,
-                                rx = -lz * 0.14f, rz = lx * 0.14f
-                            ),
-                            wood
-                        )
-                    )
-                }
+        // 2. Charming White/Cream Farmhouses tucked beside groves
+        val housePlacements = arrayOf(
+            floatArrayOf(-240f, -0.2f, 55f, 0.9f),
+            floatArrayOf(345f, 1.2f, -315f, 2.3f),
+            floatArrayOf(-380f, 1.2f, -320f, 0.35f),
+            floatArrayOf(615f, 1.8f, -140f, -1.1f)
+        )
+        for (h in housePlacements) {
+            if (TrackLandmarks.isPointClearOfRoad(h[0], h[2], samples, halfW + 18f)) {
+                addWhiteFarmhouse(structs, emissives, h[0], h[1], h[2], h[3])
             }
-            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(3.4f, 0.55f, 3.4f), tx = wx, ty = wy + 14.5f, tz = wz), wood))
-            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(1.8f, 1.4f, 4.6f), tx = wx, ty = wy + 21.6f, tz = wz - 1.5f), 0xFF9A3412.toInt()))
-            rotors.add(SpinningRotor(wx, wy + 21.6f, wz + 1.4f, yawDeg = 205f, scale = 1.65f, speedDegPerSec = 52f, phaseDeg = 12f, isWindmill = true))
         }
 
-        // 3. Tall White Wind-Energy Turbines along northern & western horizon ridges
+        // 3. Multiple Steel-Lattice A-Frame Farm Windmills ("moinhos")
+        val windmillCoords = arrayOf(
+            floatArrayOf(-92f, 0.0f, -125f, 195f, 1.0f),
+            floatArrayOf(185f, 1.5f, -595f, 182f, 1.15f),
+            floatArrayOf(335f, 3.0f, 365f, 205f, 1.10f),
+            floatArrayOf(-355f, 1.4f, -292f, 168f, 0.95f)
+        )
+        for (w in windmillCoords) {
+            if (TrackLandmarks.isPointClearOfRoad(w[0], w[2], samples, halfW + 14f)) {
+                addSteelFarmWindmill(structs, w[0], w[1], w[2], w[3], w[4])
+            }
+        }
+
+        // 4. Prominent Horizon Line of Tall White 3-Blade Wind Energy Turbines ("torres de energia eólica")
         val turbineCoords = arrayOf(
-            floatArrayOf(-155f, 2f, -390f, 180f),
-            floatArrayOf(20f, 3f, -455f, 190f),
-            floatArrayOf(235f, 4f, -475f, 175f),
+            floatArrayOf(-260f, 3f, -430f, 180f),
+            floatArrayOf(-135f, 4f, -490f, 184f),
+            floatArrayOf(20f, 4f, -525f, 188f),
+            floatArrayOf(185f, 5f, -545f, 178f),
+            floatArrayOf(360f, 5f, -565f, 192f),
             floatArrayOf(535f, 5f, -345f, 210f),
+            floatArrayOf(960f, 4f, -120f, 250f),
+            floatArrayOf(950f, 4f, 180f, 260f),
             floatArrayOf(-445f, 4f, -155f, 155f),
             floatArrayOf(-475f, 3f, 285f, 145f)
         )
         turbineCoords.forEachIndexed { idx, t ->
             val tx = t[0]; val ty = t[1]; val tz = t[2]; val yawDeg = t[3]
             if (!TrackLandmarks.isPointClearOfRoad(tx, tz, samples, halfW + 14f)) return@forEachIndexed
-            val towerH = 62f + (idx % 3) * 8f
+            val towerH = 68f + (idx % 3) * 10f
             val radYaw = yawDeg * (PI.toFloat() / 180f)
-            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createCylinder(1.25f, 2.7f, towerH, 10), tx = tx, ty = ty + towerH * 0.5f - 4f, tz = tz), whiteTower))
-            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(2.8f, 2.8f, 6.2f), tx = tx, ty = ty + towerH - 3.6f, tz = tz, ry = radYaw), whiteTower))
-            emissives.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createSphere(0.75f, 8, 6), tx = tx, ty = ty + towerH - 1.5f, tz = tz), 0xFFEF4444.toInt()))
-            val hubX = tx + sin(radYaw) * 3.4f
-            val hubZ = tz + cos(radYaw) * 3.4f
+            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createCylinder(1.30f, 2.85f, towerH, 10), tx = tx, ty = ty + towerH * 0.5f - 4f, tz = tz), whiteTower))
+            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(3.0f, 3.0f, 6.6f), tx = tx, ty = ty + towerH - 3.6f, tz = tz, ry = radYaw), whiteTower))
+            emissives.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createSphere(0.75f, 8, 6), tx = tx, ty = ty + towerH - 1.4f, tz = tz), 0xFFEF4444.toInt()))
+            val hubX = tx + sin(radYaw) * 3.6f
+            val hubZ = tz + cos(radYaw) * 3.6f
             rotors.add(
                 SpinningRotor(
                     hubX, ty + towerH - 3.6f, hubZ,
                     yawDeg = yawDeg,
-                    scale = 1.0f + (idx % 2) * 0.14f,
-                    speedDegPerSec = 36f + idx * 4.5f,
-                    phaseDeg = idx * 47f,
+                    scale = 1.05f + (idx % 2) * 0.16f,
+                    speedDegPerSec = 34f + idx * 3.8f,
+                    phaseDeg = idx * 43f,
                     isWindmill = false
                 )
             )
         }
 
-        // 4. Shimmering Horizon River curving along the eastern side of the farm
-        val riverCol = 0xFF0E7490.toInt()
-        val bankCol = 0xFF786246.toInt()
+        // 5. Shimmering Horizon River curving gently along the eastern pasture edge
+        val riverCol = 0xFF1F6E8C.toInt()
+        val bankCol = 0xFF7D6B44.toInt()
         for (seg in -6..7) {
             val rz = seg * 85f
-            val rx = 615f + sin(seg * 0.55f) * 48f
+            val rx = 640f + sin(seg * 0.55f) * 48f
             structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createPlaneXZ(135f, 96f), tx = rx, ty = -2.2f, tz = rz, ry = sin(seg * 0.55f) * 0.18f), riverCol))
             structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createPlaneXZ(18f, 96f), tx = rx - 74f, ty = -2.0f, tz = rz, ry = sin(seg * 0.55f) * 0.18f), bankCol))
         }
 
-        // Extra distant grazing herd along the northern meadow near the sunset horizon
+        // 6. Distant grazing cattle herd across the golden northern meadow
         for (ci in 0 until 8) {
-            val cx = -120f + ci * 28f
-            val cz = -310f - (ci % 3) * 16f
+            val cx = -115f + ci * 28f
+            val cz = -305f - (ci % 3) * 16f
             if (TrackLandmarks.isPointClearOfRoad(cx, cz, samples, halfW + 10f)) {
                 addCow(structs, cx, -0.5f, cz, ci * 0.8f, ci % 2 == 0)
             }
@@ -467,7 +641,7 @@ object FarmWorldBuilder {
     }
 
     /**
-     * Real-time spinning animation for all wind energy turbines & the classic farm windmill!
+     * Real-time spinning animation for all wind energy turbines & classic farm windmills!
      */
     fun drawAnimatedFarmWorld(
         lit: ShaderProgram,
