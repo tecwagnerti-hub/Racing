@@ -1045,14 +1045,17 @@ class PowerUpVisualBuilder(private val textures: TextureManager) {
             for (i in start until smoke.size) {
                 val p = smoke[i]
                 val t = 1f - (p.life / p.maxLife).coerceIn(0f, 1f)
-                val sz = p.size * (0.7f + t * 1.65f)
-                val a = (1f - t) * 0.44f
+                val sz = p.size * (0.88f + t * 2.05f)
+                val a = (1f - t) * 0.56f
                 alphaBatch.addBillboardQuad(
                     p.x, p.y, p.z,
                     camRight[0], camRight[1], camRight[2],
                     camUp[0], camUp[1], camUp[2],
                     sz, sz,
-                    p.r, p.g, p.b, a
+                    (p.r * 0.55f + 0.45f).coerceIn(0f, 1f),
+                    (p.g * 0.55f + 0.45f).coerceIn(0f, 1f),
+                    (p.b * 0.55f + 0.46f).coerceIn(0f, 1f),
+                    a
                 )
             }
             alphaBatch.flush(unlit, viewProj, texId = textures.glowDiscTexId, additive = false)

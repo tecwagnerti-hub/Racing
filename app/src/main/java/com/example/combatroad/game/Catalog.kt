@@ -454,9 +454,9 @@ object Catalog {
             theme = TrackTheme.RIO_COAST, defaultWeather = WeatherType.CLEAR, isPointToPoint = true,
             description = "Ponto a ponto à beira-mar no Rio: Copacabana, Cristo Redentor, Pão de Açúcar, viaduto costeiro e Av. Niemeyer até São Conrado.",
             roadWidth = 30f, defaultLaps = 1, gripFactor = 1.0f, windX = 4.2f, windZ = -2.4f,
-            skyTopHex = hex("#0284C7"), skyHorizonHex = hex("#FDE68A"), fogHex = hex("#BAE6FD"),
-            groundHex = hex("#C2B280"), roadHex = hex("#252A36"), curbPrimaryHex = hex("#FACC15"),
-            curbSecondaryHex = hex("#16A34A"), accentLightHex = hex("#38BDF8"),
+            skyTopHex = hex("#1070E8"), skyHorizonHex = hex("#7AD3FF"), fogHex = hex("#9AD9FF"),
+            groundHex = hex("#F0D99E"), roadHex = hex("#424A56"), curbPrimaryHex = hex("#DC2626"),
+            curbSecondaryHex = hex("#F8FAFC"), accentLightHex = hex("#38BDF8"),
             viaductZones = listOf(zone(0.24f, 0.38f)),
             tunnelZones = listOf(zone(0.42f, 0.58f)),
             controlPoints = listOf(

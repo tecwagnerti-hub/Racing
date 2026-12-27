@@ -93,6 +93,32 @@ class TrackBuilder(private val textures: TextureManager) {
 
     // Tight sky dome drawn with GL_DEPTH_TEST disabled so it renders cleanly even at tightened far clips
     val skyDomeMesh: Mesh = MeshBuilder.createSphere(120f, 24, 16).toMesh()
+    private val lowPolyCloudRingMesh: Mesh = buildLowPolyCloudRing()
+    private val rioHorizonMesh: Mesh = RioWorldBuilder.buildRioHorizonPanorama()
+
+    private fun buildLowPolyCloudRing(): Mesh {
+        val parts = mutableListOf<MeshData>()
+        val rng = kotlin.random.Random(2026)
+        val cloudWhite = 0xFFFCFEFF.toInt()
+        val cloudTop = 0xFFFFFFFF.toInt()
+        val cloudShade = 0xFFCBE4FA.toInt()
+        val ringCount = 20
+        for (i in 0 until ringCount) {
+            val az = (i.toFloat() / ringCount) * (kotlin.math.PI.toFloat() * 2f) + (rng.nextFloat() - 0.5f) * 0.14f
+            val dist = 86f + rng.nextFloat() * 18f
+            val baseY = 14f + (i % 3) * 9f + rng.nextFloat() * 7f
+            val scale = 0.85f + rng.nextFloat() * 0.65f
+            val cx = kotlin.math.sin(az) * dist
+            val cz = kotlin.math.cos(az) * dist
+            val yaw = -az
+            // Multi-puff faceted polygonal cloud cluster (bright white dome + soft blue flat underside!)
+            parts.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createTaperedBox(18f * scale, 3.0f * scale, 7.5f * scale, 0.82f, 0.88f), tx = cx, ty = baseY, tz = cz, ry = yaw), cloudShade))
+            parts.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createSphere(5.8f * scale, 6, 4), tx = cx, ty = baseY + 3.0f * scale, tz = cz, ry = yaw, sx = 1.25f, sy = 0.82f, sz = 0.78f), cloudTop))
+            parts.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createSphere(4.4f * scale, 6, 4), tx = cx + kotlin.math.cos(az) * 5.8f * scale, ty = baseY + 2.0f * scale, tz = cz - kotlin.math.sin(az) * 5.8f * scale, ry = yaw, sx = 1.15f, sy = 0.75f, sz = 0.75f), cloudWhite))
+            parts.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createSphere(4.1f * scale, 6, 4), tx = cx - kotlin.math.cos(az) * 5.6f * scale, ty = baseY + 1.8f * scale, tz = cz + kotlin.math.sin(az) * 5.6f * scale, ry = yaw, sx = 1.12f, sy = 0.72f, sz = 0.72f), cloudWhite))
+        }
+        return MeshBuilder.merge(parts, forceColors = true).toMesh()
+    }
     val studioGarageMesh: Mesh
     val studioFloorMesh: Mesh
     val studioWallsMesh: Mesh
@@ -389,7 +415,8 @@ class TrackBuilder(private val textures: TextureManager) {
         val streetLightPositions = mutableListOf<FloatArray>()
 
         val shoulderColor = when (spec.theme) {
-            TrackTheme.COASTAL, TrackTheme.RIO_COAST -> 0xFFFDE68A.toInt()
+            TrackTheme.COASTAL -> 0xFFFDE68A.toInt()
+            TrackTheme.RIO_COAST -> 0xFFBCC4CE.toInt()
             TrackTheme.CANYON -> 0xFFD97706.toInt()
             TrackTheme.ALPINE -> 0xFFE2E8F0.toInt()
             TrackTheme.NEON, TrackTheme.CYBERPUNK -> 0xFF1E293B.toInt()
@@ -398,7 +425,11 @@ class TrackBuilder(private val textures: TextureManager) {
         val shR = ((shoulderColor ushr 16) and 0xFF) / 255f
         val shG = ((shoulderColor ushr 8) and 0xFF) / 255f
         val shB = (shoulderColor and 0xFF) / 255f
-        val rCol = if (spec.theme == TrackTheme.NEON || spec.theme == TrackTheme.CYBERPUNK) 0xFF334155.toInt() else 0xFFCBD5E1.toInt()
+        val rCol = when (spec.theme) {
+            TrackTheme.NEON, TrackTheme.CYBERPUNK -> 0xFF334155.toInt()
+            TrackTheme.RIO_COAST -> 0xFF5D7A6E.toInt() // crisp sage-green metal highway guardrail matching reference
+            else -> 0xFFCBD5E1.toInt()
+        }
         val cr = ((rCol ushr 16) and 0xFF) / 255f
         val cg = ((rCol ushr 8) and 0xFF) / 255f
         val cb = (rCol and 0xFF) / 255f
@@ -494,6 +525,9 @@ class TrackBuilder(private val textures: TextureManager) {
                     val progMid = (idxA + 0.5f) / max(1, n - 1)
                     if (hasJump && TrackMath.isProgressInZones(progMid, spec.jumpZones)) continue
                     if (spec.theme == TrackTheme.FARM && !(spec.viaductZones.isNotEmpty() && TrackMath.isProgressInZones(progMid, spec.viaductZones))) continue
+                    // On Rio Coast, +s.rx (side > 0f) is LEFT oceanfront -> keep completely open into Copacabana sidewalk!
+                    // Keep sage-green metal highway guardrail on RIGHT (-s.rx, side < 0f).
+                    if (spec.theme == TrackTheme.RIO_COAST && side > 0f && !(spec.viaductZones.isNotEmpty() && TrackMath.isProgressInZones(progMid, spec.viaductZones))) continue
                     val a = k * 2; val b = a + 1; val c = a + 2; val d = a + 3
                     if (side > 0f) ri.addAll(listOf(a, b, d, a, d, c)) else ri.addAll(listOf(a, d, b, a, c, d))
                 }
@@ -997,7 +1031,10 @@ class TrackBuilder(private val textures: TextureManager) {
         camX: Float, camY: Float, camZ: Float,
         topColor: Int, horizonColor: Int,
         sunDirX: Float, sunDirY: Float, sunDirZ: Float,
-        sunColor: Int, sunIntensity: Float, nightFactor: Float
+        sunColor: Int, sunIntensity: Float, nightFactor: Float,
+        unlitShader: ShaderProgram? = null,
+        showLowPolyClouds: Boolean = false,
+        showRioHorizon: Boolean = false
     ) {
         GLES30.glDisable(GLES30.GL_DEPTH_TEST)
         GLES30.glDepthMask(false)
@@ -1014,6 +1051,31 @@ class TrackBuilder(private val textures: TextureManager) {
         skyShader.setFloat("uSunIntensity", sunIntensity)
         skyShader.setFloat("uNightFactor", nightFactor)
         skyDomeMesh.draw()
+        // Crisp 3D faceted low-poly white clouds matching bright coastal daylight aesthetic
+        if (showLowPolyClouds && nightFactor < 0.25f && sunDirY > 0.35f && unlitShader != null) {
+            unlitShader.use()
+            unlitShader.setMat4("uMvpMatrix", scratchMvp)
+            unlitShader.setInt("uUseTexture", 0)
+            unlitShader.setInt("uUseVertexColor", 1)
+            unlitShader.setVec2("uUvScale", 1f, 1f)
+            unlitShader.setVec4("uColor", 1f, 1f, 1f, 0.98f)
+            lowPolyCloudRingMesh.draw()
+        }
+        // Single distant Rio horizon panorama (1x Pão de Açúcar + Bondinho, 1x Cristo Redentor, distant capes)
+        if (showRioHorizon && unlitShader != null) {
+            GLES30.glEnable(GLES30.GL_CULL_FACE)
+            GLES30.glEnable(GLES30.GL_DEPTH_TEST)
+            GLES30.glDepthMask(true)
+            unlitShader.use()
+            unlitShader.setMat4("uMvpMatrix", scratchMvp)
+            unlitShader.setInt("uUseTexture", 0)
+            unlitShader.setInt("uUseVertexColor", 1)
+            unlitShader.setVec2("uUvScale", 1f, 1f)
+            val tint = if (nightFactor > 0.4f) 0.42f else 1f
+            unlitShader.setVec4("uColor", tint, tint, (tint + (if (nightFactor > 0.4f) 0.14f else 0f)).coerceAtMost(1f), 1f)
+            rioHorizonMesh.draw()
+            GLES30.glClear(GLES30.GL_DEPTH_BUFFER_BIT)
+        }
         GLES30.glEnable(GLES30.GL_CULL_FACE)
         GLES30.glDepthMask(true)
         GLES30.glEnable(GLES30.GL_DEPTH_TEST)
@@ -1121,9 +1183,16 @@ class TrackBuilder(private val textures: TextureManager) {
                 drawLit(lit, tp.mesh, id, viewProj, roughness = 0.90f, metalness = 0.04f)
             }
         }
+        val isRio = meshes.trackSpec.theme == TrackTheme.RIO_COAST
         for (wp in meshes.waterPatches) {
             if (!hasCamFilter || isVisible(wp.cx, wp.cy, wp.cz, wp.radius, camX, camY, camZ, fwdX, fwdY, fwdZ, maxDrawDist)) {
-                drawLit(lit, wp.mesh, id, viewProj, roughness = 0.06f, metalness = 0.85f)
+                if (isRio) {
+                    GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+                    GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures.rioOceanTexId)
+                    drawLit(lit, wp.mesh, id, viewProj, useTexture = true, useVertexColor = false, uvScaleX = 3f, uvScaleY = 3f, roughness = 0.24f, metalness = 0.22f)
+                } else {
+                    drawLit(lit, wp.mesh, id, viewProj, roughness = 0.06f, metalness = 0.85f)
+                }
             }
         }
 
@@ -1138,12 +1207,19 @@ class TrackBuilder(private val textures: TextureManager) {
         for (rc in meshes.roadChunks) {
             if (hasCamFilter && !isVisible(rc.cx, rc.cy, rc.cz, rc.radius, camX, camY, camZ, fwdX, fwdY, fwdZ, maxDrawDist)) continue
 
-            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, if (isFarm) textures.dirtRoadTexId else textures.asphaltTexId)
+            GLES30.glBindTexture(
+                GLES30.GL_TEXTURE_2D,
+                when {
+                    isFarm -> textures.dirtRoadTexId
+                    isRio -> textures.rioAsphaltTexId
+                    else -> textures.asphaltTexId
+                }
+            )
             drawLit(
                 lit, rc.roadMesh, id, viewProj,
                 useTexture = true, useVertexColor = false,
-                baseR = if (isFarm) 1f else rr, baseG = if (isFarm) 1f else rg, baseB = if (isFarm) 1f else rb,
-                roughness = if (isFarm) 0.90f else 0.56f, metalness = if (isFarm) 0.04f else 0.14f
+                baseR = if (isFarm || isRio) 1f else rr, baseG = if (isFarm || isRio) 1f else rg, baseB = if (isFarm || isRio) 1f else rb,
+                roughness = if (isFarm) 0.90f else if (isRio) 0.68f else 0.56f, metalness = if (isFarm) 0.04f else if (isRio) 0.08f else 0.14f
             )
 
             rc.gravelRoadMesh?.let { gm ->
@@ -1169,15 +1245,24 @@ class TrackBuilder(private val textures: TextureManager) {
         // 3. Culled Scenery & Hero Landmark Chunks
         for (sc in meshes.sceneryChunks) {
             if (hasCamFilter && sc.radius < 2000f && !isVisible(sc.cx, sc.cy, sc.cz, sc.radius, camX, camY, camZ, fwdX, fwdY, fwdZ, maxDrawDist)) continue
-            sc.structMesh?.let { drawLit(lit, it, id, viewProj, roughness = 0.62f, metalness = 0.18f) }
+            sc.structMesh?.let { drawLit(lit, it, id, viewProj, roughness = if (isRio) 0.78f else 0.62f, metalness = if (isRio) 0.05f else 0.18f) }
             sc.emissiveMesh?.let { drawLit(lit, it, id, viewProj, emissiveX = 0.95f, emissiveY = 0.88f, emissiveZ = 1.0f) }
             sc.buildingMesh?.let { bm ->
-                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures.buildingFacadeTexId)
-                drawLit(lit, bm, id, viewProj, useTexture = true, useVertexColor = false, uvScaleX = 2f, uvScaleY = 3f, roughness = 0.28f, metalness = 0.50f)
+                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, if (isRio) textures.rioBuildingFacadeTexId else textures.buildingFacadeTexId)
+                drawLit(
+                    lit, bm, id, viewProj,
+                    useTexture = true, useVertexColor = false,
+                    uvScaleX = if (isRio) 1f else 2f, uvScaleY = if (isRio) 1.5f else 3f,
+                    roughness = if (isRio) 0.62f else 0.28f, metalness = if (isRio) 0.12f else 0.50f
+                )
             }
             sc.copacabanaMesh?.let { cm ->
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures.copacabanaTexId)
-                drawLit(lit, cm, id, viewProj, useTexture = true, useVertexColor = false, uvScaleX = 1f, uvScaleY = 2f, roughness = 0.72f, metalness = 0.05f)
+                drawLit(lit, cm, id, viewProj, useTexture = true, useVertexColor = false, uvScaleX = 1f, uvScaleY = 1f, roughness = 0.78f, metalness = 0.03f)
+            }
+            sc.oceanMesh?.let { om ->
+                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures.rioOceanTexId)
+                drawLit(lit, om, id, viewProj, useTexture = true, useVertexColor = false, uvScaleX = 1f, uvScaleY = 1f, roughness = 0.24f, metalness = 0.16f)
             }
         }
 
@@ -1457,6 +1542,8 @@ class TrackBuilder(private val textures: TextureManager) {
 
     fun dispose() {
         skyDomeMesh.dispose()
+        lowPolyCloudRingMesh.dispose()
+        rioHorizonMesh.dispose()
         studioGarageMesh.dispose()
         studioFloorMesh.dispose()
         studioWallsMesh.dispose()

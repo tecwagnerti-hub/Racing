@@ -570,30 +570,30 @@ class CarBuilder(private val textures: TextureManager) {
                     uvScaleX = 2.4f, uvScaleY = 2.4f
                 )
             } else {
-                drawLitMesh(lit, tmpl.bodyMesh, chassisMat, viewProj, roughness = 0.14f, metalness = 0.42f, hitFlash = hitFlash, carPaintBoost = 1.0f)
-                drawLitMesh(lit, tmpl.trimMesh, chassisMat, viewProj, roughness = 0.86f, metalness = 0.04f, hitFlash = hitFlash)
+                drawLitMesh(lit, tmpl.bodyMesh, chassisMat, viewProj, roughness = 0.20f, metalness = 0.28f, hitFlash = hitFlash, carPaintBoost = 1.0f)
+                drawLitMesh(lit, tmpl.trimMesh, chassisMat, viewProj, roughness = 0.84f, metalness = 0.05f, hitFlash = hitFlash)
             }
             tmpl.glassMesh?.let { gm ->
-                drawLitMesh(lit, gm, chassisMat, viewProj, roughness = 0.04f, metalness = 0.62f, hitFlash = hitFlash, carPaintBoost = 1.0f)
+                drawLitMesh(lit, gm, chassisMat, viewProj, roughness = 0.06f, metalness = 0.56f, hitFlash = hitFlash, carPaintBoost = 1.0f)
             }
             tmpl.chromeMesh?.let { cm ->
                 if (tmpl.isRatRod) {
                     drawLitMesh(lit, cm, chassisMat, viewProj, roughness = 0.34f, metalness = 0.72f, hitFlash = hitFlash, carPaintBoost = 0.35f)
                 } else {
-                    drawLitMesh(lit, cm, chassisMat, viewProj, roughness = 0.09f, metalness = 0.92f, hitFlash = hitFlash, carPaintBoost = 1.0f)
+                    drawLitMesh(lit, cm, chassisMat, viewProj, roughness = 0.10f, metalness = 0.90f, hitFlash = hitFlash, carPaintBoost = 1.0f)
                 }
             }
-            val headGlow = max(if (isInTunnelOrNight) 2.55f else 0.58f, headlightFlash * 4.2f)
+            val headGlow = max(if (isInTunnelOrNight) 2.55f else 0.62f, headlightFlash * 4.2f)
             drawLitMesh(
                 lit, tmpl.headEmissiveMesh, chassisMat, viewProj,
                 emissiveX = headGlow, emissiveY = headGlow * 0.97f, emissiveZ = headGlow * 0.88f,
                 roughness = 0.16f, metalness = 0.18f, hitFlash = hitFlash
             )
-            val tailBoost = if (isBraking) 1.55f else if (isInTunnelOrNight) 0.72f else 0.42f
+            val tailBoost = if (isBraking) 1.95f else if (isInTunnelOrNight) 1.05f else 0.82f
             drawLitMesh(
                 lit, tmpl.tailEmissiveMesh, chassisMat, viewProj,
-                emissiveX = tailBoost, emissiveY = 0.06f, emissiveZ = 0.06f,
-                roughness = 0.18f, metalness = 0.14f, hitFlash = hitFlash
+                emissiveX = tailBoost, emissiveY = 0.09f, emissiveZ = 0.06f,
+                roughness = 0.16f, metalness = 0.12f, hitFlash = hitFlash
             )
             tmpl.amberEmissiveMesh?.let { am ->
                 drawLitMesh(
@@ -840,29 +840,29 @@ class CarBuilder(private val textures: TextureManager) {
             drawBumblebeeRig(lit, modelMat, viewProj, bumblebeeRatio, raceTime, hitFlash, isBumblebeeDashing)
         }
 
-        // Dual-layer plasma Nitro exhaust flames on car rear (fades out cleanly as Bumblebee enters Dash robot pose)
+        // Vivid twin orange-gold-white arcade exhaust flames on car rear (matching reference image!)
         val carFlameAlpha = if (tmpl.hasBumblebeeRig) (1f - bumblebeeRatio * 2.2f).coerceIn(0f, 1f) else 1f
         if (racer.boostTimer > 0f && racer.wreckTimer <= 0f && carFlameAlpha > 0.05f) {
-            val flicker = (0.85f + 0.42f * sin(raceTime * 42f)) * carFlameAlpha
+            val flicker = (0.90f + 0.44f * sin(raceTime * 46f)) * carFlameAlpha
             GLES30.glEnable(GLES30.GL_BLEND)
-            for (ex in floatArrayOf(-0.42f, 0.42f)) {
+            for (ex in floatArrayOf(-0.46f, 0.46f)) {
                 val fMat = FloatArray(16)
                 Matrix.setIdentityM(fMat, 0)
                 Matrix.multiplyMM(fMat, 0, modelMat, 0, FloatArray(16).apply { Matrix.setIdentityM(this, 0) }, 0)
                 Matrix.translateM(fMat, 0, ex, 0.34f, -2.35f)
-                Matrix.scaleM(fMat, 0, flicker, flicker, (1.15f + flicker * 0.45f))
+                Matrix.scaleM(fMat, 0, flicker * 1.12f, flicker * 1.12f, (1.25f + flicker * 0.55f))
                 drawLitMesh(
                     lit, flameOuterMesh, fMat, viewProj,
                     useVertexColor = false,
-                    baseR = 0.14f, baseG = 0.78f, baseB = 1f,
-                    emissiveX = 0.25f, emissiveY = 1.05f, emissiveZ = 1.55f,
-                    opacity = 0.82f * carFlameAlpha
+                    baseR = 1.0f, baseG = 0.42f, baseB = 0.06f,
+                    emissiveX = 1.65f, emissiveY = 0.68f, emissiveZ = 0.08f,
+                    opacity = 0.88f * carFlameAlpha
                 )
                 drawLitMesh(
                     lit, flameCoreMesh, fMat, viewProj,
                     useVertexColor = false,
-                    baseR = 0.92f, baseG = 0.98f, baseB = 1f,
-                    emissiveX = 1.1f, emissiveY = 1.3f, emissiveZ = 1.5f,
+                    baseR = 1.0f, baseG = 0.96f, baseB = 0.62f,
+                    emissiveX = 1.7f, emissiveY = 1.48f, emissiveZ = 0.65f,
                     opacity = carFlameAlpha
                 )
             }

@@ -4470,17 +4470,19 @@ class CombatRoadEngine(
             isNight && !isNeonTheme -> 0xFF101C34.toInt()
             else -> currentTrackSpec.fogHex
         }
-        val fogNear = if (isFog) 75f else if (isSand) 85f else if (isNight) 280f else 280f
-        val fogFar = if (isFog) 360f else if (isSand) 420f else if (isNight) 920f else 980f
-        val sunInt = (if (isNight) 0.62f else if (isStorm || isRain) 0.56f else 1.0f) + lightningFlashAlpha * 1.4f
-        val ambInt = (if (isNight) 0.68f else if (inTunnel) 0.68f else 0.78f) + lightningFlashAlpha * 0.9f
+        val isRioBright = currentTrackSpec.theme == TrackTheme.RIO_COAST && !isNight && !isStorm && !isFog && !isSand && !isRain
+        val fogNear = if (isFog) 75f else if (isSand) 85f else if (isRioBright) 420f else if (isNight) 280f else 280f
+        val fogFar = if (isFog) 360f else if (isSand) 420f else if (isRioBright) 1280f else if (isNight) 920f else 980f
+        val sunInt = (if (isNight) 0.62f else if (isStorm || isRain) 0.56f else if (isRioBright) 1.12f else 1.0f) + lightningFlashAlpha * 1.4f
+        val ambInt = (if (isNight) 0.68f else if (inTunnel) 0.68f else if (isRioBright) 0.86f else 0.78f) + lightningFlashAlpha * 0.9f
         val headStrength = if (inTunnel) 1.65f else if (isNight || isStorm) 1.55f else if (isRain || isFog) 0.65f else 0f
 
         val hemiSky = when {
             isNight -> 0xFF3E5682.toInt()
+            isRioBright -> 0xFF9EE0FF.toInt()
             else -> skyHor
         }
-        val hemiGround = if (isNight) 0xFF232C3E.toInt() else currentTrackSpec.groundHex
+        val hemiGround = if (isNight) 0xFF232C3E.toInt() else if (isRioBright) 0xFFD9C79E.toInt() else currentTrackSpec.groundHex
 
         return EnvironmentLighting(
             skyTopHex = skyTop,
@@ -4488,9 +4490,11 @@ class CombatRoadEngine(
             fogHex = fogHex,
             fogNear = fogNear,
             fogFar = fogFar,
-            fogExpDensity = if (isFog) 0.0028f else if (isSand) 0.0022f else if (isNight) 0.00045f else 0.00048f,
-            sunDirX = 0.54f, sunDirY = if (isNight) 0.50f else 0.58f, sunDirZ = 0.48f,
-            sunColorHex = if (isNight) 0xFFC0DCFF.toInt() else 0xFFFFF4D6.toInt(),
+            fogExpDensity = if (isFog) 0.0028f else if (isSand) 0.0022f else if (isRioBright) 0.00018f else if (isNight) 0.00045f else 0.00048f,
+            sunDirX = if (isRioBright) -0.45f else 0.54f,
+            sunDirY = if (isNight) 0.50f else if (isRioBright) 0.72f else 0.58f,
+            sunDirZ = if (isRioBright) 0.52f else 0.48f,
+            sunColorHex = if (isNight) 0xFFC0DCFF.toInt() else if (isRioBright) 0xFFFFF8EB.toInt() else 0xFFFFF4D6.toInt(),
             sunIntensity = sunInt * (if (isNight) 1.0f else 1.12f),
             hemiSkyHex = hemiSky,
             hemiGroundHex = hemiGround,
@@ -4708,7 +4712,7 @@ class CombatRoadEngine(
         px: Float, py: Float, pz: Float,
         lx: Float, ly: Float, lz: Float,
         fovDeg: Float, aspect: Float, flipped180: Boolean,
-        farClip: Float = 1150f,
+        farClip: Float = 1800f,
         upX: Float = 0f, upY: Float = 1f, upZ: Float = 0f
     ): CameraTransform {
         val view = FloatArray(16)

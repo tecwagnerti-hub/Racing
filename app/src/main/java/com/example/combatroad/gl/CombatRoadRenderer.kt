@@ -527,19 +527,23 @@ class CombatRoadRenderer(
             cam.posX, cam.posY, cam.posZ,
             env.skyTopHex, env.skyHorizonHex,
             env.sunDirX, env.sunDirY, env.sunDirZ,
-            env.sunColorHex, env.sunIntensity, env.nightFactor
+            env.sunColorHex, env.sunIntensity, env.nightFactor,
+            unlitShader = unlitShader,
+            showLowPolyClouds = engine.currentTrackSpec.theme == TrackTheme.RIO_COAST,
+            showRioHorizon = engine.currentTrackSpec.theme == TrackTheme.RIO_COAST
         )
 
         val baseDrawDist = when {
-            isMirrorPass -> 320f
+            isMirrorPass -> 380f
             engine.currentWeather == WeatherType.FOG -> 340f
             engine.currentWeather == WeatherType.SANDSTORM || engine.currentWeather == WeatherType.STORM -> 420f
             engine.currentTrackSpec.theme == TrackTheme.CYBERPUNK -> 1080f
+            engine.currentTrackSpec.theme == TrackTheme.RIO_COAST -> 1360f
             engine.currentTrackSpec.theme == TrackTheme.FARM -> 980f
             engine.currentTrackSpec.theme == TrackTheme.NEON -> 840f
             else -> 760f
         }
-        val maxDrawDist = (baseDrawDist * quality.drawDistScale).coerceIn(220f, 1200f)
+        val maxDrawDist = (baseDrawDist * quality.drawDistScale).coerceIn(220f, 1550f)
 
         trackMeshes?.let { tm ->
             trackBuilder.drawTrack(
@@ -881,6 +885,7 @@ class CombatRoadRenderer(
                 engine.currentWeather == WeatherType.RAIN || engine.currentWeather == WeatherType.STORM -> 0.80f
                 engine.currentTrackSpec.theme == TrackTheme.NEON || engine.currentTrackSpec.theme == TrackTheme.CYBERPUNK -> 0.58f
                 env.nightFactor > 0.5f -> 0.36f
+                engine.currentTrackSpec.theme == TrackTheme.RIO_COAST && engine.currentWeather == WeatherType.CLEAR -> 0f
                 engine.currentTrackSpec.theme == TrackTheme.FARM -> 0.18f
                 else -> 0.14f
             }

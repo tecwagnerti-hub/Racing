@@ -12,13 +12,15 @@ data class SceneryChunkData(
     val structMesh: Mesh?,
     val emissiveMesh: Mesh?,
     val buildingMesh: Mesh?,
-    val copacabanaMesh: Mesh?
+    val copacabanaMesh: Mesh?,
+    val oceanMesh: Mesh? = null
 ) {
     fun dispose() {
         structMesh?.dispose()
         emissiveMesh?.dispose()
         buildingMesh?.dispose()
         copacabanaMesh?.dispose()
+        oceanMesh?.dispose()
     }
 }
 
@@ -123,7 +125,9 @@ object TrackLandmarks {
 
         val groundPatches = mutableListOf<TerrainPatch>()
         val waterPatches = mutableListOf<TerrainPatch>()
-        val hasWater = spec.theme in listOf(TrackTheme.COASTAL, TrackTheme.RIO_COAST, TrackTheme.NATAL_BRIDGE)
+        val isRio = spec.theme == TrackTheme.RIO_COAST
+        val hasWater = spec.theme in listOf(TrackTheme.COASTAL, TrackTheme.NATAL_BRIDGE)
+        val halfW = track.roadWidth * 0.5f
 
         val subs = 8
         var x = minX
@@ -156,16 +160,41 @@ object TrackLandmarks {
                         for (ix in 0..subs) {
                             val fx = ix.toFloat() / subs
                             val wx = x + (x1 - x) * fx
-                            val wy = computeTerrainHeight(wx, wz, samples, track.roadWidth, baseY, hillAmp, nearY)
+                            var wy = computeTerrainHeight(wx, wz, samples, track.roadWidth, baseY, hillAmp, nearY)
+                            var vr = r0; var vg = g0; var vb = b0
+                            if (isRio) {
+                                // Find nearest road sample to determine LEFT (ocean, +s.rx) vs RIGHT (green hills, -s.rx)
+                                var dRoadSq = Float.MAX_VALUE
+                                var sNear = samples[0]
+                                for (si in samples.indices step 2) {
+                                    val sc = samples[si]
+                                    val dx = wx - sc.x; val dz = wz - sc.z
+                                    val d2 = dx * dx + dz * dz
+                                    if (d2 < dRoadSq) {
+                                        dRoadSq = d2
+                                        sNear = sc
+                                    }
+                                }
+                                val lat = (wx - sNear.x) * sNear.rx + (wz - sNear.z) * sNear.rz
+                                if (lat > -halfW) {
+                                    // Sink terrain safely below Copacabana mosaic, beach, surf foam & turquoise ocean ribbon!
+                                    wy = sNear.y - 10.5f
+                                    vr = 0.05f; vg = 0.45f; vb = 0.65f
+                                } else {
+                                    // Low gentle green coastal base behind the right-side skyline (never rises over distant horizon!)
+                                    wy = (sNear.y + (wy - sNear.y).coerceIn(-1.5f, 5.5f))
+                                    vr = 0x2A / 255f; vg = 0x9A / 255f; vb = 0x4A / 255f
+                                }
+                            }
                             val ridge = (0.5f + 0.5f * sin(wx * 0.017f) * cos(wz * 0.019f)) +
                                 0.35f * sin(wx * 0.033f + wz * 0.029f)
                             val shade = (0.86f + 0.24f * (ridge * 0.6f)).coerceIn(0.72f, 1.18f)
                             vList.add(wx); vList.add(wy); vList.add(wz)
                             vList.add(0f); vList.add(1f); vList.add(0f)
                             vList.add(fx * 2f); vList.add(fz * 2f)
-                            vList.add((r0 * shade).coerceIn(0f, 1f))
-                            vList.add((g0 * shade).coerceIn(0f, 1f))
-                            vList.add((b0 * shade).coerceIn(0f, 1f))
+                            vList.add((vr * shade).coerceIn(0f, 1f))
+                            vList.add((vg * shade).coerceIn(0f, 1f))
+                            vList.add((vb * shade).coerceIn(0f, 1f))
                             vList.add(1f)
                         }
                     }
@@ -188,7 +217,7 @@ object TrackLandmarks {
                         )
                     )
                     if (hasWater) {
-                        val waterColor = if (spec.theme == TrackTheme.RIO_COAST) 0xFF0284C7.toInt() else 0xFF0369A1.toInt()
+                        val waterColor = 0xFF0369A1.toInt()
                         val wMesh = MeshBuilder.colorize(
                             MeshBuilder.transformMesh(
                                 MeshBuilder.createPlaneXZ(x1 - x, z1 - z),
@@ -232,6 +261,8 @@ object TrackLandmarks {
             val emissives = mutableListOf<MeshData>()
             val buildings = mutableListOf<MeshData>()
             val copaWalks = mutableListOf<MeshData>()
+            val oceanMeshes = mutableListOf<MeshData>()
+            var hasRioHero = false
 
             if (spec.theme == TrackTheme.CYBERPUNK) {
                 CyberShanghaiBuilder.appendCyberCityChunk(
@@ -240,6 +271,10 @@ object TrackLandmarks {
             } else if (spec.theme == TrackTheme.FARM) {
                 FarmWorldBuilder.appendFarmChunk(
                     spec, samples, startIdx, endIdx, halfW, rng, structs, emissives
+                )
+            } else if (spec.theme == TrackTheme.RIO_COAST) {
+                hasRioHero = RioWorldBuilder.appendRioChunk(
+                    samples, startIdx, endIdx, halfW, rng, structs, emissives, buildings, copaWalks, oceanMeshes
                 )
             } else {
                 // 1. Trackside scenic props within chunk
@@ -560,9 +595,10 @@ object TrackLandmarks {
                 }
             }
 
-            if (structs.isNotEmpty() || emissives.isNotEmpty() || buildings.isNotEmpty() || copaWalks.isNotEmpty()) {
+            if (structs.isNotEmpty() || emissives.isNotEmpty() || buildings.isNotEmpty() || copaWalks.isNotEmpty() || oceanMeshes.isNotEmpty()) {
                 val chunkRad = when (spec.theme) {
                     TrackTheme.CYBERPUNK, TrackTheme.FARM -> 420f
+                    TrackTheme.RIO_COAST -> 340f
                     else -> 155f
                 }
                 outChunks.add(
@@ -572,7 +608,8 @@ object TrackLandmarks {
                         structMesh = if (structs.isNotEmpty()) MeshBuilder.merge(structs, forceColors = true).toMesh() else null,
                         emissiveMesh = if (emissives.isNotEmpty()) MeshBuilder.merge(emissives, forceColors = true).toMesh() else null,
                         buildingMesh = if (buildings.isNotEmpty()) MeshBuilder.merge(buildings).toMesh() else null,
-                        copacabanaMesh = if (copaWalks.isNotEmpty()) MeshBuilder.merge(copaWalks).toMesh() else null
+                        copacabanaMesh = if (copaWalks.isNotEmpty()) MeshBuilder.merge(copaWalks).toMesh() else null,
+                        oceanMesh = if (oceanMeshes.isNotEmpty()) MeshBuilder.merge(oceanMeshes).toMesh() else null
                     )
                 )
             }

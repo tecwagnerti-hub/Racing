@@ -16,6 +16,9 @@ class TextureManager {
     val chevronLeftTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createChevronBitmap(left = true), repeat = false) }
     val chevronRightTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createChevronBitmap(left = false), repeat = false) }
     val buildingFacadeTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createBuildingFacadeBitmap(), repeat = true) }
+    val rioBuildingFacadeTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createRioBuildingFacadeBitmap(), repeat = true) }
+    val rioAsphaltTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createRioAsphaltBitmap(), repeat = true) }
+    val rioOceanTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createRioOceanBitmap(), repeat = true) }
     val cyberBillboardTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createCyberBillboardBitmap(), repeat = false) }
     val cyberBillboardAlt1TexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createCyberBillboardAlt1Bitmap(), repeat = false) }
     val cyberBillboardAlt2TexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createCyberBillboardAlt2Bitmap(), repeat = false) }
@@ -439,26 +442,29 @@ class TextureManager {
         val size = 512
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        c.drawColor(Color.rgb(238, 242, 247))
+        c.drawColor(Color.rgb(244, 245, 247))
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        p.color = Color.rgb(24, 26, 32)
-        for (band in -1..3) {
-            val baseY = band * 170f
+        p.color = Color.rgb(30, 34, 42)
+        // Bold iconic Copacabana wavy Portuguese mosaic sweeping ALONG the avenue (y/V axis = road forward!)
+        val bandSpacing = size / 3f
+        val bandWidth = bandSpacing * 0.46f
+        for (band in -1..4) {
+            val baseX = band * bandSpacing
             val path = Path()
-            for (x in 0..size step 8) {
-                val y = baseY + sin(x / size.toFloat() * PI.toFloat() * 2f) * 52f
-                if (x == 0) path.moveTo(x.toFloat(), y) else path.lineTo(x.toFloat(), y)
+            for (y in 0..size step 8) {
+                val x = baseX + sin(y / size.toFloat() * PI.toFloat() * 2f) * 34f
+                if (y == 0) path.moveTo(x, y.toFloat()) else path.lineTo(x, y.toFloat())
             }
-            for (x in size downTo 0 step 8) {
-                val y = baseY + 76f + sin(x / size.toFloat() * PI.toFloat() * 2f) * 52f
-                path.lineTo(x.toFloat(), y)
+            for (y in size downTo 0 step 8) {
+                val x = baseX + bandWidth + sin(y / size.toFloat() * PI.toFloat() * 2f) * 34f
+                path.lineTo(x, y.toFloat())
             }
             path.close()
             c.drawPath(path, p)
         }
-        // Portuguese stone mosaic cobble grid joints
-        p.color = Color.argb(45, 100, 116, 139)
-        p.strokeWidth = 1.6f
+        // Subtle light mortar cobble joints for crisp low-poly stone readability
+        p.color = Color.argb(30, 148, 163, 184)
+        p.strokeWidth = 1.4f
         val step = 16f
         var row = 0
         var y = 0f
@@ -473,6 +479,10 @@ class TextureManager {
             row++
             y += step
         }
+        // Crisp slate curb edge borders on sidewalk sides
+        p.color = Color.rgb(44, 52, 64)
+        c.drawRect(0f, 0f, 10f, size.toFloat(), p)
+        c.drawRect(size - 10f, 0f, size.toFloat(), size.toFloat(), p)
         return bmp
     }
 
@@ -2336,6 +2346,134 @@ class TextureManager {
         p.color = Color.argb(120, 34, 20, 10)
         for (rx in floatArrayOf(138f, 374f)) {
             c.drawRect(rx - 26f, 0f, rx + 26f, size.toFloat(), p)
+        }
+        return bmp
+    }
+
+    private fun createRioAsphaltBitmap(): Bitmap {
+        val size = 512
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(Color.rgb(66, 74, 86))
+        val p = Paint()
+        // Smooth slate-charcoal lane shading (bright clean arcade asphalt matching reference)
+        p.shader = LinearGradient(
+            0f, 0f, size.toFloat(), 0f,
+            intArrayOf(
+                Color.rgb(74, 82, 94), Color.rgb(58, 65, 76), Color.rgb(70, 78, 90),
+                Color.rgb(56, 63, 74), Color.rgb(70, 78, 90), Color.rgb(58, 65, 76), Color.rgb(74, 82, 94)
+            ),
+            floatArrayOf(0f, 0.16f, 0.34f, 0.50f, 0.66f, 0.84f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        c.drawRect(0f, 0f, size.toFloat(), size.toFloat(), p)
+        p.shader = null
+
+        val rng = Random(303)
+        // Very fine subtle asphalt grain (stays clean and crisp, not noisy)
+        for (i in 0 until 2600) {
+            val v = rng.nextInt(54, 96)
+            p.color = Color.argb(42, v, v + 4, v + 8)
+            val x = rng.nextFloat() * size
+            val y = rng.nextFloat() * size
+            c.drawRect(x, y, x + 2.0f, y + 2.0f, p)
+        }
+        // Subtle racing line rubber skid streaks
+        p.color = Color.argb(36, 26, 30, 38)
+        for (lx in floatArrayOf(110f, 134f, 240f, 264f, 368f, 392f)) {
+            c.drawRect(lx, 0f, lx + 8f, size.toFloat(), p)
+        }
+        // Crisp solid white edge lines
+        p.color = Color.argb(248, 248, 250, 252)
+        c.drawRect(10f, 0f, 20f, size.toFloat(), p)
+        c.drawRect(size - 20f, 0f, size - 10f, size.toFloat(), p)
+        // Crisp white dashed lane markings (note: u=0 is RIGHT -s.rx, u=1 is LEFT +s.rx!)
+        for (dx in floatArrayOf(size * 0.17f, size * 0.68f)) {
+            c.drawRect(dx - 4f, 24f, dx + 4f, 184f, p)
+            c.drawRect(dx - 4f, 280f, dx + 4f, 440f, p)
+        }
+        // Crisp double yellow divider lines just RIGHT of center (u = 0.38f), matching reference image!
+        p.color = Color.rgb(250, 204, 21)
+        val yx = size * 0.38f
+        c.drawRect(yx - 9f, 0f, yx - 3f, size.toFloat(), p)
+        c.drawRect(yx + 3f, 0f, yx + 9f, size.toFloat(), p)
+        return bmp
+    }
+
+    private fun createRioBuildingFacadeBitmap(): Bitmap {
+        val w = 256
+        val h = 512
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        // Bright sunlit cream/warm-white coastal Rio facade
+        c.drawColor(Color.rgb(236, 232, 222))
+        val p = Paint()
+        // Horizontal concrete balcony slab bands
+        for (row in 0 until 16) {
+            val slabY = row * 32f
+            p.color = Color.rgb(212, 206, 194)
+            c.drawRect(0f, slabY + 24f, w.toFloat(), slabY + 32f, p)
+            p.color = Color.rgb(248, 246, 240)
+            c.drawRect(0f, slabY + 22f, w.toFloat(), slabY + 25f, p)
+        }
+        val rng = Random(707)
+        for (row in 0 until 16) {
+            val y = row * 32f + 5f
+            for (col in 0 until 5) {
+                val x = 14f + col * 48f
+                val shade = rng.nextFloat()
+                // Crisp sunlit sky-reflecting blue-slate apartment windows
+                p.color = when {
+                    shade < 0.28f -> Color.rgb(92, 138, 178)
+                    shade < 0.62f -> Color.rgb(66, 102, 138)
+                    shade < 0.85f -> Color.rgb(48, 76, 108)
+                    else -> Color.rgb(122, 168, 204)
+                }
+                c.drawRect(x, y, x + 32f, y + 16f, p)
+                // Bright crisp diagonal glass highlight stripe
+                p.color = Color.argb(65, 240, 249, 255)
+                c.drawRect(x + 3f, y + 2f, x + 12f, y + 14f, p)
+                // Dark thin window frame
+                p.color = Color.argb(120, 30, 41, 59)
+                c.drawRect(x + 15f, y, x + 17f, y + 16f, p)
+            }
+        }
+        return bmp
+    }
+
+    private fun createRioOceanBitmap(): Bitmap {
+        val sz = 512
+        val bmp = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(Color.rgb(14, 158, 214))
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        // Bright turquoise-cerulean layered water bands
+        p.shader = LinearGradient(
+            0f, 0f, sz.toFloat(), sz.toFloat(),
+            intArrayOf(Color.rgb(8, 145, 198), Color.rgb(18, 178, 224), Color.rgb(12, 136, 196), Color.rgb(22, 186, 226)),
+            floatArrayOf(0f, 0.35f, 0.68f, 1f),
+            Shader.TileMode.MIRROR
+        )
+        c.drawRect(0f, 0f, sz.toFloat(), sz.toFloat(), p)
+        p.shader = null
+        val rng = Random(512)
+        // Crisp stylized white foam wave crests
+        p.style = Paint.Style.STROKE
+        for (i in 0 until 44) {
+            val wy = rng.nextFloat() * sz
+            val wx = rng.nextFloat() * sz
+            val wl = 34f + rng.nextFloat() * 78f
+            p.strokeWidth = 2.5f + rng.nextFloat() * 3.0f
+            p.color = Color.argb(rng.nextInt(95, 175), 224, 248, 255)
+            c.drawLine(wx, wy, wx + wl, wy + (rng.nextFloat() - 0.5f) * 8f, p)
+        }
+        // Subtle darker cerulean ripple facets
+        p.style = Paint.Style.FILL
+        for (i in 0 until 28) {
+            val wx = rng.nextFloat() * sz
+            val wy = rng.nextFloat() * sz
+            p.color = Color.argb(45, 2, 102, 158)
+            c.drawOval(RectF(wx, wy, wx + 46f + rng.nextFloat() * 50f, wy + 8f + rng.nextFloat() * 8f), p)
         }
         return bmp
     }

@@ -186,15 +186,16 @@ void main() {
     vec3 shadowLift = mix(vec3(1.0), mix(coolSkyTint * 1.18 + vec3(0.08, 0.10, 0.20), vec3(1.0), 0.52), 1.0 - shadowFactor);
     vec3 ambient = mix(uHemiGroundColor, coolSkyTint, hemi) * (uAmbientIntensity * 0.96) * shadowLift;
 
-    // Stylized wrapped + clean two-tone arcade diffuse lighting (attenuated by real cast shadows)
-    float wrapNdl = max((rawNdl + 0.24) / 1.24, 0.0);
+    // Stylized wrapped + crisp arcade two-tone diffuse lighting (attenuated by real cast shadows)
+    float wrapNdl = max((rawNdl + 0.28) / 1.28, 0.0);
+    float twoTone = smoothstep(0.06, 0.22, wrapNdl) * 0.42 + smoothstep(0.46, 0.66, wrapNdl) * 0.58;
     float stepped = mix(
         wrapNdl,
-        smoothstep(0.08, 0.26, wrapNdl) * 0.38 + smoothstep(0.44, 0.70, wrapNdl) * 0.62,
-        (uStudioMode > 0.5) ? 0.14 : 0.34
+        twoTone,
+        (uStudioMode > 0.5) ? 0.14 : ((uCarPaintBoost > 0.5) ? 0.46 : 0.40)
     );
-    float directMask = mix(0.20, 1.0, shadowFactor);
-    vec3 diffuse = uSunColor * stepped * directMask * (1.0 - 0.30 * uMetalness);
+    float directMask = mix(0.24, 1.0, shadowFactor);
+    vec3 diffuse = uSunColor * stepped * directMask * (1.0 - 0.28 * uMetalness);
 
     // Effective wetness makes asphalt/curbs sleek and reflective during rain, storm, sunset, or neon night
     float effRoughness = (uCarPaintBoost > 0.5 || uStudioMode > 0.5)
@@ -211,28 +212,28 @@ void main() {
     vec3 specular = vec3(0.0);
     vec3 rim = vec3(0.0);
     vec3 envRefl = vec3(0.0);
-    float specIntensity = mix(0.08, 0.58, 1.0 - effRoughness) * mix(0.55, 1.05, uMetalness) * matteKill;
+    float specIntensity = mix(0.10, 0.66, 1.0 - effRoughness) * mix(0.58, 1.08, uMetalness) * matteKill;
     vec3 specTint = mix(vec3(1.0), base.rgb * 0.72 + vec3(0.28), uMetalness * 0.68);
 
     if (matteKill > 0.005) {
-        // Dual-lobe automotive clearcoat specular (broad satin coat + tight glossy sun pinpoint)
+        // Dual-lobe automotive clearcoat specular (broad satin coat + crisp stylized glossy sun streak)
         vec3 H = safeNorm(L + V, N);
         float ndh = max(dot(N, H), 0.0001);
         float shininess = mix(128.0, 14.0, clamp(effRoughness, 0.04, 1.0));
         float specRaw = pow(ndh, shininess);
         float clearcoatLobe = (uCarPaintBoost > 0.1 || uWetness > 0.15)
-            ? pow(ndh, 190.0) * (1.0 - smoothstep(0.05, 0.36, effRoughness)) * 0.72
+            ? pow(ndh, 160.0) * (1.0 - smoothstep(0.05, 0.36, effRoughness)) * 0.85
             : 0.0;
         float glossyBand = (uDetailedLighting == 1)
-            ? smoothstep(0.46, 0.80, specRaw) * (1.0 - smoothstep(0.22, 0.50, effRoughness)) * 0.14
+            ? smoothstep(0.42, 0.72, specRaw) * (1.0 - smoothstep(0.22, 0.50, effRoughness)) * (uCarPaintBoost > 0.5 ? 0.24 : 0.14)
             : 0.0;
         specular = uSunColor * specTint * (specRaw * specIntensity + glossyBand + clearcoatLobe) * directMask;
 
         if (uDetailedLighting == 1) {
-            // Crisp Horizon Chase silhouette rim catchlight
-            float fresnelRim = fresnelBase * (1.0 - effRoughness * 0.82) * mix(0.10, 0.34, max(uMetalness, uCarPaintBoost));
-            vec3 rimColor = mix(uSkyHorizonColor, uSunColor, 0.42);
-            rim = rimColor * fresnelRim * mix(0.55, 1.0, shadowFactor);
+            // Crisp arcade silhouette rim catchlight so cars pop cleanly off the slate asphalt
+            float fresnelRim = fresnelBase * (1.0 - effRoughness * 0.82) * mix(0.12, 0.42, max(uMetalness, uCarPaintBoost));
+            vec3 rimColor = mix(uSkyHorizonColor, vec3(1.0, 0.99, 0.95), 0.52);
+            rim = rimColor * fresnelRim * mix(0.60, 1.0, shadowFactor);
         }
     }
 
@@ -353,10 +354,10 @@ void main() {
             litRgb *= (targetMax / maxC);
         }
     } else {
-        // Horizon Chase–inspired punchy arcade vibrancy + soft filmic shoulder to protect highlights
+        // Punchy vibrant arcade color response matching crisp low-poly daylight style
         float luma = dot(litRgb, vec3(0.299, 0.587, 0.114));
-        litRgb = max(mix(vec3(luma), litRgb, 1.16), vec3(0.0));
-        litRgb = (litRgb * (1.02 + litRgb * 0.22)) / (1.0 + litRgb * 0.28);
+        litRgb = max(mix(vec3(luma), litRgb, 1.24), vec3(0.0));
+        litRgb = (litRgb * (1.05 + litRgb * 0.24)) / (1.0 + litRgb * 0.30);
     }
 
     if (uHitFlash > 0.01) {
@@ -473,19 +474,21 @@ float valueNoise(vec2 p) {
 
 void main() {
     vec3 d = normalize(vLocalDir);
+    vec3 s = normalize(uSunDir);
     float h = clamp(d.y * 1.18, 0.0, 1.0);
 
-    // Multi-stop vibrant Horizon Chase sky gradient
-    vec3 midColor = mix(uSkyHorizonColor, uSkyTopColor, 0.40) * vec3(1.08, 0.97, 1.06);
+    // Multi-stop vibrant sky gradient (bright crisp azure in daylight, warm glow near sunset)
+    vec3 midColor = (uNightFactor < 0.2 && s.y > 0.45)
+        ? mix(uSkyHorizonColor, uSkyTopColor, 0.46)
+        : mix(uSkyHorizonColor, uSkyTopColor, 0.40) * vec3(1.08, 0.97, 1.06);
     vec3 col = mix(uSkyHorizonColor, midColor, smoothstep(0.0, 0.26, h));
     col = mix(col, uSkyTopColor, smoothstep(0.20, 0.86, h));
 
-    // Luminous warm horizon glow belt
-    float horizonGlow = exp(-abs(d.y) * 8.2) * 0.44;
-    col += mix(uSkyHorizonColor, uSunColor, 0.52) * horizonGlow;
+    // Luminous horizon glow belt
+    float horizonGlow = exp(-abs(d.y) * 8.2) * ((uNightFactor < 0.2 && s.y > 0.45) ? 0.28 : 0.44);
+    col += mix(uSkyHorizonColor, uSunColor, (uNightFactor < 0.2 && s.y > 0.45) ? 0.20 : 0.52) * horizonGlow;
 
     // Stylized Sun / Moon Disc + Layered Corona & Atmospheric Scatter
-    vec3 s = normalize(uSunDir);
     float sunDot = max(dot(d, s), 0.0001);
     float sunOuterScatter = pow(sunDot, 5.5) * 0.26 * uSunIntensity;
     float sunHalo = pow(sunDot, 16.0) * 0.55 * uSunIntensity;
@@ -500,23 +503,27 @@ void main() {
     }
     col += uSunColor * (sunOuterScatter + sunHalo + sunInnerHalo + sunDisc * 1.42);
 
-    // Layered distant mountain ridge silhouettes with aerial separation
-    float az = atan(d.x, d.z);
-    float mtn1 = 0.025 + 0.032 * abs(sin(az * 3.0 + 0.7)) + 0.015 * sin(az * 7.0 - 1.2);
-    float mtn2 = 0.015 + 0.024 * abs(cos(az * 4.0 - 0.5)) + 0.009 * cos(az * 11.0);
-    if (d.y > -0.02 && d.y < mtn1) {
-        vec3 ridgeFar = mix(uSkyHorizonColor * 0.68, uSkyTopColor * 0.48, 0.40);
-        col = mix(col, ridgeFar, 0.78);
-    }
-    if (d.y > -0.03 && d.y < mtn2) {
-        vec3 ridgeNear = mix(uSkyHorizonColor * 0.42, vec3(0.08, 0.10, 0.22), 0.52);
-        col = mix(col, ridgeNear, 0.88);
+    // Layered distant mountain ridge silhouettes (disabled in bright high-sun coastal daylight where 3D Rio horizon panorama renders)
+    bool isBrightCoastal = (uNightFactor < 0.2 && s.y > 0.45);
+    if (!isBrightCoastal) {
+        float az = atan(d.x, d.z);
+        float mtn1 = 0.020 + (0.028 * abs(sin(az * 3.0 + 0.7)) + 0.014 * sin(az * 7.0 - 1.2));
+        float mtn2 = 0.010 + (0.020 * abs(cos(az * 4.0 - 0.5)) + 0.008 * cos(az * 11.0));
+        if (d.y > -0.02 && d.y < mtn1) {
+            vec3 ridgeFar = mix(uSkyHorizonColor * 0.68, uSkyTopColor * 0.48, 0.40);
+            col = mix(col, ridgeFar, 0.68);
+        }
+        if (d.y > -0.03 && d.y < mtn2) {
+            vec3 ridgeNear = mix(uSkyHorizonColor * 0.42, vec3(0.08, 0.10, 0.22), 0.52);
+            col = mix(col, ridgeNear, 0.76);
+        }
     }
 
-    // Two-tone sunlit stylized Horizon Chase clouds
-    if (d.y > 0.08 && d.y < 0.88) {
-        vec2 cUv = d.xz / (d.y + 0.17) * 1.85;
-        float n = valueNoise(cUv) * 0.65 + valueNoise(cUv * 2.3 + vec2(4.2, 1.9)) * 0.35;
+    // Stylized two-tone sky clouds (skipped in bright high-sun daylight where crisp 3D faceted low-poly clouds render)
+    bool brightDaySky = (uNightFactor < 0.2 && s.y > 0.45);
+    if (!brightDaySky && d.y > 0.06 && d.y < 0.88) {
+        vec2 cUv = d.xz / (d.y + 0.20) * 1.95;
+        float n = valueNoise(cUv) * 0.68 + valueNoise(cUv * 2.4 + vec2(4.2, 1.9)) * 0.32;
         float cloud = smoothstep(0.55, 0.74, n) * smoothstep(0.08, 0.24, d.y) * (1.0 - smoothstep(0.60, 0.88, d.y));
         float sunSide = smoothstep(0.15, 0.88, sunDot);
         vec3 cloudShadow = mix(uSkyTopColor * 0.78, uSkyHorizonColor * 0.88, 0.45);
@@ -573,22 +580,23 @@ float sdRoundedBox(vec2 p, vec2 b, float r) {
 }
 
 void main() {
-    // Aspect-compensated rounded rearview mirror glass mask
-    vec2 p = (vRawUv - vec2(0.5)) * vec2(3.2, 1.0);
-    float dist = sdRoundedBox(p, vec2(1.56, 0.47), 0.14);
+    // Aspect-compensated rounded automotive trapezoid rearview mirror mask (slightly narrower on top, wider on bottom!)
+    vec2 p = (vRawUv - vec2(0.5)) * vec2(3.8, 1.0);
+    float topTaper = mix(1.88, 1.62, smoothstep(-0.46, 0.46, p.y));
+    float dist = sdRoundedBox(p, vec2(topTaper, 0.46), 0.21);
     float mask = 1.0 - smoothstep(-0.015, 0.015, dist);
     if (mask < 0.01) discard;
 
     vec4 tex = texture(uTexture, vUv);
     // Subtle automotive blue-chrome mirror tint, edge vignette & top glass sheen
     vec2 centered = vUv - vec2(0.5);
-    float vig = 1.0 - dot(centered, centered) * 0.34;
-    float sheen = smoothstep(0.68, 0.98, vRawUv.y) * 0.08;
-    vec3 tinted = tex.rgb * vec3(0.94, 0.98, 1.04) * vig + vec3(sheen);
+    float vig = 1.0 - dot(centered, centered) * 0.30;
+    float sheen = smoothstep(0.66, 0.98, vRawUv.y) * 0.10;
+    vec3 tinted = tex.rgb * vec3(0.96, 0.99, 1.03) * vig + vec3(sheen);
 
-    // Subtle inner chrome border rim
-    float innerRim = smoothstep(-0.045, -0.008, dist) * (1.0 - smoothstep(-0.008, 0.012, dist));
-    tinted = mix(tinted, vec3(0.65, 0.85, 0.98), innerRim * 0.38);
+    // Thin inner metallic chrome edge rim
+    float innerRim = smoothstep(-0.042, -0.008, dist) * (1.0 - smoothstep(-0.008, 0.012, dist));
+    tinted = mix(tinted, vec3(0.75, 0.84, 0.92), innerRim * 0.42);
 
     fragColor = vec4(tinted, mask);
 }
