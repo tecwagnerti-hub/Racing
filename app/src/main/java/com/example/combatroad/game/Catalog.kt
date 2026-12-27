@@ -299,118 +299,118 @@ object Catalog {
             id = "costa-do-sol", name = "Monte Carlo Costa", location = "Monte Carlo · Mônaco",
             theme = TrackTheme.COASTAL, defaultWeather = WeatherType.CLEAR,
             description = "Circuito urbano inspirado em Mônaco: subida até o Cassino, grampos técnicos à beira-mar, túnel costeiro e chicane do porto.",
-            roadWidth = 20f, defaultLaps = 4, gripFactor = 1.0f, windX = 5.4f, windZ = -3.8f,
+            roadWidth = 28f, defaultLaps = 4, gripFactor = 1.0f, windX = 5.4f, windZ = -3.8f,
             skyTopHex = hex("#1D4ED8"), skyHorizonHex = hex("#FB923C"), fogHex = hex("#FDBA74"),
             groundHex = hex("#D99B52"), roadHex = hex("#2A2F3D"), curbPrimaryHex = hex("#EF4444"),
             curbSecondaryHex = hex("#F8FAFC"), accentLightHex = hex("#FDE047"),
             tunnelZones = listOf(zone(0.50f, 0.66f)),
             controlPoints = listOf(
-                cp(0f, 0f, 0f), cp(0f, 0f, 217f), cp(91f, 7.4f, 366f), cp(245f, 15.5f, 419f),
-                cp(389f, 17.1f, 327f), cp(361f, 12.3f, 197f), cp(222f, 9.0f, 178f), cp(188f, 4.9f, 43f),
-                cp(366f, 3.3f, 19f), cp(467f, 3.3f, -130f), cp(366f, 2.5f, -284f), cp(236f, 1.6f, -231f),
-                cp(163f, 1.6f, -350f), cp(29f, 0.9f, -279f), cp(3f, 0f, -140f)
+                cp(0f, 0.0f, 0f), cp(67f, 0.0f, 289f), cp(210f, 7.4f, 504f), cp(384f, 15.5f, 587f),
+                cp(511f, 17.1f, 538f), cp(544f, 12.3f, 407f), cp(528f, 9.0f, 246f), cp(546f, 4.9f, 73f),
+                cp(612f, 3.3f, -114f), cp(649f, 3.3f, -306f), cp(589f, 2.5f, -470f), cp(441f, 1.6f, -571f),
+                cp(264f, 1.6f, -583f), cp(111f, 0.9f, -487f), cp(17f, 0.0f, -281f)
             )
         ),
         TrackSpec(
             id = "interlagos", name = "Autódromo de Interlagos", location = "São Paulo · Brasil",
             theme = TrackTheme.INTERLAGOS, defaultWeather = WeatherType.RAIN,
             description = "O lendário traçado brasileiro: mergulhe no S do Senna, acelere na Curva do Sol e Reta Oposta e suba forte pela Junção.",
-            roadWidth = 20f, defaultLaps = 4, gripFactor = 1.03f, windX = 2.0f, windZ = -2.4f,
+            roadWidth = 28f, defaultLaps = 4, gripFactor = 1.03f, windX = 2.0f, windZ = -2.4f,
             skyTopHex = hex("#0284C7"), skyHorizonHex = hex("#FDE68A"), fogHex = hex("#BAE6FD"),
             groundHex = hex("#3F8F45"), roadHex = hex("#262B36"), curbPrimaryHex = hex("#16A34A"),
             curbSecondaryHex = hex("#FACC15"), accentLightHex = hex("#4ADE80"),
             controlPoints = listOf(
-                cp(0f, 8.1f, 0f), cp(0f, 9.0f, 217f), cp(-53f, 4.9f, 332f), cp(-19f, 1.6f, 437f),
-                cp(-140f, 0.9f, 533f), cp(-307f, 1.6f, 494f), cp(-403f, 2.5f, 350f), cp(-403f, 3.3f, 105f),
-                cp(-394f, 4.1f, -140f), cp(-298f, 1.6f, -293f), cp(-222f, 1.6f, -211f), cp(-206f, 3.3f, -82f),
-                cp(-264f, 4.1f, 73f), cp(-215f, 4.9f, 178f), cp(-130f, 4.1f, 115f), cp(-105f, 3.3f, -19f),
-                cp(-130f, 1.6f, -149f), cp(-101f, 1.6f, -264f), cp(-9f, 4.1f, -254f), cp(0f, 6.5f, -119f)
+                cp(0f, 8.1f, 0f), cp(-48f, 9.0f, 323f), cp(-154f, 4.9f, 619f), cp(-313f, 1.6f, 817f),
+                cp(-503f, 0.9f, 870f), cp(-693f, 1.6f, 760f), cp(-845f, 2.5f, 516f), cp(-933f, 3.3f, 202f),
+                cp(-949f, 4.1f, -97f), cp(-905f, 1.6f, -307f), cp(-824f, 1.6f, -398f), cp(-726f, 3.3f, -389f),
+                cp(-624f, 4.1f, -338f), cp(-522f, 4.9f, -307f), cp(-420f, 4.1f, -336f), cp(-328f, 3.3f, -445f),
+                cp(-228f, 1.6f, -595f), cp(-115f, 1.6f, -635f), cp(-32f, 4.1f, -510f), cp(-5f, 6.5f, -282f)
             )
         ),
         TrackSpec(
             id = "canion-dourado", name = "Laguna Seca Canyon", location = "Califórnia · Estados Unidos",
             theme = TrackTheme.CANYON, defaultWeather = WeatherType.SANDSTORM,
             description = "Inspirado em Laguna Seca: grampo Andretti na abertura, subida íngreme até 28m e o famoso mergulho em S do Saca-Rolhas.",
-            roadWidth = 20f, defaultLaps = 4, gripFactor = 0.97f, windX = -5.8f, windZ = -4.6f,
+            roadWidth = 28f, defaultLaps = 4, gripFactor = 0.97f, windX = -5.8f, windZ = -4.6f,
             skyTopHex = hex("#7C2D12"), skyHorizonHex = hex("#F59E0B"), fogHex = hex("#F59E0B"),
             groundHex = hex("#B45309"), roadHex = hex("#33292A"), curbPrimaryHex = hex("#F59E0B"),
             curbSecondaryHex = hex("#1E293B"), accentLightHex = hex("#FDBA74"),
             controlPoints = listOf(
-                cp(0f, 1.6f, 0f), cp(0f, 2.5f, 236f), cp(-119f, 2.5f, 361f), cp(-254f, 4.1f, 250f),
-                cp(-245f, 5.8f, 43f), cp(-130f, 9.0f, -130f), cp(110f, 14.6f, -254f), cp(350f, 22.8f, -236f),
-                cp(476f, 20.4f, -82f), cp(375f, 12.3f, 62f), cp(494f, 6.5f, 206f), cp(398f, 4.1f, 366f),
-                cp(236f, 2.5f, 350f), cp(206f, 1.6f, 178f), cp(197f, 1.6f, -14f), cp(149f, 1.6f, -174f),
-                cp(14f, 1.6f, -158f)
+                cp(0f, 1.6f, 0f), cp(-195f, 2.5f, 165f), cp(-405f, 2.5f, 220f), cp(-460f, 4.1f, 75f),
+                cp(-295f, 5.8f, -135f), cp(43f, 9.0f, -314f), cp(403f, 14.6f, -444f), cp(776f, 22.8f, -430f),
+                cp(1078f, 20.4f, -272f), cp(1252f, 12.3f, -29f), cp(1287f, 6.5f, 204f), cp(1204f, 4.1f, 339f),
+                cp(1045f, 2.5f, 330f), cp(846f, 1.6f, 199f), cp(634f, 1.6f, 26f), cp(420f, 1.6f, -92f),
+                cp(207f, 1.6f, -96f)
             )
         ),
         TrackSpec(
             id = "metropole-neon", name = "Suzuka & Tóquio Express", location = "Suzuka / Tóquio · Japão",
             theme = TrackTheme.NEON, defaultWeather = WeatherType.STORM,
             description = "Traçado japonês noturno inspirado em Suzuka: sequência serpenteante dos Esses, curva Spoon veloz, 130R e chicane Casio.",
-            roadWidth = 20f, defaultLaps = 4, gripFactor = 1.0f, windX = 2.5f, windZ = 2.8f,
+            roadWidth = 30f, defaultLaps = 4, gripFactor = 1.0f, windX = 2.5f, windZ = 2.8f,
             skyTopHex = hex("#090D1F"), skyHorizonHex = hex("#4338CA"), fogHex = hex("#312E81"),
             groundHex = hex("#13172B"), roadHex = hex("#1E2436"), curbPrimaryHex = hex("#06B6D4"),
             curbSecondaryHex = hex("#F43F5E"), accentLightHex = hex("#22D3EE"),
             controlPoints = listOf(
-                cp(0f, 0f, 0f), cp(0f, 1.6f, 254f), cp(135f, 5.8f, 398f), cp(53f, 8.1f, 533f),
-                cp(183f, 9.8f, 668f), cp(105f, 7.4f, 817f), cp(259f, 4.9f, 913f), cp(432f, 3.3f, 831f),
-                cp(394f, 1.6f, 634f), cp(538f, 4.1f, 494f), cp(643f, 9.0f, 270f), cp(558f, 10.6f, 34f),
-                cp(380f, 7.4f, 14f), cp(279f, 4.9f, -174f), cp(178f, 2.5f, -366f), cp(-9f, 0.9f, -360f),
-                cp(34f, 0.9f, -206f), cp(-9f, 0f, -110f)
+                cp(0f, 0.0f, 0f), cp(37f, 1.6f, 271f), cp(90f, 5.8f, 540f), cp(146f, 8.1f, 789f),
+                cp(209f, 9.8f, 1008f), cp(300f, 7.4f, 1170f), cp(429f, 4.9f, 1227f), cp(575f, 3.3f, 1148f),
+                cp(711f, 1.6f, 948f), cp(815f, 4.1f, 675f), cp(851f, 9.0f, 378f), cp(785f, 10.6f, 97f),
+                cp(632f, 7.4f, -150f), cp(443f, 4.9f, -361f), cp(260f, 2.5f, -502f), cp(116f, 0.9f, -525f),
+                cp(29f, 0.9f, -426f), cp(-6f, 0.0f, -240f)
             )
         ),
         TrackSpec(
             id = "pico-glacial", name = "Red Bull Ring Alpino", location = "Spielberg · Áustria",
             theme = TrackTheme.ALPINE, defaultWeather = WeatherType.SNOW,
             description = "Circuito austríaco de alta montanha com três longas retas em subida até 31m, freadas fortes nos grampos e curvas velozes na neve.",
-            roadWidth = 20f, defaultLaps = 4, gripFactor = 0.85f, windX = 6.2f, windZ = 4.0f,
+            roadWidth = 30f, defaultLaps = 4, gripFactor = 0.85f, windX = 6.2f, windZ = 4.0f,
             skyTopHex = hex("#1E3A8A"), skyHorizonHex = hex("#CBD5E1"), fogHex = hex("#CBD5E1"),
             groundHex = hex("#E2E8F0"), roadHex = hex("#283244"), curbPrimaryHex = hex("#38BDF8"),
             curbSecondaryHex = hex("#F8FAFC"), accentLightHex = hex("#7DD3FC"),
             controlPoints = listOf(
-                cp(0f, 4.9f, 0f), cp(0f, 9.8f, 322f), cp(178f, 17.9f, 414f), cp(457f, 25.3f, 318f),
-                cp(543f, 22.8f, 149f), cp(403f, 17.1f, 82f), cp(259f, 11.4f, 135f), cp(178f, 7.4f, -39f),
-                cp(302f, 4.9f, -240f), cp(158f, 3.3f, -355f), cp(14f, 4.1f, -215f)
+                cp(0f, 4.9f, 0f), cp(120f, 9.8f, 369f), cp(383f, 17.9f, 572f), cp(662f, 25.3f, 556f),
+                cp(799f, 22.8f, 404f), cp(749f, 17.1f, 217f), cp(600f, 11.4f, 9f), cp(457f, 7.4f, -240f),
+                cp(330f, 4.9f, -466f), cp(184f, 3.3f, -534f), cp(44f, 4.1f, -360f)
             )
         ),
         TrackSpec(
             id = "floresta-esmeralda", name = "Autódromo de Monza", location = "Monza · Itália",
             theme = TrackTheme.FOREST, defaultWeather = WeatherType.FOG,
             description = "O Templo da Velocidade italiano entre pinheiros centenários: Rettifilo longo, chicanes Prima Variante e Ascari e a parabólica final.",
-            roadWidth = 20f, defaultLaps = 4, gripFactor = 0.96f, windX = -2.6f, windZ = 3.1f,
+            roadWidth = 30f, defaultLaps = 4, gripFactor = 0.96f, windX = -2.6f, windZ = 3.1f,
             skyTopHex = hex("#0F766E"), skyHorizonHex = hex("#FDE047"), fogHex = hex("#99F6E4"),
             groundHex = hex("#2D5A36"), roadHex = hex("#272C33"), curbPrimaryHex = hex("#F97316"),
             curbSecondaryHex = hex("#F8FAFC"), accentLightHex = hex("#34D399"),
             controlPoints = listOf(
-                cp(0f, 1.6f, -119f), cp(0f, 2.5f, 270f), cp(-53f, 3.3f, 409f), cp(62f, 4.1f, 510f),
-                cp(245f, 7.4f, 529f), cp(380f, 9.0f, 398f), cp(322f, 6.5f, 240f), cp(446f, 4.9f, 144f),
-                cp(524f, 7.4f, 5f), cp(457f, 9.8f, -158f), cp(341f, 7.4f, -245f), cp(254f, 4.9f, -167f),
-                cp(158f, 3.3f, -264f), cp(78f, 2.5f, -419f), cp(-62f, 1.6f, -355f), cp(-11f, 1.6f, -226f)
+                cp(0f, 1.6f, 0f), cp(24f, 2.5f, 320f), cp(95f, 3.3f, 593f), cp(225f, 4.1f, 750f),
+                cp(392f, 7.4f, 766f), cp(552f, 9.0f, 660f), cp(679f, 6.5f, 473f), cp(764f, 4.9f, 253f),
+                cp(790f, 7.4f, 33f), cp(741f, 9.8f, -157f), cp(626f, 7.4f, -302f), cp(473f, 4.9f, -409f),
+                cp(313f, 3.3f, -490f), cp(169f, 2.5f, -523f), cp(66f, 1.6f, -462f), cp(12f, 1.6f, -282f)
             )
         ),
         TrackSpec(
             id = "viaduto-tunel", name = "Spa-Francorchamps Viaduto", location = "Stavelot · Bélgica",
             theme = TrackTheme.VIADUCT, defaultWeather = WeatherType.RAIN,
             description = "Inspirado nas Ardenas belgas: grampo La Source, escalada em viaduto pela Eau Rouge, vale Pouhon e túnel veloz de Blanchimont.",
-            roadWidth = 20f, defaultLaps = 4, gripFactor = 1.0f, windX = 3.4f, windZ = -2.2f,
+            roadWidth = 28f, defaultLaps = 4, gripFactor = 1.0f, windX = 3.4f, windZ = -2.2f,
             skyTopHex = hex("#0F172A"), skyHorizonHex = hex("#F97316"), fogHex = hex("#475569"),
             groundHex = hex("#1E293B"), roadHex = hex("#252B3B"), curbPrimaryHex = hex("#06B6D4"),
             curbSecondaryHex = hex("#FACC15"), accentLightHex = hex("#38BDF8"),
             viaductZones = listOf(zone(0.14f, 0.36f)),
             tunnelZones = listOf(zone(0.70f, 0.89f)),
             controlPoints = listOf(
-                cp(0f, 3.3f, 0f), cp(0f, 3.3f, 178f), cp(-130f, 2.5f, 245f), cp(-215f, 1.6f, 110f),
-                cp(-144f, 3.3f, -62f), cp(-43f, 12.3f, -226f), cp(82f, 20.4f, -360f), cp(284f, 20.4f, -437f),
-                cp(446f, 16.3f, -350f), cp(499f, 12.3f, -206f), cp(366f, 7.4f, -82f), cp(485f, 5.8f, 82f),
-                cp(437f, 4.1f, 254f), cp(254f, 3.3f, 332f), cp(149f, 3.3f, 206f), cp(144f, 3.3f, 43f),
-                cp(115f, 3.3f, -130f), cp(9f, 3.3f, -130f)
+                cp(0f, 3.3f, 0f), cp(-124f, 3.3f, -15f), cp(-189f, 2.5f, -83f), cp(-170f, 1.6f, -232f),
+                cp(-49f, 3.3f, -446f), cp(169f, 12.3f, -675f), cp(454f, 20.4f, -848f), cp(757f, 20.4f, -909f),
+                cp(1021f, 16.3f, -834f), cp(1204f, 12.3f, -636f), cp(1282f, 7.4f, -369f), cp(1255f, 5.8f, -100f),
+                cp(1139f, 4.1f, 102f), cp(963f, 3.3f, 200f), cp(757f, 3.3f, 195f), cp(546f, 3.3f, 127f),
+                cp(344f, 3.3f, 53f), cp(160f, 3.3f, 10f)
             )
         ),
         TrackSpec(
             id = "neo-seul-cyberpunk", name = "Neo-Seul Megacidade 8", location = "Xangai Cyber-Pudong · Megacidade",
             theme = TrackTheme.CYBERPUNK, defaultWeather = WeatherType.NIGHT,
             description = "Metrópole cyberpunk inspirada em Xangai: escaladas até o topo dos arranha-céus (56m), descidas alucinantes, telões gigantes, túneis longos, drones, hologramas e looping 360°.",
-            roadWidth = 20f, defaultLaps = 4, gripFactor = 1.0f, windX = 2.2f, windZ = -2.6f,
+            roadWidth = 30f, defaultLaps = 4, gripFactor = 1.0f, windX = 2.2f, windZ = -2.6f,
             skyTopHex = hex("#040212"), skyHorizonHex = hex("#581C87"), fogHex = hex("#1B0F38"),
             groundHex = hex("#080C18"), roadHex = hex("#141928"), curbPrimaryHex = hex("#06B6D4"),
             curbSecondaryHex = hex("#EC4899"), accentLightHex = hex("#22D3EE"),
@@ -418,33 +418,33 @@ object Catalog {
             viaductZones = listOf(zone(0.355f, 0.648f)),
             loopZones = listOf(TrackLoopZone(0.695f, 0.785f, 45f, 14)),
             controlPoints = listOf(
-                cp(0f, 0f, -80f), cp(0f, 0f, 90f), cp(0f, 0f, 260f), cp(0f, 0f, 440f),
-                cp(95f, 2.5f, 615f), cp(295f, 14.0f, 675f), cp(475f, 28.0f, 565f), cp(485f, 41.0f, 375f),
-                cp(335f, 50.0f, 268f), cp(155f, 55.0f, 260f), cp(0f, 56.0f, 260f), cp(-165f, 52.0f, 260f),
-                cp(-355f, 34.0f, 280f), cp(-450f, 11.0f, 185f), cp(-450f, 1.5f, 72f), cp(-488f, 1.5f, 50f),
-                cp(-488f, 1.5f, -85f), cp(-405f, 1.2f, -230f), cp(-210f, 0.5f, -345f), cp(-20f, 0f, -335f),
-                cp(0f, 0f, -215f)
+                cp(0f, 0.0f, 0f), cp(10f, 0.0f, 263f), cp(109f, 0.0f, 542f), cp(209f, 0.0f, 792f),
+                cp(355f, 2.5f, 965f), cp(528f, 14.0f, 1024f), cp(665f, 28.0f, 968f), cp(678f, 41.0f, 835f),
+                cp(548f, 50.0f, 712f), cp(315f, 55.0f, 628f), cp(33f, 56.0f, 572f), cp(-236f, 52.0f, 524f),
+                cp(-485f, 34.0f, 468f), cp(-734f, 11.0f, 368f), cp(-751f, 1.5f, 224f), cp(-751f, 1.5f, 63f),
+                cp(-743f, 1.5f, -107f), cp(-561f, 1.2f, -256f), cp(-382f, 0.5f, -341f), cp(-209f, 0.0f, -328f),
+                cp(-16f, 0.0f, -208f)
             )
         ),
         TrackSpec(
             id = "fazenda-nordschleife", name = "Fazenda Aurora GP", location = "Interior · Circuito em 8",
             theme = TrackTheme.FARM, defaultWeather = WeatherType.CLEAR,
             description = "Inspirado em Suzuka e Nordschleife: terra batida, cascalho, grande poça de lama, salto na ponte quebrada cruzando a pista, gado, moinho, torres eólicas e pôr do sol ao norte virando noite.",
-            roadWidth = 20f, defaultLaps = 4, gripFactor = 0.90f, windX = 3.2f, windZ = -1.8f,
+            roadWidth = 28f, defaultLaps = 4, gripFactor = 0.90f, windX = 3.2f, windZ = -1.8f,
             skyTopHex = hex("#1E3A5F"), skyHorizonHex = hex("#F97316"), fogHex = hex("#FDBA74"),
             groundHex = hex("#556B2F"), roadHex = hex("#7C5332"), curbPrimaryHex = hex("#D97706"),
             curbSecondaryHex = hex("#92400E"), accentLightHex = hex("#FBBF24"),
-            viaductZones = listOf(zone(0.680f, 0.840f)),
-            gravelZones = listOf(zone(0.165f, 0.315f), zone(0.585f, 0.675f)),
+            viaductZones = listOf(zone(0.625f, 0.785f)),
+            gravelZones = listOf(zone(0.165f, 0.315f), zone(0.550f, 0.620f)),
             mudZones = listOf(zone(0.352f, 0.418f)),
-            jumpZones = listOf(zone(0.772f, 0.784f)),
+            jumpZones = listOf(zone(0.702f, 0.714f)),
             controlPoints = listOf(
-                cp(0f, 0f, 120f), cp(0f, 0f, 0f), cp(0f, 0.4f, -155f), cp(42f, 1.5f, -310f),
-                cp(175f, 3.0f, -365f), cp(275f, 2.2f, -265f), cp(390f, 1.4f, -315f), cp(495f, 2.8f, -195f),
-                cp(465f, 0.8f, -10f), cp(395f, 0.5f, 165f), cp(445f, 2.4f, 345f), cp(315f, 4.0f, 465f),
-                cp(145f, 2.8f, 430f), cp(115f, 1.5f, 265f), cp(185f, 4.5f, 105f), cp(130f, 8.8f, 12f),
-                cp(0f, 9.8f, 0f), cp(-145f, 8.2f, 0f), cp(-295f, 4.0f, 48f), cp(-340f, 1.6f, 215f),
-                cp(-225f, 0.6f, 325f), cp(-75f, 0.2f, 255f)
+                cp(-145f, 0.0f, 210f), cp(0f, 0.0f, 0f), cp(117f, 0.4f, -228f), cp(254f, 1.5f, -409f),
+                cp(415f, 3.0f, -508f), cp(585f, 2.2f, -508f), cp(736f, 1.4f, -407f), cp(840f, 2.8f, -220f),
+                cp(879f, 0.8f, 25f), cp(850f, 0.5f, 281f), cp(765f, 2.4f, 491f), cp(646f, 4.0f, 605f),
+                cp(515f, 2.8f, 603f), cp(388f, 1.5f, 503f), cp(265f, 4.5f, 345f), cp(137f, 8.8f, 171f),
+                cp(0f, 9.8f, 0f), cp(-165f, 8.2f, -165f), cp(-375f, 4.0f, -210f), cp(-530f, 1.6f, -20f),
+                cp(-495f, 0.6f, 215f), cp(-305f, 0.2f, 325f)
             )
         ),
 
@@ -453,7 +453,7 @@ object Catalog {
             id = "rio-atlantica", name = "Av. Atlântica & Niemeyer", location = "Rio de Janeiro · RJ",
             theme = TrackTheme.RIO_COAST, defaultWeather = WeatherType.CLEAR, isPointToPoint = true,
             description = "Ponto a ponto à beira-mar no Rio: Copacabana, Cristo Redentor, Pão de Açúcar, viaduto costeiro e Av. Niemeyer até São Conrado.",
-            roadWidth = 22f, defaultLaps = 1, gripFactor = 1.0f, windX = 4.2f, windZ = -2.4f,
+            roadWidth = 30f, defaultLaps = 1, gripFactor = 1.0f, windX = 4.2f, windZ = -2.4f,
             skyTopHex = hex("#0284C7"), skyHorizonHex = hex("#FDE68A"), fogHex = hex("#BAE6FD"),
             groundHex = hex("#C2B280"), roadHex = hex("#252A36"), curbPrimaryHex = hex("#FACC15"),
             curbSecondaryHex = hex("#16A34A"), accentLightHex = hex("#38BDF8"),
@@ -471,7 +471,7 @@ object Catalog {
             id = "sp-paulista-minhocao", name = "Av. Paulista & Minhocão", location = "São Paulo · SP",
             theme = TrackTheme.PAULISTA, defaultWeather = WeatherType.RAIN, isPointToPoint = true,
             description = "Largada na Av. Paulista pelo vão do MASP, descida pela Consolação, longo viaduto do Minhocão e túnel rumo à Marginal.",
-            roadWidth = 22f, defaultLaps = 1, gripFactor = 1.01f, windX = -2.0f, windZ = 2.5f,
+            roadWidth = 30f, defaultLaps = 1, gripFactor = 1.01f, windX = -2.0f, windZ = 2.5f,
             skyTopHex = hex("#0F172A"), skyHorizonHex = hex("#F97316"), fogHex = hex("#475569"),
             groundHex = hex("#1E293B"), roadHex = hex("#232834"), curbPrimaryHex = hex("#F59E0B"),
             curbSecondaryHex = hex("#F8FAFC"), accentLightHex = hex("#FACC15"),
@@ -488,24 +488,24 @@ object Catalog {
             id = "sc-serra-rastro", name = "Serra do Rio do Rastro", location = "Bom Jardim da Serra · SC",
             theme = TrackTheme.SERRA_RASTRO, defaultWeather = WeatherType.CLEAR, isPointToPoint = true,
             description = "Escalada épica na serra catarinense entre paredões de pedra, animais rurais cruzando a via, mirantes e dois viadutos sobre o vale.",
-            roadWidth = 20f, defaultLaps = 1, gripFactor = 0.96f, windX = 5.5f, windZ = 3.4f,
+            roadWidth = 28f, defaultLaps = 1, gripFactor = 0.96f, windX = 5.5f, windZ = 3.4f,
             skyTopHex = hex("#1E3A8A"), skyHorizonHex = hex("#CBD5E1"), fogHex = hex("#94A3B8"),
             groundHex = hex("#365314"), roadHex = hex("#252B36"), curbPrimaryHex = hex("#EF4444"),
             curbSecondaryHex = hex("#FACC15"), accentLightHex = hex("#FDE047"),
             viaductZones = listOf(zone(0.36f, 0.49f), zone(0.68f, 0.80f)),
             controlPoints = listOf(
-                cp(0f, 4.7f, -290f), cp(0f, 5.9f, 319f), cp(116f, 10.0f, 783f), cp(377f, 15.3f, 1102f),
-                cp(638f, 20.7f, 899f), cp(754f, 25.4f, 493f), cp(1044f, 29.5f, 319f), cp(1392f, 34.2f, 551f),
-                cp(1566f, 39.5f, 986f), cp(1392f, 44.3f, 1421f), cp(1624f, 49.0f, 1798f), cp(2059f, 53.1f, 1827f),
-                cp(2378f, 56.6f, 1479f), cp(2726f, 60.2f, 1392f), cp(3161f, 63.7f, 1653f), cp(3596f, 66.7f, 1972f),
-                cp(4089f, 67.9f, 2146f)
+                cp(0f, 4.7f, 0f), cp(87f, 5.9f, 715f), cp(258f, 10.0f, 1274f), cp(519f, 15.3f, 1538f),
+                cp(812f, 20.7f, 1462f), cp(1113f, 25.4f, 1227f), cp(1447f, 29.5f, 1128f), cp(1762f, 34.2f, 1328f),
+                cp(1966f, 39.5f, 1760f), cp(2109f, 44.3f, 2242f), cp(2368f, 49.0f, 2580f), cp(2779f, 53.1f, 2653f),
+                cp(3256f, 56.6f, 2553f), cp(3767f, 60.2f, 2532f), cp(4326f, 63.7f, 2715f), cp(4932f, 66.7f, 3013f),
+                cp(5569f, 67.9f, 3317f)
             )
         ),
         TrackSpec(
             id = "rn-ponte-navarro", name = "Via Costeira & Ponte Navarro", location = "Natal · RN",
             theme = TrackTheme.NATAL_BRIDGE, defaultWeather = WeatherType.CLEAR, isPointToPoint = true,
             description = "Racha à beira das dunas douradas e coqueiros da Via Costeira até cruzar a imponente ponte estaiada Newton Navarro.",
-            roadWidth = 22f, defaultLaps = 1, gripFactor = 1.0f, windX = 6.4f, windZ = -2.0f,
+            roadWidth = 30f, defaultLaps = 1, gripFactor = 1.0f, windX = 6.4f, windZ = -2.0f,
             skyTopHex = hex("#0369A1"), skyHorizonHex = hex("#FDE047"), fogHex = hex("#E0F2FE"),
             groundHex = hex("#D4A359"), roadHex = hex("#282E3B"), curbPrimaryHex = hex("#06B6D4"),
             curbSecondaryHex = hex("#F8FAFC"), accentLightHex = hex("#22D3EE"),
@@ -521,7 +521,7 @@ object Catalog {
             id = "df-eixao-jk", name = "Eixão Monumental & Ponte JK", location = "Brasília · DF",
             theme = TrackTheme.BRASILIA_EIXAO, defaultWeather = WeatherType.CLEAR, isPointToPoint = true,
             description = "Aceleração pura nas faixas largas do Eixão, túnel sob a Esplanada, Lago Paranoá e travessia pelos três arcos brancos da Ponte JK.",
-            roadWidth = 24f, defaultLaps = 1, gripFactor = 1.02f, windX = 3.0f, windZ = 2.2f,
+            roadWidth = 32f, defaultLaps = 1, gripFactor = 1.02f, windX = 3.0f, windZ = 2.2f,
             skyTopHex = hex("#1D4ED8"), skyHorizonHex = hex("#FB923C"), fogHex = hex("#FED7AA"),
             groundHex = hex("#9A6B3F"), roadHex = hex("#242936"), curbPrimaryHex = hex("#16A34A"),
             curbSecondaryHex = hex("#FACC15"), accentLightHex = hex("#FACC15"),

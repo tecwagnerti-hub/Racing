@@ -431,12 +431,13 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                             )
                         }
                         MenuStep.TITLE -> {
+                            val titleCar = uiState.menuShowcaseCar ?: selectedCar
                             TitleMenuOverlay(
-                                selectedCar = selectedCar,
+                                selectedCar = titleCar,
                                 cashBalance = uiState.careerRecords.cashBalance,
                                 cheatNotice = uiState.cheatNotice,
                                 focusedIndex = uiState.titleMenuFocusIndex,
-                                isCarRevealed = viewModel.isCarRevealed(selectedCar.id),
+                                isCarRevealed = if (uiState.menuShowcaseCar != null) true else viewModel.isCarRevealed(selectedCar.id),
                                 onFocusedIndexChange = { viewModel.setTitleMenuFocusIndex(it) },
                                 onOrbitShowcase = { dx, dy ->
                                     viewModel.engine.rotateShowcase(-dx * 0.008f, dy * 0.005f)

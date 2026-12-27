@@ -87,7 +87,8 @@ data class CombatRoadUiState(
     val maxSupportedMsaa: Int = 0,
     val showGraphicsModal: Boolean = false,
     val codesMenuUnlocked: Boolean = false,
-    val raceLoadingProgress: Float = 0f
+    val raceLoadingProgress: Float = 0f,
+    val menuShowcaseCar: CarSpec? = null
 )
 
 class GameViewModel(application: Application) : AndroidViewModel(application) {
@@ -374,7 +375,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         haptics.vibrationEnabled = initialAudioSettings.vibrationEnabled
         haptics.vibrationStrength = initialAudioSettings.vibrationStrength
         audio.setMusicSuspended(true)
-        syncShowcaseToSelectedCar()
+        rollRandomMenuShowcaseCar()
     }
 
     fun attachRenderer(renderer: CombatRoadRenderer) {
@@ -522,6 +523,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (step == MenuStep.SPLIT_CAR_SELECT) {
             syncShowcaseToSplitPlayers()
+        } else if (step == MenuStep.TITLE) {
+            rollRandomMenuShowcaseCar()
         } else {
             syncShowcaseToSelectedCar()
         }
@@ -530,7 +533,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun completeLoading() {
         if (_uiState.value.menuStep == MenuStep.LOADING) {
             _uiState.update { it.copy(menuStep = MenuStep.TAP_TO_START) }
-            syncShowcaseToSelectedCar()
+            showCurrentMenuShowcaseCar()
             audio.setMenuMusicTrack(_uiState.value.audioSettings.menuMusic, previewNow = true)
             audio.setMusicSuspended(false)
         }
@@ -548,7 +551,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     selectedCategory = safeCar.category
                 )
             }
-            syncShowcaseToSelectedCar()
+            showCurrentMenuShowcaseCar()
         }
     }
 
@@ -1120,13 +1123,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun startQuickRace() {
-        val st = _uiState.value
-        val safeCarId = sanitizeUnlockedCarId(st.selectedCarId, st.careerRecords)
-        val rawCar = Catalog.findCarById(safeCarId)
-        val pickedCar = Catalog.applyCarColorPalette(rawCar, st.careerRecords.selectedPalettesByCar[rawCar.id])
-        val pickedCategory = pickedCar.category
-        val circuitPool = Catalog.STANDARD_TRACKS_CATALOG.ifEmpty { Catalog.TRACKS_CATALOG }
-        val randomTrack = circuitPool.random()
+        // 100% random Quick Race: random class, random car (+ random paint), and random track (circuit or street)
+        val availableCategories = CarCategoryId.entries.filter { cat ->
+            Catalog.getCarsByCategory(cat).isNotEmpty()
+        }
+        val pickedCategory = availableCategories.randomOrNull() ?: CarCategoryId.BRAZUKA
+        val categoryCars = Catalog.getCarsByCategory(pickedCategory).ifEmpty { Catalog.CARS_CATALOG }
+        val rawCar = categoryCars.random()
+        val randomPaletteId = Catalog.getCarColorPalettes(rawCar).randomOrNull()?.id
+        val pickedCar = Catalog.applyCarColorPalette(rawCar, randomPaletteId)
+        val randomTrack = Catalog.TRACKS_CATALOG.random()
         val randomWeather = WeatherType.entries.random()
         // Weighted toward 4 laps, strictly 3..9 laps for circuits
         val randomLaps = if (randomTrack.isPointToPoint) 1 else listOf(3, 4, 4, 4, 4, 5, 6, 7, 8, 9).random()
@@ -1486,7 +1492,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 raceLoadingProgress = 0f
             )
         }
-        syncShowcaseToSelectedCar()
+        rollRandomMenuShowcaseCar()
         audio.setMenuMusicTrack(_uiState.value.audioSettings.menuMusic, previewNow = true)
         audio.setMusicSuspended(false)
     }
@@ -1608,6 +1614,25 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             delay(140L)
             audio.setMusicTheme(trackId)
             audio.setMusicSuspended(false)
+        }
+    }
+
+    private fun rollRandomMenuShowcaseCar() {
+        val prevId = _uiState.value.menuShowcaseCar?.id
+        val pool = Catalog.CARS_CATALOG.filter { it.id != prevId }.ifEmpty { Catalog.CARS_CATALOG }
+        val base = pool.random()
+        val palId = Catalog.getCarColorPalettes(base).randomOrNull()?.id
+        val showcaseCar = Catalog.applyCarColorPalette(base, palId)
+        _uiState.update { it.copy(menuShowcaseCar = showcaseCar) }
+        engine.enterMenuShowcase(showcaseCar, splitCars = null, silhouette = false)
+    }
+
+    private fun showCurrentMenuShowcaseCar() {
+        val existing = _uiState.value.menuShowcaseCar
+        if (existing != null) {
+            engine.enterMenuShowcase(existing, splitCars = null, silhouette = false)
+        } else {
+            rollRandomMenuShowcaseCar()
         }
     }
 

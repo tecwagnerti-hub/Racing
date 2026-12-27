@@ -188,4 +188,40 @@ class PhysicsAndAiRegressionTest {
         val paletteIds = palettes.map { it.id }.toSet()
         assertTrue(paletteIds.containsAll(listOf("omega-preto", "omega-branco", "omega-vermelho", "omega-prata", "omega-amarelo")))
     }
+
+    @Test
+    fun allTracksAreWideAndHaveOpenSweepingCurves() {
+        for (spec in Catalog.TRACKS_CATALOG) {
+            assertTrue("Expected wide track ${spec.id} (>= 28m), got ${spec.roadWidth}", spec.roadWidth >= 28f)
+            val built = TrackMath.buildTrackData(
+                spec.controlPoints,
+                spec.roadWidth,
+                360,
+                BuildTrackOptions(
+                    viaductZones = spec.viaductZones,
+                    tunnelZones = spec.tunnelZones,
+                    loopZones = spec.loopZones,
+                    seedKey = spec.id,
+                    isPointToPoint = spec.isPointToPoint
+                )
+            )
+            val n = built.samples.size
+            val segLen = built.totalLength / (if (spec.isPointToPoint) n - 1 else n).coerceAtLeast(1)
+            var minRadius = Float.POSITIVE_INFINITY
+            for (i in 0 until n) {
+                val s = built.samples[i]
+                if (s.inLoop) continue
+                if (spec.isPointToPoint && (i == 0 || i == n - 1)) continue
+                val k = abs(s.curvature) / segLen.coerceAtLeast(1e-3f)
+                if (k > 1e-4f) {
+                    val r = 1f / k
+                    if (r < minRadius) minRadius = r
+                }
+            }
+            assertTrue(
+                "Expected open sweeping curves on ${spec.id} (minRadius >= 50m), got $minRadius",
+                minRadius >= 50f
+            )
+        }
+    }
 }

@@ -143,8 +143,8 @@ fun ModeHubOverlay(
                     )
                     ModeCard(
                         title = "CORRIDA RÁPIDA",
-                        badge = "ARCADE",
-                        description = "Qualquer pista, clima, voltas e grid livre instantâneo.",
+                        badge = "ALEATÓRIA",
+                        description = "Classe, carro, pista, clima e voltas 100% aleatórios.",
                         icon = Icons.Filled.Flag,
                         accent = CombatColors.AmberGold,
                         tag = "hub_mode_quick",
