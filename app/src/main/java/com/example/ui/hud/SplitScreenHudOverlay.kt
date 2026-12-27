@@ -174,12 +174,14 @@ fun SplitScreenHudOverlay(
                                 else -> "DESCARGA!"
                             },
                             color = Color.White,
-                            style = MaterialTheme.typography.labelMedium,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
-                                .padding(top = 42.dp)
-                                .background(CombatColors.RoseAlert.copy(alpha = 0.88f), RoundedCornerShape(8.dp))
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                                .padding(top = 38.dp)
+                                .background(CombatColors.RoseAlert.copy(alpha = 0.42f), RoundedCornerShape(6.dp))
+                                .border(0.9.dp, CombatColors.RoseAlert.copy(alpha = 0.80f), RoundedCornerShape(6.dp))
+                                .padding(horizontal = 7.dp, vertical = 2.dp)
                         )
                     }
 

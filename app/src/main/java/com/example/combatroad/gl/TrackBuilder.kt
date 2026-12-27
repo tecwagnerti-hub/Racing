@@ -1206,8 +1206,14 @@ class TrackBuilder(private val textures: TextureManager) {
                         val capW = track.roadWidth + 4.0f
                         // Underside timber deck girders & crosshead cap beam spanning cleanly above the lower road
                         chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(capW, 1.35f, 2.2f), tx = s.x, ty = s.y - 0.85f, tz = s.z, ry = yaw), timberDark))
-                        for (gLat in floatArrayOf(-halfW * 0.72f, 0f, halfW * 0.72f)) {
-                            chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.95f, 0.95f, 18.0f), tx = s.x + s.rx * gLat, ty = s.y - 0.55f, tz = s.z + s.rz * gLat, ry = yaw), timberMid))
+                        val nearJumpVoid = spec.jumpZones.isNotEmpty() && (-3..3).any { d ->
+                            val np = ((idx + d + n) % n).toFloat() / max(1, n - 1)
+                            TrackMath.isProgressInZones(np, spec.jumpZones)
+                        }
+                        if (!nearJumpVoid) {
+                            for (gLat in floatArrayOf(-halfW * 0.72f, 0f, halfW * 0.72f)) {
+                                chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.95f, 0.95f, 16.0f), tx = s.x + s.rx * gLat, ty = s.y - 0.55f, tz = s.z + s.rz * gLat, ry = yaw), timberMid))
+                            }
                         }
                         // Only anchor vertical timber trestle legs when safely clear of the lower crossing road!
                         for (side in floatArrayOf(-1f, 1f)) {

@@ -716,19 +716,19 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                     )
                 }
 
-                // Floating LAN status banner (e.g. when a peer leaves and AI takes over)
+                // Floating LAN status banner (compact & translucent so it never obscures the view)
                 hud.lanStatusBanner?.let { banner ->
                     Text(
                         text = banner,
                         color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
-                            .padding(top = 48.dp)
-                            .background(Color(0xD80A1526), RoundedCornerShape(10.dp))
-                            .border(1.dp, Color(0xFF22D3EE).copy(alpha = 0.7f), RoundedCornerShape(10.dp))
-                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                            .padding(top = 44.dp)
+                            .background(Color(0x5A0A1526), RoundedCornerShape(8.dp))
+                            .border(0.9.dp, Color(0xFF22D3EE).copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 10.dp, vertical = 3.dp)
                     )
                 }
 

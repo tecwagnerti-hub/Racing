@@ -26,6 +26,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -453,26 +454,25 @@ fun RacingHudOverlay(
             }
         }
 
-        // 6. Race Countdown (Center only before green light)
+        // 6. Race Countdown (Pure floating outlined text — zero box obstructing the starting grid)
         if (hud.countdownLabel.isNotEmpty() && hud.phase == GamePhase.PLAYING) {
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .padding(bottom = 48.dp)
-                    .background(CombatColors.DeepSpace.copy(alpha = 0.72f), RoundedCornerShape(16.dp))
-                    .border(2.dp, CombatColors.AmberGold, RoundedCornerShape(16.dp))
-                    .padding(horizontal = 24.dp, vertical = 10.dp)
+                    .padding(bottom = 52.dp)
             ) {
-                Text(
+                OutlinedArcadeText(
                     text = hud.countdownLabel,
+                    fontSize = if (isNarrow) 46.sp else 58.sp,
                     color = if (hud.countdownLabel == "JÁ!" || hud.countdownLabel == "VALENDO!") CombatColors.EmeraldGo else CombatColors.AmberLight,
-                    style = MaterialTheme.typography.displayLarge,
-                    fontSize = if (isNarrow) 34.sp else 44.sp
+                    fontWeight = FontWeight.Black,
+                    strokeWidth = if (isNarrow) 8f else 11f,
+                    letterSpacing = 2.sp
                 )
             }
         }
 
-        // 6b. Top Gear-style Lap Countdown Banner (on green flag & every lap transition)
+        // 6b. Compact translucent Lap Banner (clean single-line ribbon, never blocks track horizon)
         if (!hud.isPointToPoint && hud.phase == GamePhase.PLAYING) {
             TopGearLapBanner(
                 lap = hud.lap,
@@ -481,23 +481,23 @@ fun RacingHudOverlay(
                 raceTime = hud.raceTime,
                 isNarrow = isNarrow,
                 topPad = when {
-                    isNarrow && rearviewEnabled -> mirrorTopPad + mirrorHeight + if (hud.policeActive && hud.policeAlertInfo != null) 66.dp else 38.dp
-                    isNarrow -> 146.dp
-                    rearviewEnabled -> 114.dp + if (hud.policeActive && hud.policeAlertInfo != null) 30.dp else 0.dp
-                    else -> 48.dp
+                    isNarrow && rearviewEnabled -> mirrorTopPad + mirrorHeight + if (hud.policeActive && hud.policeAlertInfo != null) 54.dp else 30.dp
+                    isNarrow -> 132.dp
+                    rearviewEnabled -> 102.dp + if (hud.policeActive && hud.policeAlertInfo != null) 24.dp else 0.dp
+                    else -> 38.dp
                 },
                 modifier = Modifier.align(Alignment.TopCenter)
             )
         }
 
-        // 7. Critical Driving Alerts + Iconic Blur-style Player-Only Feedback Stack (below mirror/integrity/police, max 2 strips)
+        // 7. Critical Driving Alerts + Slim Translucent Feedback Stack (compact spacing below mirror/integrity/police)
         if (hud.phase == GamePhase.PLAYING && (hud.wrongWay || hud.wrecked || hud.missileWarning != null || hud.finishCountdown > 0 || hud.combatFeed.isNotEmpty())) {
-            val policeExtra = if (hud.policeActive && hud.policeAlertInfo != null) 30.dp else 0.dp
+            val policeExtra = if (hud.policeActive && hud.policeAlertInfo != null) 24.dp else 0.dp
             val alertTopPad = when {
-                isNarrow && rearviewEnabled -> mirrorTopPad + mirrorHeight + 38.dp + policeExtra
-                isNarrow -> 146.dp + policeExtra
-                rearviewEnabled -> 112.dp + policeExtra
-                else -> 46.dp + policeExtra
+                isNarrow && rearviewEnabled -> mirrorTopPad + mirrorHeight + 30.dp + policeExtra
+                isNarrow -> 132.dp + policeExtra
+                rearviewEnabled -> 100.dp + policeExtra
+                else -> 38.dp + policeExtra
             }
             Column(
                 modifier = Modifier
@@ -505,30 +505,33 @@ fun RacingHudOverlay(
                     .statusBarsPadding()
                     .padding(top = alertTopPad, start = 12.dp, end = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(5.dp)
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 if (hud.finishCountdown > 0) {
                     if (hud.finishCountdown <= 30) {
                         AlertBannerPill(
                             text = "ENCERRANDO EM ${hud.finishCountdown}s",
-                            bg = CombatColors.CrimsonRed.copy(alpha = 0.94f),
-                            fg = Color.White
+                            bg = CombatColors.CrimsonRed.copy(alpha = 0.44f),
+                            fg = Color.White,
+                            borderColor = CombatColors.CrimsonRed.copy(alpha = 0.85f)
                         )
                     } else {
                         val mins = hud.finishCountdown / 60
                         val secs = hud.finishCountdown % 60
                         AlertBannerPill(
                             text = "FINAL EM %d:%02d".format(mins, secs),
-                            bg = CombatColors.AmberGold.copy(alpha = 0.92f),
-                            fg = CombatColors.DeepSpace
+                            bg = CombatColors.AmberGold.copy(alpha = 0.34f),
+                            fg = Color(0xFFFFF7ED),
+                            borderColor = CombatColors.AmberGold.copy(alpha = 0.78f)
                         )
                     }
                 }
                 if (hud.wrongWay) {
                     AlertBannerPill(
                         text = "SENTIDO INVERTIDO",
-                        bg = CombatColors.RoseAlert.copy(alpha = 0.90f),
-                        fg = Color.White
+                        bg = CombatColors.RoseAlert.copy(alpha = 0.42f),
+                        fg = Color.White,
+                        borderColor = CombatColors.RoseAlert.copy(alpha = 0.88f)
                     )
                 }
                 hud.missileWarning?.let { mw ->
@@ -923,23 +926,25 @@ private fun CareerMissionChip(mission: CareerMissionSnapshot) {
     else CombatColors.PurpleCareer
     Row(
         modifier = Modifier
-            .background(CombatColors.DeepSpace.copy(alpha = 0.82f), RoundedCornerShape(8.dp))
-            .border(1.dp, border.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .background(CombatColors.DeepSpace.copy(alpha = 0.42f), RoundedCornerShape(7.dp))
+            .border(0.9.dp, border.copy(alpha = 0.58f), RoundedCornerShape(7.dp))
+            .padding(horizontal = 7.dp, vertical = 2.5.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp)
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Icon(
             imageVector = if (mission.completed) Icons.Filled.CheckCircle else Icons.Filled.Flag,
             contentDescription = mission.spec.title,
             tint = border,
-            modifier = Modifier.size(13.dp)
+            modifier = Modifier.size(11.dp)
         )
         Text(
             text = mission.statusText,
             color = Color.White,
-            style = MaterialTheme.typography.labelSmall,
-            fontSize = 10.sp
+            style = MaterialTheme.typography.labelSmall.copy(
+                shadow = Shadow(color = Color(0xCC000000), offset = Offset(0f, 1f), blurRadius = 3f)
+            ),
+            fontSize = 9.5.sp
         )
     }
 }
@@ -1044,47 +1049,61 @@ private fun PolicePursuitChip(alert: PoliceAlertInfo, compact: Boolean = false) 
         modifier = Modifier
             .background(
                 Brush.horizontalGradient(
-                    listOf(Color(0xE8D97706), Color(0xE8F59E0B), Color(0xE8EA580C))
+                    listOf(Color(0x3CD97706), Color(0x52F59E0B), Color(0x36EA580C))
                 ),
-                RoundedCornerShape(12.dp)
+                RoundedCornerShape(10.dp)
             )
-            .border(1.4.dp, Color(0xFFFFF7ED).copy(alpha = 0.9f), RoundedCornerShape(12.dp))
-            .padding(horizontal = if (compact) 10.dp else 14.dp, vertical = if (compact) 3.dp else 4.dp)
+            .border(1.dp, Color(0xFFFFD8A8).copy(alpha = 0.72f), RoundedCornerShape(10.dp))
+            .padding(horizontal = if (compact) 8.dp else 10.dp, vertical = if (compact) 2.dp else 2.5.dp)
             .testTag("hud_police_pill"),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Icon(
             imageVector = Icons.Filled.LocalPolice,
             contentDescription = "Alerta Policial",
-            tint = Color.White,
-            modifier = Modifier.size(if (compact) 13.dp else 15.dp)
+            tint = Color(0xFFFFEDD5),
+            modifier = Modifier.size(if (compact) 11.dp else 12.dp)
         )
         Text(
             text = "Viatura a ${alert.distM.roundToInt()}m",
             color = Color.White,
             fontFamily = RajdhaniFamily,
             fontWeight = FontWeight.ExtraBold,
-            fontSize = if (compact) 11.sp else 13.sp,
-            maxLines = 1
+            fontSize = if (compact) 10.sp else 11.sp,
+            maxLines = 1,
+            style = TextStyle(
+                shadow = Shadow(color = Color(0xCC000000), offset = Offset(0f, 1f), blurRadius = 3.5f)
+            )
         )
     }
 }
 
 @Composable
-private fun AlertBannerPill(text: String, bg: Color, fg: Color) {
+private fun AlertBannerPill(
+    text: String,
+    bg: Color,
+    fg: Color,
+    borderColor: Color = Color.White.copy(alpha = 0.45f)
+) {
     Box(
         modifier = Modifier
-            .background(bg, RoundedCornerShape(10.dp))
-            .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-            .padding(horizontal = 12.dp, vertical = 5.dp)
+            .background(bg, RoundedCornerShape(8.dp))
+            .border(1.dp, borderColor, RoundedCornerShape(8.dp))
+            .padding(horizontal = 10.dp, vertical = 2.5.dp)
     ) {
         Text(
             text = text,
             color = fg,
-            style = MaterialTheme.typography.titleMedium,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.ExtraBold
+            style = TextStyle(
+                fontFamily = RajdhaniFamily,
+                fontWeight = FontWeight.ExtraBold,
+                fontStyle = FontStyle.Italic,
+                fontSize = 11.sp,
+                letterSpacing = 0.8.sp,
+                shadow = Shadow(color = Color(0xD9000000), offset = Offset(0f, 1.5f), blurRadius = 4f)
+            ),
+            maxLines = 1
         )
     }
 }
@@ -1198,72 +1217,80 @@ private fun TopGearLapBanner(
 
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(180)) + scaleIn(tween(220), initialScale = 0.82f),
-        exit = fadeOut(tween(340)) + scaleOut(tween(320), targetScale = 1.08f),
+        enter = fadeIn(tween(180)) + scaleIn(tween(220), initialScale = 0.90f),
+        exit = fadeOut(tween(300)) + scaleOut(tween(280), targetScale = 1.04f),
         modifier = modifier
             .statusBarsPadding()
             .padding(top = topPad)
             .testTag("top_gear_lap_banner")
     ) {
+        // Ultra-clean translucent floating ribbon — NO heavy opaque card blocking the road!
         Column(
             modifier = Modifier
-                .aaaCarbonGlassPanel(
-                    accent = accent.copy(alpha = pulse),
-                    shape = chamferShape(12f, topLeftBottomRightOnly = true),
-                    baseAlpha = 0.90f,
-                    borderWidth = if (isFinalLap) 2.2.dp else 1.5.dp,
-                    showTopAccentBar = true,
-                    showCornerTicks = true
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            Color.Transparent,
+                            Color(0x52060B14),
+                            Color(0x52060B14),
+                            Color.Transparent
+                        )
+                    )
                 )
-                .padding(horizontal = if (isNarrow) 18.dp else 28.dp, vertical = if (isNarrow) 6.dp else 8.dp),
+                .padding(horizontal = if (isNarrow) 18.dp else 28.dp, vertical = 3.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Icon(
                     imageVector = if (isFinalLap) Icons.Filled.Flag else Icons.Filled.Speed,
                     contentDescription = null,
                     tint = accent.copy(alpha = pulse),
-                    modifier = Modifier.size(if (isNarrow) 16.dp else 20.dp)
+                    modifier = Modifier.size(if (isNarrow) 13.dp else 15.dp)
+                )
+                OutlinedArcadeText(
+                    text = "VOLTA $lap/$totalLaps",
+                    fontSize = if (isNarrow) 13.sp else 16.sp,
+                    color = Color.White,
+                    fontWeight = FontWeight.Black,
+                    strokeWidth = 4.5f,
+                    letterSpacing = 1.sp
                 )
                 Text(
-                    text = "VOLTA $lap / $totalLaps",
-                    color = Color.White,
+                    text = "·",
+                    color = accent.copy(alpha = 0.85f * pulse),
                     fontFamily = OrbitronFamily,
                     fontWeight = FontWeight.Black,
-                    fontSize = if (isNarrow) 15.sp else 20.sp,
-                    letterSpacing = 1.4.sp,
-                    maxLines = 1
+                    fontSize = if (isNarrow) 11.sp else 13.sp
+                )
+                OutlinedArcadeText(
+                    text = subText,
+                    fontSize = if (isNarrow) 11.sp else 13.sp,
+                    color = if (isFinalLap) Color(0xFFFFD166) else accent.copy(alpha = pulse),
+                    fontWeight = FontWeight.ExtraBold,
+                    strokeWidth = 4f,
+                    letterSpacing = 1.1.sp
                 )
             }
-            Text(
-                text = subText,
-                color = if (isFinalLap) Color(0xFFFFD166) else accent,
-                fontFamily = RajdhaniFamily,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = if (isNarrow) 14.sp else 17.sp,
-                letterSpacing = 1.8.sp,
-                maxLines = 1
-            )
-            // Classic Top Gear visual lap progress pips
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.padding(top = 2.dp)) {
+            // Hairline visual lap progress pips
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (i in 1..totalLaps.coerceAtMost(8)) {
                     val done = i < lap
                     val current = i == lap
                     Box(
                         modifier = Modifier
-                            .width(if (isNarrow) 16.dp else 22.dp)
-                            .height(4.dp)
+                            .width(if (isNarrow) 12.dp else 16.dp)
+                            .height(2.5.dp)
                             .background(
                                 when {
                                     current -> accent.copy(alpha = pulse)
-                                    done -> CombatColors.EmeraldGo
-                                    else -> Color.White.copy(alpha = 0.22f)
+                                    done -> CombatColors.EmeraldGo.copy(alpha = 0.85f)
+                                    else -> Color.White.copy(alpha = 0.24f)
                                 },
-                                chamferShape(2f)
+                                RoundedCornerShape(2.dp)
                             )
                     )
                 }

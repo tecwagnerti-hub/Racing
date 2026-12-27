@@ -98,57 +98,57 @@ private fun paletteForTone(tone: String): BlurTonePalette = when (tone) {
     "wreck" -> BlurTonePalette(
         accent = CombatColors.AmberGold,
         accentBright = CombatColors.AmberLight,
-        bgStart = Color(0xE6261604),
-        bgEnd = Color(0xCC090B12),
-        border = CombatColors.AmberLight.copy(alpha = 0.72f),
+        bgStart = Color(0x66261604),
+        bgEnd = Color(0x1F090B12),
+        border = CombatColors.AmberLight.copy(alpha = 0.58f),
         titleColor = CombatColors.AmberLight
     )
     "taken", "rose" -> BlurTonePalette(
         accent = CombatColors.RoseAlert,
         accentBright = Color(0xFFFF8599),
-        bgStart = Color(0xEA2B0812),
-        bgEnd = Color(0xCC0A0910),
-        border = CombatColors.RoseAlert.copy(alpha = 0.78f),
+        bgStart = Color(0x682B0812),
+        bgEnd = Color(0x1E0A0910),
+        border = CombatColors.RoseAlert.copy(alpha = 0.62f),
         titleColor = Color.White
     )
     "shield" -> BlurTonePalette(
         accent = CombatColors.EmeraldGo,
         accentBright = Color(0xFF6EE7B7),
-        bgStart = Color(0xE6052119),
-        bgEnd = Color(0xCC070D14),
-        border = CombatColors.EmeraldGo.copy(alpha = 0.72f),
+        bgStart = Color(0x5E052119),
+        bgEnd = Color(0x1C070D14),
+        border = CombatColors.EmeraldGo.copy(alpha = 0.58f),
         titleColor = Color(0xFFD1FAE5)
     )
     "ice" -> BlurTonePalette(
         accent = BlurIceBlue,
         accentBright = Color(0xFFBAE6FD),
-        bgStart = Color(0xE6071F30),
-        bgEnd = Color(0xCC070C14),
-        border = BlurIceBlue.copy(alpha = 0.75f),
+        bgStart = Color(0x60071F30),
+        bgEnd = Color(0x1C070C14),
+        border = BlurIceBlue.copy(alpha = 0.60f),
         titleColor = Color(0xFFE0F2FE)
     )
     "bonus", "amber" -> BlurTonePalette(
         accent = CombatColors.AmberGold,
         accentBright = CombatColors.AmberLight,
-        bgStart = Color(0xE0211605),
-        bgEnd = Color(0xC8080C14),
-        border = CombatColors.AmberGold.copy(alpha = 0.65f),
+        bgStart = Color(0x5E211605),
+        bgEnd = Color(0x1A080C14),
+        border = CombatColors.AmberGold.copy(alpha = 0.55f),
         titleColor = Color.White
     )
     "boost", "emerald" -> BlurTonePalette(
         accent = CombatColors.EmeraldGo,
         accentBright = Color(0xFF6EE7B7),
-        bgStart = Color(0xE0062118),
-        bgEnd = Color(0xC8080C14),
-        border = CombatColors.EmeraldGo.copy(alpha = 0.65f),
+        bgStart = Color(0x5E062118),
+        bgEnd = Color(0x1A080C14),
+        border = CombatColors.EmeraldGo.copy(alpha = 0.55f),
         titleColor = Color.White
     )
     else -> BlurTonePalette(
         accent = CombatColors.CyanNeon,
         accentBright = Color(0xFF7DD3FC),
-        bgStart = Color(0xE2051929),
-        bgEnd = Color(0xC8070B14),
-        border = CombatColors.CyanNeon.copy(alpha = 0.70f),
+        bgStart = Color(0x5E051929),
+        bgEnd = Color(0x1A070B14),
+        border = CombatColors.CyanNeon.copy(alpha = 0.58f),
         titleColor = Color.White
     )
 }
@@ -306,15 +306,15 @@ private fun BlurFeedbackStrip(
 ) {
     val palette = paletteForTone(tone)
     val icon = iconForKind(iconKind, tone)
-    val outerHeight: Dp = if (compact) 28.dp else if (tone == "wreck") 39.dp else 34.dp
-    val slantPx = if (compact) 8f else 13f
+    val outerHeight: Dp = if (compact) 22.dp else if (tone == "wreck") 29.dp else 25.dp
+    val slantPx = if (compact) 6f else 10f
     val shape = remember(slantPx) { slantedShape(slantPx) }
-    val innerBadgeShape = remember { slantedShape(6f) }
+    val innerBadgeShape = remember { slantedShape(5f) }
 
     Box(
         modifier = Modifier
             .height(outerHeight)
-            .widthIn(min = if (compact) 128.dp else 188.dp, max = if (compact) 240.dp else 360.dp)
+            .widthIn(min = if (compact) 96.dp else 136.dp, max = if (compact) 210.dp else 290.dp)
             .clip(shape)
             .background(
                 Brush.horizontalGradient(
@@ -325,9 +325,9 @@ private fun BlurFeedbackStrip(
                 )
             )
             .drawBehind {
-                // Thick slanted left accent rail (Blur signature chevron stripe)
-                val s = (slantPx * (size.height / 36f)).coerceIn(4f, size.width * 0.22f)
-                val railW = if (compact) 4.dp.toPx() else 5.5.dp.toPx()
+                // Slim slanted left accent rail
+                val s = (slantPx * (size.height / 36f)).coerceIn(3f, size.width * 0.22f)
+                val railW = if (compact) 2.5.dp.toPx() else 3.5.dp.toPx()
                 val railPath = Path().apply {
                     moveTo(s, 0f)
                     lineTo(s + railW, 0f)
@@ -335,34 +335,28 @@ private fun BlurFeedbackStrip(
                     lineTo(0f, size.height)
                     close()
                 }
-                drawPath(railPath, color = palette.accent.copy(alpha = alphaScale))
+                drawPath(railPath, color = palette.accent.copy(alpha = 0.88f * alphaScale))
 
-                // Soft luminous radial wash behind icon badge
+                // Subtle soft radial halo behind icon
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            palette.accent.copy(alpha = 0.36f * alphaScale),
+                            palette.accent.copy(alpha = 0.20f * alphaScale),
                             Color.Transparent
                         ),
-                        center = Offset(s + 18.dp.toPx(), size.height * 0.5f),
-                        radius = size.height * 0.95f
+                        center = Offset(s + 12.dp.toPx(), size.height * 0.5f),
+                        radius = size.height * 0.8f
                     ),
-                    center = Offset(s + 18.dp.toPx(), size.height * 0.5f),
-                    radius = size.height * 0.95f
+                    center = Offset(s + 12.dp.toPx(), size.height * 0.5f),
+                    radius = size.height * 0.8f
                 )
 
-                // Top & bottom neon hairline bevels
+                // Hairline translucent top neon bevel
                 drawLine(
-                    color = palette.border.copy(alpha = 0.65f * alphaScale),
+                    color = palette.border.copy(alpha = 0.50f * alphaScale),
                     start = Offset(s, 0.7f),
                     end = Offset(size.width, 0.7f),
-                    strokeWidth = 1.4f
-                )
-                drawLine(
-                    color = palette.accent.copy(alpha = 0.22f * alphaScale),
-                    start = Offset(0f, size.height - 1f),
-                    end = Offset(size.width - s, size.height - 1f),
-                    strokeWidth = 1.2f
+                    strokeWidth = 1.0f
                 )
             }
     ) {
@@ -370,72 +364,86 @@ private fun BlurFeedbackStrip(
             modifier = Modifier
                 .fillMaxHeight()
                 .padding(
-                    start = if (compact) 11.dp else 16.dp,
-                    end = if (compact) 10.dp else 14.dp
+                    start = if (compact) 8.dp else 11.dp,
+                    end = if (compact) 8.dp else 10.dp
                 ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 6.dp)
         ) {
-            // Glowing icon medallion inside a slanted frame
+            // Compact glowing icon medallion
             Box(
                 modifier = Modifier
-                    .size(if (compact) 20.dp else 24.dp)
-                    .background(palette.accent.copy(alpha = 0.22f * alphaScale), innerBadgeShape)
-                    .border(1.dp, palette.accentBright.copy(alpha = 0.85f * alphaScale), innerBadgeShape),
+                    .size(if (compact) 16.dp else 18.dp)
+                    .background(palette.accent.copy(alpha = 0.16f * alphaScale), innerBadgeShape)
+                    .border(0.8.dp, palette.accentBright.copy(alpha = 0.72f * alphaScale), innerBadgeShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = title,
                     tint = palette.accentBright.copy(alpha = alphaScale),
-                    modifier = Modifier.size(if (compact) 12.dp else 15.dp)
+                    modifier = Modifier.size(if (compact) 10.dp else 12.dp)
                 )
             }
 
-            // Bold condensed italic uppercase action title (Blur signature typography)
+            // Crisp italic action title with clean dark readability shadow over transparent glass
             Text(
                 text = title.uppercase(),
                 color = palette.titleColor.copy(alpha = alphaScale),
                 fontFamily = RajdhaniFamily,
                 fontWeight = FontWeight.Bold,
                 fontStyle = FontStyle.Italic,
-                fontSize = if (compact) 12.sp else if (tone == "wreck") 16.sp else 14.sp,
-                letterSpacing = 0.9.sp,
+                fontSize = if (compact) 10.5.sp else if (tone == "wreck") 13.5.sp else 12.sp,
+                letterSpacing = 0.7.sp,
                 maxLines = 1,
                 softWrap = false,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                style = androidx.compose.ui.text.TextStyle(
+                    shadow = androidx.compose.ui.graphics.Shadow(
+                        color = Color(0xCC000000),
+                        offset = Offset(0f, 1.5f),
+                        blurRadius = 4f
+                    )
+                )
             )
 
-            // Compact counterpart driver pill (victim or attacker name only)
+            // Translucent counterpart driver pill
             if (!subject.isNullOrBlank()) {
                 Box(
                     modifier = Modifier
-                        .background(BlurDeepInk.copy(alpha = 0.72f * alphaScale), innerBadgeShape)
-                        .border(1.dp, palette.accent.copy(alpha = 0.50f * alphaScale), innerBadgeShape)
-                        .padding(horizontal = if (compact) 6.dp else 8.dp, vertical = 2.dp),
+                        .background(BlurDeepInk.copy(alpha = 0.34f * alphaScale), innerBadgeShape)
+                        .border(0.8.dp, palette.accent.copy(alpha = 0.42f * alphaScale), innerBadgeShape)
+                        .padding(horizontal = if (compact) 5.dp else 6.dp, vertical = 1.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = subject.uppercase(),
-                        color = Color.White.copy(alpha = 0.95f * alphaScale),
+                        color = Color.White.copy(alpha = 0.94f * alphaScale),
                         fontFamily = RajdhaniFamily,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = if (compact) 10.sp else 11.sp,
-                        letterSpacing = 0.6.sp,
+                        fontSize = if (compact) 9.sp else 9.5.sp,
+                        letterSpacing = 0.5.sp,
                         maxLines = 1,
                         softWrap = false,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        style = androidx.compose.ui.text.TextStyle(
+                            shadow = androidx.compose.ui.graphics.Shadow(
+                                color = Color(0xCC000000),
+                                offset = Offset(0f, 1f),
+                                blurRadius = 3f
+                            )
+                        )
                     )
                 }
             }
 
-            // Golden +FANS score badge on the right when scoring
+            // Translucent golden +FANS score badge
             if (points > 0) {
                 Box(
                     modifier = Modifier
-                        .background(Color(0xD91A1202), innerBadgeShape)
-                        .border(1.dp, CombatColors.AmberLight.copy(alpha = 0.78f * alphaScale), innerBadgeShape)
-                        .padding(horizontal = if (compact) 5.dp else 8.dp, vertical = 2.dp),
+                        .background(Color(0x521A1202), innerBadgeShape)
+                        .border(0.8.dp, CombatColors.AmberLight.copy(alpha = 0.62f * alphaScale), innerBadgeShape)
+                        .padding(horizontal = if (compact) 4.dp else 6.dp, vertical = 1.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Row(
@@ -447,18 +455,18 @@ private fun BlurFeedbackStrip(
                             color = CombatColors.AmberLight.copy(alpha = alphaScale),
                             fontFamily = OrbitronFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = if (compact) 9.sp else 10.5.sp,
+                            fontSize = if (compact) 8.sp else 9.sp,
                             maxLines = 1,
                             softWrap = false
                         )
                         if (!compact) {
                             Text(
                                 text = "FÃS",
-                                color = CombatColors.AmberGold.copy(alpha = 0.92f * alphaScale),
+                                color = CombatColors.AmberGold.copy(alpha = 0.90f * alphaScale),
                                 fontFamily = RajdhaniFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 8.5.sp,
-                                letterSpacing = 0.4.sp,
+                                fontSize = 7.5.sp,
+                                letterSpacing = 0.3.sp,
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -473,12 +481,12 @@ private fun BlurFeedbackStrip(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .height(2.dp)
+                .height(1.5.dp)
         ) {
             val activeW = size.width * lifeFraction.coerceIn(0f, 1f)
             if (activeW > 1f) {
                 drawLine(
-                    color = palette.accentBright.copy(alpha = 0.85f * alphaScale),
+                    color = palette.accentBright.copy(alpha = 0.78f * alphaScale),
                     start = Offset(0f, size.height * 0.5f),
                     end = Offset(activeW, size.height * 0.5f),
                     strokeWidth = size.height
@@ -506,35 +514,35 @@ fun BlurIncomingThreatStrip(
         ),
         label = "blur_threat_alpha"
     )
-    val shape = remember { slantedShape(11f) }
-    val innerShape = remember { slantedShape(6f) }
+    val shape = remember { slantedShape(9f) }
+    val innerShape = remember { slantedShape(5f) }
 
     Box(
         modifier = modifier
-            .height(30.dp)
+            .height(23.dp)
             .clip(shape)
             .background(
                 Brush.horizontalGradient(
                     listOf(
-                        Color(0xEE3B0712).copy(alpha = 0.85f + 0.15f * glow),
-                        Color(0xE07F1D1D).copy(alpha = 0.72f + 0.24f * glow)
+                        Color(0x663B0712).copy(alpha = 0.36f + 0.14f * glow),
+                        Color(0x407F1D1D).copy(alpha = 0.18f + 0.12f * glow)
                     )
                 )
             )
-            .border(1.4.dp, CombatColors.RoseAlert.copy(alpha = glow), shape)
-            .padding(horizontal = 14.dp)
+            .border(1.dp, CombatColors.RoseAlert.copy(alpha = 0.65f * glow), shape)
+            .padding(horizontal = 10.dp)
             .testTag("blur_incoming_threat"),
         contentAlignment = Alignment.Center
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Icon(
                 imageVector = Icons.Filled.Warning,
                 contentDescription = "Ameaça se aproximando",
                 tint = CombatColors.AmberLight.copy(alpha = glow),
-                modifier = Modifier.size(15.dp)
+                modifier = Modifier.size(12.dp)
             )
             Text(
                 text = "DESCARGA ATRÁS",
@@ -542,24 +550,31 @@ fun BlurIncomingThreatStrip(
                 fontFamily = RajdhaniFamily,
                 fontWeight = FontWeight.Bold,
                 fontStyle = FontStyle.Italic,
-                fontSize = 13.sp,
-                letterSpacing = 1.0.sp,
+                fontSize = 11.sp,
+                letterSpacing = 0.8.sp,
                 maxLines = 1,
-                softWrap = false
+                softWrap = false,
+                style = androidx.compose.ui.text.TextStyle(
+                    shadow = androidx.compose.ui.graphics.Shadow(
+                        color = Color(0xCC000000),
+                        offset = Offset(0f, 1.5f),
+                        blurRadius = 3.5f
+                    )
+                )
             )
-            Spacer(modifier = Modifier.width(2.dp))
+            Spacer(modifier = Modifier.width(1.dp))
             Box(
                 modifier = Modifier
-                    .background(BlurDeepInk.copy(alpha = 0.78f), innerShape)
-                    .border(1.dp, CombatColors.AmberLight.copy(alpha = 0.75f * glow), innerShape)
-                    .padding(horizontal = 6.dp, vertical = 1.dp)
+                    .background(BlurDeepInk.copy(alpha = 0.38f), innerShape)
+                    .border(0.8.dp, CombatColors.AmberLight.copy(alpha = 0.62f * glow), innerShape)
+                    .padding(horizontal = 5.dp, vertical = 0.5.dp)
             ) {
                 Text(
                     text = "${distanceMeters}M",
                     color = CombatColors.AmberLight,
                     fontFamily = OrbitronFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 9.5.sp,
+                    fontSize = 8.5.sp,
                     maxLines = 1,
                     softWrap = false
                 )
