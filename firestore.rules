@@ -37,6 +37,12 @@ service cloud.firestore {
              (lst.size() == 0 || (lst[0] is string && lst[0].size() <= 80));
     }
 
+    function isValidCandidateList(lst, maxLen) {
+      return lst is list &&
+             lst.size() <= maxLen &&
+             (lst.size() == 0 || (lst[0] is string && lst[0].size() <= 512));
+    }
+
     function isValidMapSize(m, maxLen) {
       return m is map && m.size() <= maxLen;
     }
@@ -211,8 +217,8 @@ service cloud.firestore {
              data.peerName is string && data.peerName.size() >= 1 && data.peerName.size() <= 30 &&
              (!('offerSdp' in data) || (data.offerSdp is string && data.offerSdp.size() <= 32768)) &&
              (!('answerSdp' in data) || (data.answerSdp is string && data.answerSdp.size() <= 32768)) &&
-             isValidBoundedStringList(data.offerCandidates, 40) &&
-             isValidBoundedStringList(data.answerCandidates, 40) &&
+             isValidCandidateList(data.offerCandidates, 40) &&
+             isValidCandidateList(data.answerCandidates, 40) &&
              data.state is string && data.state in ['offering', 'answered', 'connected', 'left'] &&
              isValidTimestamp(data.createdAt) &&
              isValidTimestamp(data.updatedAt);

@@ -1,5 +1,11 @@
 package com.example.ui.hud
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,8 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -107,11 +112,17 @@ fun RacingHudOverlay(
                     ScreenTouchZonesOverlay(
                         compact = isNarrow,
                         slots = hud.slots,
+                        activeSlot = hud.activeSlot,
+                        controlsLocked = hud.countdown > 0,
                         touchState = touchState,
                         testTagPrefix = "racing_touch_zones",
                         showBrakeControl = controlSettings.showBrakeControl,
                         showDriftControl = controlSettings.showDriftControl,
-                        onTapNormalized = onTapBlurBag
+                        showPowerUpControls = controlSettings.showPowerUpControls,
+                        onTapNormalized = onTapBlurBag,
+                        onFirePowerUp = onFirePowerUp,
+                        onCycleSlotDir = onCycleSlotDir,
+                        onCalibrateHaptic = onCalibrateHaptic
                     )
                 }
                 TouchControlMode.JOYSTICK -> {
@@ -147,12 +158,21 @@ fun RacingHudOverlay(
             }
         }
 
+        // 1a. Tactical SHUNT pulsing lock-on reticle & BOLT forward plasma crosshair
+        if (hud.phase == GamePhase.PLAYING && !hud.wrecked) {
+            CombatReticlesOverlay(
+                lockedTarget = hud.lockedTarget,
+                boltSight = hud.boltSight,
+                raceTime = hud.raceTime
+            )
+        }
+
         // 1b. Persistent non-flickering floating player markers (Blur style, LAN/Split)
         if (hud.phase == GamePhase.PLAYING && hud.playerNameplates.isNotEmpty()) {
             PlayerNameplatesOverlay(nameplates = hud.playerNameplates)
         }
 
-        // 2. Projected 3D Blur Bag Badges (Touch & Tilt) + Right-Side Power-Up Panel (Touch only)
+        // 2. Projected 3D Blur Bag Badges (Touch & Tilt — both now use swipe gestures + floating bags only)
         if ((touchMode == TouchControlMode.TOUCH || touchMode == TouchControlMode.TILT) &&
             hud.phase == GamePhase.PLAYING &&
             !isUsingGamepad &&
@@ -164,19 +184,6 @@ fun RacingHudOverlay(
                 onSelectSlot = onSelectPowerUpSlot,
                 onFireActive = { onFirePowerUp(null) }
             )
-
-            if (touchMode == TouchControlMode.TOUCH) {
-                TouchPowerUpPanel(
-                    slots = hud.slots,
-                    activeSlot = hud.activeSlot,
-                    controlsLocked = hud.countdown > 0,
-                    onCycleSlot = onCycleSlot,
-                    onFirePowerUp = onFirePowerUp,
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = 10.dp, top = 20.dp)
-                )
-            }
         }
 
         // 3. Top-Left: Top Gear Tachometer, Speed, Gear & Blindagem HP
@@ -410,11 +417,31 @@ fun RacingHudOverlay(
                         )
                         Text(
                             text = if (hud.isPointToPoint) "${hud.routeProgressPct}%" else "V ${hud.lap}/${hud.totalLaps}",
-                            color = CombatColors.CyanNeon,
+                            color = if (!hud.isPointToPoint && hud.lap >= hud.totalLaps) CombatColors.RoseAlert else CombatColors.CyanNeon,
                             fontFamily = OrbitronFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = if (isNarrow) 9.5.sp else 11.sp,
                             modifier = Modifier.padding(bottom = 3.dp),
+                            maxLines = 1
+                        )
+                    }
+                    if (!hud.isPointToPoint) {
+                        val remaining = (hud.totalLaps - hud.lap).coerceAtLeast(0)
+                        Text(
+                            text = when (remaining) {
+                                0 -> "ÚLTIMA VOLTA!"
+                                1 -> "FALTA 1 VOLTA"
+                                else -> "FALTAM $remaining VOLTAS"
+                            },
+                            color = when (remaining) {
+                                0 -> CombatColors.RoseAlert
+                                1 -> CombatColors.AmberLight
+                                else -> CombatColors.CyanNeon.copy(alpha = 0.88f)
+                            },
+                            fontFamily = OrbitronFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = if (isNarrow) 7.5.sp else 8.5.sp,
+                            letterSpacing = 0.6.sp,
                             maxLines = 1
                         )
                     }
@@ -457,6 +484,24 @@ fun RacingHudOverlay(
                     fontSize = if (isNarrow) 34.sp else 44.sp
                 )
             }
+        }
+
+        // 6b. Top Gear-style Lap Countdown Banner (on green flag & every lap transition)
+        if (!hud.isPointToPoint && hud.phase == GamePhase.PLAYING) {
+            TopGearLapBanner(
+                lap = hud.lap,
+                totalLaps = hud.totalLaps,
+                countdownActive = hud.countdown > 0,
+                raceTime = hud.raceTime,
+                isNarrow = isNarrow,
+                topPad = when {
+                    isNarrow && rearviewEnabled -> mirrorTopPad + mirrorHeight + 10.dp
+                    isNarrow -> 114.dp
+                    rearviewEnabled -> 84.dp
+                    else -> 22.dp
+                },
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
         }
 
         // 7. Critical Driving Alerts + Iconic Blur-style Player-Only Feedback Stack (below mirror, max 2 strips)
@@ -888,6 +933,124 @@ private fun BlurSpeedAndDamageVfx(
                     radius = diag
                 )
             )
+        }
+    }
+}
+
+@Composable
+private fun TopGearLapBanner(
+    lap: Int,
+    totalLaps: Int,
+    countdownActive: Boolean,
+    raceTime: Float,
+    isNarrow: Boolean,
+    topPad: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier
+) {
+    var visible by remember { mutableStateOf(false) }
+    var lastShownLap by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(lap, totalLaps, countdownActive) {
+        if (countdownActive) {
+            lastShownLap = 0
+            visible = false
+            return@LaunchedEffect
+        }
+        if (lap in 1..totalLaps && lap != lastShownLap) {
+            lastShownLap = lap
+            visible = true
+            kotlinx.coroutines.delay(if (lap == totalLaps) 3000L else 2400L)
+            visible = false
+        }
+    }
+
+    val remaining = (totalLaps - lap).coerceAtLeast(0)
+    val isFinalLap = remaining == 0
+    val isPenultimate = remaining == 1
+    val accent = when {
+        isFinalLap -> CombatColors.RoseAlert
+        isPenultimate -> CombatColors.AmberGold
+        else -> CombatColors.CyanNeon
+    }
+    val subText = when (remaining) {
+        0 -> "ÚLTIMA VOLTA!"
+        1 -> "FALTA 1 VOLTA!"
+        else -> "FALTAM $remaining VOLTAS"
+    }
+    val pulse = if (isFinalLap) (0.72f + 0.28f * sin(raceTime * 11f)) else 1f
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(180)) + scaleIn(tween(220), initialScale = 0.82f),
+        exit = fadeOut(tween(340)) + scaleOut(tween(320), targetScale = 1.08f),
+        modifier = modifier
+            .statusBarsPadding()
+            .padding(top = topPad)
+            .testTag("top_gear_lap_banner")
+    ) {
+        Column(
+            modifier = Modifier
+                .aaaCarbonGlassPanel(
+                    accent = accent.copy(alpha = pulse),
+                    shape = chamferShape(12f, topLeftBottomRightOnly = true),
+                    baseAlpha = 0.90f,
+                    borderWidth = if (isFinalLap) 2.2.dp else 1.5.dp,
+                    showTopAccentBar = true,
+                    showCornerTicks = true
+                )
+                .padding(horizontal = if (isNarrow) 18.dp else 28.dp, vertical = if (isNarrow) 6.dp else 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = if (isFinalLap) Icons.Filled.Flag else Icons.Filled.Speed,
+                    contentDescription = null,
+                    tint = accent.copy(alpha = pulse),
+                    modifier = Modifier.size(if (isNarrow) 16.dp else 20.dp)
+                )
+                Text(
+                    text = "VOLTA $lap / $totalLaps",
+                    color = Color.White,
+                    fontFamily = OrbitronFamily,
+                    fontWeight = FontWeight.Black,
+                    fontSize = if (isNarrow) 15.sp else 20.sp,
+                    letterSpacing = 1.4.sp,
+                    maxLines = 1
+                )
+            }
+            Text(
+                text = subText,
+                color = if (isFinalLap) Color(0xFFFFD166) else accent,
+                fontFamily = RajdhaniFamily,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = if (isNarrow) 14.sp else 17.sp,
+                letterSpacing = 1.8.sp,
+                maxLines = 1
+            )
+            // Classic Top Gear visual lap progress pips
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.padding(top = 2.dp)) {
+                for (i in 1..totalLaps.coerceAtMost(8)) {
+                    val done = i < lap
+                    val current = i == lap
+                    Box(
+                        modifier = Modifier
+                            .width(if (isNarrow) 16.dp else 22.dp)
+                            .height(4.dp)
+                            .background(
+                                when {
+                                    current -> accent.copy(alpha = pulse)
+                                    done -> CombatColors.EmeraldGo
+                                    else -> Color.White.copy(alpha = 0.22f)
+                                },
+                                chamferShape(2f)
+                            )
+                    )
+                }
+            }
         }
     }
 }

@@ -4424,9 +4424,9 @@ class CombatRoadEngine(
                 skyTopHex = skyTop,
                 skyHorizonHex = skyHor,
                 fogHex = fogHex,
-                fogNear = 98f,
-                fogFar = 420f,
-                fogExpDensity = 0.0017f,
+                fogNear = 260f,
+                fogFar = 980f,
+                fogExpDensity = 0.00050f,
                 sunDirX = 0.08f, sunDirY = sunY, sunDirZ = -0.96f, // Low golden sun in the NORTH (-Z)!
                 sunColorHex = sunCol,
                 sunIntensity = (1.12f - dusk * 0.50f) + lightningFlashAlpha * 1.4f,
@@ -4470,8 +4470,8 @@ class CombatRoadEngine(
             isNight && !isNeonTheme -> 0xFF101C34.toInt()
             else -> currentTrackSpec.fogHex
         }
-        val fogNear = if (isFog) 16f else if (isSand) 22f else if (isNight) 110f else 95f
-        val fogFar = if (isFog) 125f else if (isSand) 180f else 365f
+        val fogNear = if (isFog) 75f else if (isSand) 85f else if (isNight) 280f else 280f
+        val fogFar = if (isFog) 360f else if (isSand) 420f else if (isNight) 920f else 980f
         val sunInt = (if (isNight) 0.62f else if (isStorm || isRain) 0.56f else 1.0f) + lightningFlashAlpha * 1.4f
         val ambInt = (if (isNight) 0.68f else if (inTunnel) 0.68f else 0.78f) + lightningFlashAlpha * 0.9f
         val headStrength = if (inTunnel) 1.65f else if (isNight || isStorm) 1.55f else if (isRain || isFog) 0.65f else 0f
@@ -4488,7 +4488,7 @@ class CombatRoadEngine(
             fogHex = fogHex,
             fogNear = fogNear,
             fogFar = fogFar,
-            fogExpDensity = if (isFog) 0.011f else if (isSand) 0.007f else if (isNight) 0.0014f else 0.0020f,
+            fogExpDensity = if (isFog) 0.0028f else if (isSand) 0.0022f else if (isNight) 0.00045f else 0.00048f,
             sunDirX = 0.54f, sunDirY = if (isNight) 0.50f else 0.58f, sunDirZ = 0.48f,
             sunColorHex = if (isNight) 0xFFC0DCFF.toInt() else 0xFFFFF4D6.toInt(),
             sunIntensity = sunInt * (if (isNight) 1.0f else 1.12f),
@@ -4587,13 +4587,13 @@ class CombatRoadEngine(
         val camUpX = smooth.upX; val camUpY = smooth.upY; val camUpZ = smooth.upZ
 
         val spdNorm = (target.speed / 100f).coerceIn(0f, 1.25f)
-        val boostFov = if (target.boostTimer > 0f) 17f else 0f
+        val boostFov = if (target.boostTimer > 0f) 14f else 0f
         val loopFov = if (target.useBasis3D) 6f else 0f
         val targetFov = (when (mode) {
-            CameraMode.BLUR_CLOSE -> 58f + spdNorm * 16f + boostFov + loopFov
-            CameraMode.BLUR_FAR -> 63f + spdNorm * 16f + boostFov + loopFov
+            CameraMode.BLUR_CLOSE -> 56f + spdNorm * 14f + boostFov + loopFov
+            CameraMode.BLUR_FAR -> 60f + spdNorm * 14f + boostFov + loopFov
             CameraMode.BUMPER -> 74f + spdNorm * 14f + boostFov + loopFov * 0.5f
-        }).coerceIn(54f, 102f)
+        }).coerceIn(52f, 98f)
         smooth.currentFov += (targetFov - smooth.currentFov) * min(1f, (if (target.boostTimer > 0f) 10.5f else 8f) * dt)
 
         val lift = target.airHeight + target.hopY
@@ -4628,12 +4628,12 @@ class CombatRoadEngine(
             lookY = carY + camFwdY * 28f + camUpY * 1.15f
             lookZ = carZ + camFwdZ * 28f + camUpZ * 1.15f
         } else {
-            val baseBackDist = (if (mode == CameraMode.BLUR_CLOSE) 4.55f else 6.35f) + (if (target.boostTimer > 0f) 0.72f else 0f)
-            val baseHeight = (if (mode == CameraMode.BLUR_CLOSE) 1.92f else 2.68f) + orbitPitch * 3.2f
-            val backDist = if (target.useBasis3D) baseBackDist * 1.12f else baseBackDist
+            val baseBackDist = (if (mode == CameraMode.BLUR_CLOSE) 3.55f else 4.95f) + (if (target.boostTimer > 0f) 0.48f else 0f)
+            val baseHeight = (if (mode == CameraMode.BLUR_CLOSE) 1.56f else 2.15f) + orbitPitch * 3.0f
+            val backDist = if (target.useBasis3D) baseBackDist * 1.10f else baseBackDist
             val height = if (target.useBasis3D) baseHeight * 0.96f else baseHeight
-            val lookAheadDist = if (orbiting) 0f else if (target.useBasis3D) 12.5f else 13.5f
-            val lookUpLift = if (target.useBasis3D) 1.75f else 0.95f
+            val lookAheadDist = if (orbiting) 0f else if (target.useBasis3D) 11.5f else 12.2f
+            val lookUpLift = if (target.useBasis3D) 1.65f else 0.78f
             desiredX = carX - camFwdX * backDist + camUpX * height
             desiredY = carY - camFwdY * backDist + camUpY * height
             desiredZ = carZ - camFwdZ * backDist + camUpZ * height
@@ -4700,7 +4700,7 @@ class CombatRoadEngine(
         val lookZ = pz - fz * 32f + uz * 1.35f
         return buildCameraTransform(
             camX, camY, camZ, lookX, lookY, lookZ, 68f, aspect,
-            flipped180 = false, farClip = 240f, upX = ux, upY = uy, upZ = uz
+            flipped180 = false, farClip = 420f, upX = ux, upY = uy, upZ = uz
         )
     }
 
@@ -4708,7 +4708,7 @@ class CombatRoadEngine(
         px: Float, py: Float, pz: Float,
         lx: Float, ly: Float, lz: Float,
         fovDeg: Float, aspect: Float, flipped180: Boolean,
-        farClip: Float = 410f,
+        farClip: Float = 1150f,
         upX: Float = 0f, upY: Float = 1f, upZ: Float = 0f
     ): CameraTransform {
         val view = FloatArray(16)
@@ -4791,11 +4791,32 @@ class CombatRoadEngine(
             )
         }
         val target = getTargetForPlayer(p0)
-        val lockedInfo = if (target != null && p0.slots[p0.activeSlot] == PowerUpType.SHUNT) {
-            LockedTargetInfo(target.name, target.isRival, hypot(target.x - p0.x, target.z - p0.z), 0.5f, 0.35f, true)
+        val activeSlotItem = p0.slots[p0.activeSlot]
+        val lockedInfo = if (target != null && activeSlotItem == PowerUpType.SHUNT) {
+            val proj = projectWorldToMainScreen(target.x, target.y + target.airHeight + 1.05f, target.z)
+            LockedTargetInfo(
+                name = target.name,
+                isRival = target.isRival,
+                distM = hypot(target.x - p0.x, target.z - p0.z),
+                screenX = proj?.first ?: 0.5f,
+                screenY = proj?.second ?: 0.36f,
+                visible = proj != null && proj.first in 0.04f..0.96f && proj.second in 0.06f..0.90f
+            )
         } else null
-        val boltInfo = if (p0.slots[p0.activeSlot] == PowerUpType.BOLT) {
-            BoltSightInfo(0.5f, 0.44f, target != null, true)
+        val boltInfo = if (activeSlotItem == PowerUpType.BOLT) {
+            val fx = if (p0.useBasis3D) p0.fwdX else sin(p0.heading)
+            val fy = if (p0.useBasis3D) p0.fwdY else 0f
+            val fz = if (p0.useBasis3D) p0.fwdZ else cos(p0.heading)
+            val aimX = target?.x ?: (p0.x + fx * 42f)
+            val aimY = if (target != null) (target.y + target.airHeight + 0.95f) else (p0.y + p0.airHeight + fy * 42f + 1.05f)
+            val aimZ = target?.z ?: (p0.z + fz * 42f)
+            val proj = projectWorldToMainScreen(aimX, aimY, aimZ)
+            BoltSightInfo(
+                screenX = proj?.first?.coerceIn(0.08f, 0.92f) ?: 0.5f,
+                screenY = proj?.second?.coerceIn(0.14f, 0.78f) ?: 0.44f,
+                alignedTarget = target != null,
+                visible = proj != null
+            )
         } else null
 
         val odKmh = if (p0.carSpec.bodyStyle == CarBodyStyle.BEETLE) {
@@ -4878,6 +4899,18 @@ class CombatRoadEngine(
             wreckWeaponName = wreckWeaponLabel,
             wreckTimerRatio = wreckRatio
         )
+    }
+
+    private fun projectWorldToMainScreen(wx: Float, wy: Float, wz: Float): Pair<Float, Float>? {
+        if (!hasLastMainCamVp) return null
+        val m = lastMainCamVp
+        val clipX = m[0] * wx + m[4] * wy + m[8] * wz + m[12]
+        val clipY = m[1] * wx + m[5] * wy + m[9] * wz + m[13]
+        val clipW = m[3] * wx + m[7] * wy + m[11] * wz + m[15]
+        if (clipW <= 0.1f) return null
+        val ndcX = clipX / clipW
+        val ndcY = clipY / clipW
+        return (ndcX * 0.5f + 0.5f) to (0.5f - ndcY * 0.5f)
     }
 
     private fun buildPlayerNameplates(localRacer: RacerState): List<PlayerNameplateUi> {

@@ -367,7 +367,7 @@ void main() {
     float distCam = length(uCameraPos - vWorldPos);
     float linFog = smoothstep(uFogNear, max(uFogNear + 12.0, uFogFar), distCam);
     float expFog = (uFogExpDensity > 0.0001) ? (1.0 - exp(-uFogExpDensity * distCam)) : 0.0;
-    float fogFactor = clamp(max(linFog, expFog * 0.80), 0.0, 0.97);
+    float fogFactor = clamp(max(linFog, expFog * 0.55), 0.0, 0.92);
 
     if (uSilhouette > 0.5) {
         float ndvS = clamp(abs(dot(N, V)), 0.0, 1.0);

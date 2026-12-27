@@ -295,7 +295,14 @@ test("Online rooms & WebRTC peer signaling enforce auth and host/peer ownership"
       hostUid: ALICE_UID,
       peerName: "Bob",
       offerSdp: "v=0...",
-      offerCandidates: ["cand1"],
+      offerCandidates: [
+        JSON.stringify({
+          sdpMid: "0",
+          sdpMLineIndex: 0,
+          candidate:
+            "candidate:842163049 1 udp 1677729535 192.168.1.42 54321 typ srflx raddr 10.0.0.2 rport 54321 generation 0 ufrag abcd network-cost 50",
+        }),
+      ],
       answerCandidates: [],
       state: "offering",
       createdAt: past,
@@ -320,7 +327,14 @@ test("Online rooms & WebRTC peer signaling enforce auth and host/peer ownership"
       .doc(BOB_UID)
       .update({
         answerSdp: "v=0 answer",
-        answerCandidates: ["acand1"],
+        answerCandidates: [
+          JSON.stringify({
+            sdpMid: "0",
+            sdpMLineIndex: 0,
+            candidate:
+              "candidate:912345678 1 udp 2122260223 192.168.0.15 41234 typ host generation 0 ufrag efgh network-id 1 network-cost 10",
+          }),
+        ],
         state: "answered",
         updatedAt: new Date(Date.now() - 500),
       })

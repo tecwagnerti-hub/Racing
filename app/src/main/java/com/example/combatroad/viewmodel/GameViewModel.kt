@@ -527,6 +527,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             rollRandomMenuShowcaseCar()
         } else {
             syncShowcaseToSelectedCar()
+            if (step == MenuStep.LAN_LOBBY && isInternetMode()) {
+                onlineManager.refreshAvailability()
+                onlineManager.startScanning()
+            }
         }
     }
 

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.annotation.Keep
 import com.example.R
 import com.example.combatroad.firebase.OperationType
+import com.example.combatroad.firebase.firebaseUnavailableReason
 import com.example.combatroad.firebase.handleFirestoreError
 import com.example.combatroad.firebase.isFirebaseAvailable
 import com.example.combatroad.firebase.safeFirebaseAuth
@@ -65,6 +66,8 @@ class OnlineRoomSignaling(private val context: Context) {
 
     fun currentUserId(): String? = safeFirebaseAuth(context)?.currentUser?.uid?.takeIf { it.isNotBlank() }
 
+    fun unavailableReason(): String? = firebaseUnavailableReason(context)
+
     fun isReady(): Boolean = getDb() != null && currentUserId() != null
 
     fun observeOpenRooms(): Flow<List<OnlineRoomDoc>> = callbackFlow {
@@ -76,7 +79,7 @@ class OnlineRoomSignaling(private val context: Context) {
             return@callbackFlow
         }
         val query = db.collection(ROOMS_COLLECTION).whereEqualTo("status", "lobby")
-        val reg: ListenerRegistration = query.addSnapshotListener(MetadataChanges.EXCLUDE) { snap, err ->
+        val reg: ListenerRegistration = query.addSnapshotListener(MetadataChanges.INCLUDE) { snap, err ->
             if (err != null) {
                 handleFirestoreError(err, OperationType.LIST, ROOMS_COLLECTION)
                 close(err)
@@ -84,23 +87,27 @@ class OnlineRoomSignaling(private val context: Context) {
             }
             val list = snap?.documents.orEmpty().mapNotNull { doc ->
                 runCatching { parseRoom(doc) }.getOrNull()
-            }.sortedByDescending { it.updatedAt?.seconds ?: 0L }
+            }.filter { it.status == "lobby" }
+                .sortedByDescending { it.updatedAt?.seconds ?: Long.MAX_VALUE }
             trySend(list)
         }
         awaitClose { reg.remove() }
     }
 
     suspend fun findRoomByCode(code: String): Result<OnlineRoomDoc?> {
-        val db = getDb() ?: return Result.failure(IllegalStateException("Firebase indisponível"))
-        val clean = code.trim().uppercase().take(8)
+        val db = getDb() ?: return Result.failure(
+            IllegalStateException(unavailableReason() ?: "Firebase indisponível")
+        )
+        val clean = code.trim().uppercase().filter { it.isLetterOrDigit() }.take(8)
         if (clean.length < 4) return Result.success(null)
         return try {
+            // Single-field equality query avoids missing composite index errors in Firestore
             val snap = db.collection(ROOMS_COLLECTION)
-                .whereEqualTo("status", "lobby")
                 .whereEqualTo("roomCode", clean)
                 .get()
                 .await()
-            val room = snap.documents.firstOrNull()?.let { parseRoom(it) }
+            val matches = snap.documents.mapNotNull { runCatching { parseRoom(it) }.getOrNull() }
+            val room = matches.firstOrNull { it.status == "lobby" } ?: matches.firstOrNull()
             Result.success(room)
         } catch (e: CancellationException) {
             throw e
@@ -205,12 +212,23 @@ class OnlineRoomSignaling(private val context: Context) {
             "updatedAt" to FieldValue.serverTimestamp()
         )
         return try {
-            db.collection(ROOMS_COLLECTION)
+            val docRef = db.collection(ROOMS_COLLECTION)
                 .document(roomId)
                 .collection(PEERS_SUBCOLLECTION)
                 .document(peerUid)
-                .set(payload)
-                .await()
+            val existing = runCatching { docRef.get().await() }.getOrNull()
+            if (existing != null && existing.exists()) {
+                val updates = hashMapOf<String, Any>(
+                    "peerName" to peerName.trim().ifEmpty { "Piloto" }.take(30),
+                    "offerSdp" to offerSdp.take(32768),
+                    "offerCandidates" to offerCandidates.take(40),
+                    "state" to "offering",
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+                docRef.update(updates).await()
+            } else {
+                docRef.set(payload).await()
+            }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e

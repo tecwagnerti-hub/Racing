@@ -531,15 +531,15 @@ class CombatRoadRenderer(
         )
 
         val baseDrawDist = when {
-            isMirrorPass -> 215f
-            engine.currentWeather == WeatherType.FOG -> 165f
-            engine.currentWeather == WeatherType.SANDSTORM || engine.currentWeather == WeatherType.STORM -> 240f
-            engine.currentTrackSpec.theme == TrackTheme.CYBERPUNK -> 950f
-            engine.currentTrackSpec.theme == TrackTheme.FARM -> 780f
-            engine.currentTrackSpec.theme == TrackTheme.NEON -> 620f
-            else -> 420f
+            isMirrorPass -> 320f
+            engine.currentWeather == WeatherType.FOG -> 340f
+            engine.currentWeather == WeatherType.SANDSTORM || engine.currentWeather == WeatherType.STORM -> 420f
+            engine.currentTrackSpec.theme == TrackTheme.CYBERPUNK -> 1080f
+            engine.currentTrackSpec.theme == TrackTheme.FARM -> 980f
+            engine.currentTrackSpec.theme == TrackTheme.NEON -> 840f
+            else -> 760f
         }
-        val maxDrawDist = (baseDrawDist * quality.drawDistScale).coerceIn(115f, 1180f)
+        val maxDrawDist = (baseDrawDist * quality.drawDistScale).coerceIn(220f, 1200f)
 
         trackMeshes?.let { tm ->
             trackBuilder.drawTrack(
@@ -651,9 +651,6 @@ class CombatRoadRenderer(
         if (!isMirrorPass && activePlayer != null && engine.phase == GamePhase.PLAYING && puv != null) {
             val target = engine.getTargetForPlayer(activePlayer)
             val activeSlotType = activePlayer.slots[activePlayer.activeSlot]
-            if (target != null && activeSlotType == PowerUpType.SHUNT) {
-                puv.drawTargetReticle(litShader, target, cam.viewProjMatrix, engine.raceTime)
-            }
             if (activeSlotType == PowerUpType.BOLT) {
                 puv.drawBoltGuideBeam(
                     activePlayer, target, cam.viewProjMatrix, unlitShader,

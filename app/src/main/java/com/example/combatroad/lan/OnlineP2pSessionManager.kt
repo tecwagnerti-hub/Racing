@@ -85,11 +85,16 @@ class OnlineP2pSessionManager(
     )
 
     fun refreshAvailability() {
+        val reason = signaling.unavailableReason()
         val signedIn = signaling.isReady()
         _state.update {
             it.copy(
-                requiresGoogleSignIn = !signedIn,
-                errorMessage = if (!signedIn) "Entre com sua Conta Google para jogar pela Internet." else null
+                requiresGoogleSignIn = reason == null && !signedIn,
+                errorMessage = when {
+                    reason != null -> reason
+                    !signedIn -> "Entre com sua Conta Google para jogar pela Internet."
+                    else -> null
+                }
             )
         }
     }
@@ -112,9 +117,9 @@ class OnlineP2pSessionManager(
                     }
                 }
                 .collect { docs ->
-                    val myUid = signaling.currentUserId()
+                    val currentRoomId = _state.value.roomId
                     val rooms = docs
-                        .filter { it.hostUid != myUid }
+                        .filter { it.roomId != currentRoomId }
                         .map { d ->
                             LanDiscoveredRoom(
                                 roomId = d.roomId,
@@ -190,6 +195,7 @@ class OnlineP2pSessionManager(
                 players = listOf(hostSlot),
                 config = cfg,
                 errorMessage = null,
+                statusMessage = "Publicando sala online...",
                 requiresGoogleSignIn = false,
                 pingMs = -1
             )
@@ -206,15 +212,22 @@ class OnlineP2pSessionManager(
                 hasPassword = hasPass
             )
             if (res.isFailure) {
+                val detail = res.exceptionOrNull()?.localizedMessage?.take(120)
                 _state.update {
                     it.copy(
                         role = LanRole.NONE,
                         phase = LanPhase.BROWSER,
-                        errorMessage = "Não foi possível publicar sala online. Verifique conexão."
+                        statusMessage = null,
+                        errorMessage = if (!detail.isNullOrBlank()) {
+                            "Erro ao publicar sala online: $detail"
+                        } else {
+                            "Não foi possível publicar sala online. Verifique conexão."
+                        }
                     )
                 }
                 return@launch
             }
+            _state.update { it.copy(statusMessage = null) }
             listenForIncomingPeers(roomId, uid)
             startPingLoop()
         }
@@ -262,13 +275,44 @@ class OnlineP2pSessionManager(
             refreshAvailability()
             return
         }
+        val clean = code.trim().uppercase().filter { it.isLetterOrDigit() }
+        if (clean.length < 4) {
+            _state.update { it.copy(errorMessage = "Digite o código completo de 4 dígitos.") }
+            return
+        }
+        _state.update { it.copy(errorMessage = null, statusMessage = "Buscando sala $clean...") }
         scope.launch {
-            val res = signaling.findRoomByCode(code)
-            val room = res.getOrNull()
-            if (room == null) {
-                _state.update { it.copy(errorMessage = "Sala online com código '${code.uppercase()}' não encontrada.") }
+            val res = signaling.findRoomByCode(clean)
+            if (res.isFailure) {
+                val detail = res.exceptionOrNull()?.localizedMessage?.take(120)
+                _state.update {
+                    it.copy(
+                        statusMessage = null,
+                        errorMessage = "Erro ao buscar sala '$clean': ${detail ?: "verifique sua conexão."}"
+                    )
+                }
                 return@launch
             }
+            val room = res.getOrNull()
+            if (room == null) {
+                _state.update {
+                    it.copy(
+                        statusMessage = null,
+                        errorMessage = "Sala online com código '$clean' não encontrada."
+                    )
+                }
+                return@launch
+            }
+            if (room.status != "lobby") {
+                _state.update {
+                    it.copy(
+                        statusMessage = null,
+                        errorMessage = "A sala '$clean' já está em corrida ou foi encerrada."
+                    )
+                }
+                return@launch
+            }
+            _state.update { it.copy(statusMessage = null) }
             joinRoom(room.roomId, room.hostUid, room.roomName, playerName, password, carId, paletteId)
         }
     }
@@ -287,6 +331,15 @@ class OnlineP2pSessionManager(
             return
         }
         val myUid = signaling.currentUserId() ?: return
+        if (hostUid == myUid) {
+            _state.update {
+                it.copy(
+                    statusMessage = null,
+                    errorMessage = "Esta sala foi criada com a mesma Conta Google deste aparelho. Use outra conta no segundo celular."
+                )
+            }
+            return
+        }
         stopAll()
         LanSecurity.savePlayerName(context, playerName)
         clientHostUid = hostUid
