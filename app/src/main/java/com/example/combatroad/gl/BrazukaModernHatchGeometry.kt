@@ -10,8 +10,6 @@ import kotlin.math.*
  *   matte-black corner bumpers, almond headlights, high corner taillights.
  * - PALIO_BR (1997 Fiat Palio 1.0 Fiasa): Giugiaro rounded-wedge hatch, wide slender Fiat grille,
  *   big trapezoidal headlamps, tall vertical curved taillights flanking the rear glass.
- * - KA_BARATINHA (1998 Ford Ka "Baratinha" 1.0): iconic New Edge egg/bubble shape, wide dark plastic
- *   bumpers flowing into flared arches, smiling oval Ford grille, round frog-eye lamps, tiny rear.
  * - CELTA_BR (2001 Chevrolet Celta 1.0 VHC): authentic stock G1 compact (distinct from tuned GOL99).
  */
 object BrazukaModernHatchGeometry {
@@ -39,7 +37,10 @@ object BrazukaModernHatchGeometry {
         return when (spec.bodyStyle) {
             CarBodyStyle.CORSA_WIND -> buildCorsaWind(spec, c, extraDecals)
             CarBodyStyle.PALIO_BR -> buildPalioG1(spec, c, extraDecals)
-            CarBodyStyle.KA_BARATINHA -> buildFordKa(spec, c, extraDecals)
+            CarBodyStyle.KA_BARATINHA -> FordKaGeometry.assembleFordKa(
+                spec, bodyParts, trimParts, headParts, tailParts, chromeParts, amberParts,
+                extraDecals, mutableListOf(), glassParts, clearLensParts
+            )
             else -> buildCeltaStock(spec, c, extraDecals)
         }
     }
@@ -258,113 +259,6 @@ object BrazukaModernHatchGeometry {
         return CarBlueprint(
             CarBodyStyle.PALIO_BR, WheelStyle.RACING_ALLOY,
             wheelR, 0.26f, trackX, frontAz, rearAz, roofY = roofY + 0.02f, hoodY = 0.91f, lengthZ = 3.92f
-        )
-    }
-
-    // -----------------------------------------------------------------------------------------
-    // 1998 FORD KA "BARATINHA" 1.0 — iconic New Edge egg/bubble shape w/ giant plastic bumpers
-    // -----------------------------------------------------------------------------------------
-    private fun buildFordKa(
-        spec: CarSpec, c: CarMeshCollector, extraDecals: MutableList<Pair<Int, MeshData>>
-    ): CarBlueprint {
-        val p = spec.primaryHex
-        val plastic = 0xFF282E3A.toInt() // unmistakable dark grey textured New Edge plastic
-        val dark = 0xFF141820.toInt()
-        val chrome = 0xFFDCE4EE.toInt()
-        val fordBlue = 0xFF1D4ED8.toInt()
-
-        val hl = 1.72f; val halfW = 0.86f; val wheelR = 0.33f
-        val frontAz = 1.18f; val rearAz = -1.16f; val trackX = 0.87f
-        val roofY = 1.42f
-
-        BrazukaShared.addUnderbodyAndLiners(
-            c, bodyWidth = 1.42f, yBottom = 0.23f,
-            zRear = -hl + 0.06f, yRearTop = 0.86f, zRearTop = -1.44f,
-            yBeltMid = 0.88f, zCowl = 0.72f, yCowlTop = 0.88f,
-            zFront = hl - 0.06f, yFrontTop = 0.62f, topTaperX = 0.16f,
-            frontAz = frontAz, rearAz = rearAz, wheelR = wheelR, trackX = trackX
-        )
-
-        // Ultra-short steeply rounded bubbly Ka hood
-        c.addBody(
-            BrazukaShared.buildSculptedHood(
-                zCowl = 0.72f, yCowl = 0.88f, hwCowl = 0.79f,
-                zFront = 1.70f, yFront = 0.62f, hwFront = 0.65f,
-                crownY = 0.056f, noseDropY = 0.08f, wrapZ = 0.14f, creaseAtEdge = false
-            ), p
-        )
-        // Egg-profile bubbly flanks with ultra-wide matte grey plastic corner flares!
-        for (side in floatArrayOf(-1f, 1f)) {
-            c.addBody(
-                BrazukaShared.buildChamferedFlank(
-                    side = side, zFront = 1.70f, zRear = -1.68f,
-                    frontAz = frontAz, rearAz = rearAz, wheelR = wheelR, archClearance = 0.056f,
-                    halfW = halfW, yRocker = 0.23f, yBeltRear = 0.90f, yBeltMid = 0.88f, yBeltFront = 0.86f,
-                    yNoseTop = 0.60f, zCowl = 0.72f, bulge = 0.064f, noseTaper = 0.16f, tailTaper = 0.14f,
-                    creaseRatio = 0.56f, creaseRow = -1
-                ), p
-            )
-            // Signature Ford Ka thick dark grey plastic wheel arches uniting bumpers
-            c.addBody(BrazukaShared.buildArchLip(side, frontAz, wheelR, 0.050f, halfW - 0.01f, 0.068f), plastic)
-            c.addBody(BrazukaShared.buildArchLip(side, rearAz, wheelR, 0.050f, halfW - 0.01f, 0.068f), plastic)
-            c.addTrim(MeshBuilder.createBox(0.08f, 0.09f, 1.38f), plastic, tx = side * (halfW - 0.01f), ty = 0.25f, tz = 0f)
-        }
-        BrazukaShared.addMirrorsAndDoors(c, halfW + 0.01f, plastic, dark, dark, yMirror = 0.91f, zMirror = 0.54f)
-        BrazukaShared.addWipers(c, 0.90f, 0.71f)
-
-        // Iconic egg dome cabin!
-        CabinBuilder.assembleCabin(
-            CabinSpec(
-                zFrontBot = 0.74f, yFrontBot = 0.88f, wFrontBot = 0.77f,
-                zFrontTop = 0.12f, yFrontTop = roofY - 0.02f, wFrontTop = 0.61f,
-                zRearBot = -1.58f, yRearBot = 0.92f, wRearBot = 0.72f,
-                zRearTop = -1.16f, yRearTop = roofY - 0.04f, wRearTop = 0.58f,
-                midRoofZ = -0.52f, midRoofY = roofY + 0.03f, midRoofW = 0.62f,
-                midBeltZ = -0.42f, midBeltY = 0.90f, midBeltW = 0.80f,
-                roofCrownY = 0.055f, windshieldCrownZ = 0.065f, rearGlassCrownZ = 0.052f,
-                aPillarWidthZ = 0.046f, bPillarZ = -0.28f, bPillarWidthZ = 0.055f,
-                cPillarBotWidthZ = 0.18f, cPillarTopWidthZ = 0.12f,
-                roofColor = p, pillarColor = p, bPillarColor = dark, trimColor = dark
-            ), c
-        )
-        // Steep curved hatch tail
-        val xs = floatArrayOf(-0.74f, -0.44f, 0f, 0.44f, 0.74f)
-        c.addBody(
-            MeshBuilder.createSmoothGrid(
-                listOf(
-                    xs.map { x -> floatArrayOf(x, 0.36f, -1.68f + x * x * 0.20f) },
-                    xs.map { x -> floatArrayOf(x * 0.96f, 0.66f, -1.72f + x * x * 0.20f) },
-                    xs.map { x -> floatArrayOf(x * 0.92f, 0.92f, -1.58f + x * x * 0.18f) }
-                ), outX = 0f, outY = 0.18f, outZ = -1f
-            ), p
-        )
-        // Giant bulbous New Edge matte-grey corner bumpers
-        BrazukaShared.addWraparoundBumper(c, plastic, halfW - 0.02f, 1.72f, 0.39f, 0.30f, 0.24f, 0.24f, isFront = true, cornerReturnLen = 0.56f)
-        BrazukaShared.addWraparoundBumper(c, plastic, halfW - 0.02f, -1.70f, 0.40f, 0.28f, 0.22f, 0.22f, isFront = false, cornerReturnLen = 0.54f)
-
-        // Cheeky smiling Ford oval grille + blue Ford emblem
-        c.addTrim(MeshBuilder.createCapsule(0.068f, 0.46f), dark, ty = 0.51f, tz = 1.78f, rz = PI.toFloat() * 0.5f)
-        c.addChrome(MeshBuilder.createSphere(0.065f, 12, 8), chrome, ty = 0.60f, tz = 1.74f, sx = 1.45f, sy = 0.65f, sz = 0.38f)
-        c.addBody(MeshBuilder.createSphere(0.056f, 12, 8), fordBlue, ty = 0.60f, tz = 1.75f, sx = 1.40f, sy = 0.58f, sz = 0.38f)
-
-        // Iconic Ford Ka giant rounded teardrop frog-eye headlamps + cute high rear teardrop lamps
-        for (side in floatArrayOf(-1f, 1f)) {
-            val yaw = side * 0.28f
-            c.addTrim(MeshBuilder.createSphere(0.145f, 12, 10), dark, tx = side * 0.52f, ty = 0.61f, tz = 1.62f, sx = 1.25f, sy = 0.85f, sz = 0.55f, ry = yaw)
-            c.addHead(MeshBuilder.createSphere(0.115f, 12, 10), 0xFFFFF8DC.toInt(), tx = side * 0.52f, ty = 0.61f, tz = 1.66f, sx = 1.15f, sy = 0.78f, sz = 0.40f, ry = yaw)
-            c.addAmber(MeshBuilder.createSphere(0.044f, 8, 8), 0xFFF59E0B.toInt(), tx = side * 0.63f, ty = 0.56f, tz = 1.60f, ry = yaw)
-            c.addClearLens(MeshBuilder.createSphere(0.135f, 12, 10), tx = side * 0.52f, ty = 0.61f, tz = 1.69f, sx = 1.20f, sy = 0.82f, sz = 0.28f, ry = yaw)
-
-            // High teardrop taillights nestled into the rear pillars
-            c.addTrim(MeshBuilder.createSphere(0.13f, 10, 10), 0xFF3F0D12.toInt(), tx = side * 0.64f, ty = 0.90f, tz = -1.60f, sx = 0.88f, sy = 1.48f, sz = 0.48f, ry = -side * 0.24f)
-            c.addTail(MeshBuilder.createSphere(0.105f, 10, 10), 0xFFEF4444.toInt(), tx = side * 0.64f, ty = 0.90f, tz = -1.64f, sx = 0.80f, sy = 1.32f, sz = 0.38f, ry = -side * 0.24f)
-        }
-        BrazukaShared.addExhaust(c, -0.38f, 0.24f, -1.78f, 0.036f)
-        BrazukaShared.addPlates(c, extraDecals, 1.83f, 0.36f, -1.80f, 0.42f)
-
-        return CarBlueprint(
-            CarBodyStyle.KA_BARATINHA, WheelStyle.TE37_CONCAVE_BRONZE,
-            wheelR, 0.25f, trackX, frontAz, rearAz, roofY = roofY + 0.04f, hoodY = 0.88f, lengthZ = 3.58f
         )
     }
 

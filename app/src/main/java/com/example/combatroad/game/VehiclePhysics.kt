@@ -9,7 +9,8 @@ data class EnvironmentForces(
     val windZ: Float = 0f,
     val inDraft: Boolean = false,
     val trackGripMult: Float = 1f,
-    val weatherGripMult: Float = 1f
+    val weatherGripMult: Float = 1f,
+    val terrainSpeedMult: Float = 1f
 )
 
 data class StyleHandlingProfile(
@@ -1234,7 +1235,8 @@ object VehiclePhysics {
         }
         val beetleBonusKmh = if (isBeetle) computeBeetleOverdriveBonusKmh(racer.cleanRunTime) else 0
         val beetleBonusUnits = beetleBonusKmh / SPEED_UNITS_TO_KMH
-        val effectiveMaxSpeed = metrics.maxSpeedUnits + beetleBonusUnits
+        val terrainSpdMult = env.terrainSpeedMult.coerceIn(0.95f, 1.0f)
+        val effectiveMaxSpeed = (metrics.maxSpeedUnits + beetleBonusUnits) * terrainSpdMult
         val effectiveAbsRatio = abs(forwardSpeed) / effectiveMaxSpeed
         if (beetleBonusKmh > 0 && racer.gear == gearCount) {
             val odTargetRpm = (0.72f + effectiveAbsRatio * 0.24f).coerceIn(0.58f, 0.97f)
@@ -1270,7 +1272,8 @@ object VehiclePhysics {
         val beetleAeroMult = if (beetleBonusUnits > 0f) {
             max(0.36f, (refCruiseUnits / (refCruiseUnits + beetleBonusUnits)).pow(2.02f))
         } else 1.0f
-        val aeroDrag = metrics.dragFactor * airSpeed * abs(airSpeed) * draftDragMult * boostAeroMult * beetleAeroMult
+        val terrainDragMult = 1f / (terrainSpdMult * terrainSpdMult)
+        val aeroDrag = metrics.dragFactor * terrainDragMult * airSpeed * abs(airSpeed) * draftDragMult * boostAeroMult * beetleAeroMult
         val rollingDrag = forwardSpeed * (0.014f * surfaceRollMult * (if (isStunned) 2.1f else 1.0f))
         val grade = racer.slopeGrade
         val slopeGravity = if (grade > 0f) grade * 7.5f else grade * 11.5f

@@ -224,7 +224,8 @@ object StreetClassicGeometry {
             CarBodyStyle.TOURING, CarBodyStyle.SEDAN_BR -> WheelStyle.MULTI_SPOKE_EURO
             CarBodyStyle.HATCH_BR -> WheelStyle.TWIN_5_MACHINED
             CarBodyStyle.PEUGEOT_206, CarBodyStyle.CLIO_BR -> WheelStyle.OZ_RALLY_WHITE
-            CarBodyStyle.CELTA_BR, CarBodyStyle.KA_BARATINHA -> WheelStyle.TE37_CONCAVE_BRONZE
+            CarBodyStyle.CELTA_BR -> WheelStyle.TE37_CONCAVE_BRONZE
+            CarBodyStyle.KA_BARATINHA -> WheelStyle.FORGED_SPOKE
             CarBodyStyle.PUNTO_BR, CarBodyStyle.FIESTA_CHORAO -> WheelStyle.AERO_TURBINE_SPORT
             CarBodyStyle.FIAT147, CarBodyStyle.PREMIO_BR -> WheelStyle.TURBO_UNO_ALLOY
             CarBodyStyle.CORCEL, CarBodyStyle.BRASILIA -> WheelStyle.MUSCLE_5SPOKE

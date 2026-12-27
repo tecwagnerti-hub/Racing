@@ -930,6 +930,7 @@ data class RacerState(
     var aiFilteredAvoid: Float = 0f,
     var aiCommittedPassSide: Int = 0,
     var aiPassCommitTimer: Float = 0f,
+    var terrainSlowLoss: Float = 0f,
     val bagScreenSlots: Array<BagSlotScreenAnchor> = Array(3) { BagSlotScreenAnchor() }
 )
 

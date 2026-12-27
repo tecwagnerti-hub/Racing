@@ -2377,7 +2377,6 @@ private fun CodesOptionsPane(
 @Composable
 private fun UpdatesOptionsPane() {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val updateState by GitHubUpdater.state.collectAsStateWithLifecycle()
     val isBusy = updateState is UpdateState.Checking || updateState is UpdateState.Downloading
 
@@ -2389,7 +2388,7 @@ private fun UpdatesOptionsPane() {
     ) {
         PaneHeader(
             title = "ATUALIZAÇÕES",
-            subtitle = "Busca e baixa automaticamente novas versões do GitHub (tecwagnerti-hub/Racing)"
+            subtitle = "Verifica automaticamente ao abrir o jogo e baixa/instala pelo próprio app (tecwagnerti-hub/Racing)"
         )
 
         Row(
@@ -2410,15 +2409,15 @@ private fun UpdatesOptionsPane() {
                     letterSpacing = 1.2.sp
                 )
                 Text(
-                    text = GitHubUpdater.currentVersionLabel,
+                    text = GitHubUpdater.getInstalledBuildLabel(context),
                     color = Color.White,
                     fontFamily = RajdhaniFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp
+                    fontSize = 17.sp
                 )
             }
             Text(
-                text = "AUTO-DOWNLOAD ON",
+                text = "CHECK AUTO ON",
                 color = CombatColors.EmeraldGo,
                 fontFamily = OrbitronFamily,
                 fontWeight = FontWeight.SemiBold,
@@ -2467,7 +2466,7 @@ private fun UpdatesOptionsPane() {
                             strokeWidth = 2.dp
                         )
                         Text(
-                            text = "Verificando nova versão no GitHub...",
+                            text = "Pesquisando nova versão no GitHub...",
                             color = Color.White,
                             fontFamily = InterFamily,
                             fontSize = 12.sp
@@ -2492,9 +2491,98 @@ private fun UpdatesOptionsPane() {
                             fontSize = 12.sp
                         )
                     }
+                    s.latestRelease?.let { latest ->
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                        Text(
+                            text = "Última release no GitHub: ${latest.releaseName} (${latest.versionTag})",
+                            color = CombatColors.SlateMuted,
+                            fontFamily = InterFamily,
+                            fontSize = 11.sp
+                        )
+                        if (latest.apkDownloadUrl != null) {
+                            OutlinedButton(
+                                onClick = { GitHubUpdater.startDownloadAndInstall(context, latest) },
+                                shape = RoundedCornerShape(8.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, CombatColors.AmberGold.copy(alpha = 0.55f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("options_update_redownload_button")
+                            ) {
+                                Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = CombatColors.AmberGold, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "BAIXAR E INSTALAR ESTA BUILD",
+                                    color = CombatColors.AmberGold,
+                                    fontFamily = RajdhaniFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp
+                                )
+                            }
+                        }
+                    }
+                }
+                is UpdateState.Available -> {
+                    val hasApk = s.release.apkDownloadUrl != null
+                    Text(
+                        text = "ATUALIZAÇÃO DISPONÍVEL: ${s.release.releaseName}",
+                        color = CombatColors.AmberGold,
+                        fontFamily = OrbitronFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 10.5.sp
+                    )
+                    Text(
+                        text = "Tag: ${s.release.versionTag}",
+                        color = CombatColors.CyanNeon,
+                        fontFamily = InterFamily,
+                        fontSize = 11.sp
+                    )
+                    if (s.release.notes.isNotBlank()) {
+                        Text(
+                            text = s.release.notes,
+                            color = Color.White.copy(alpha = 0.85f),
+                            fontFamily = InterFamily,
+                            fontSize = 11.5.sp,
+                            maxLines = 6,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Button(
+                        onClick = {
+                            if (hasApk) {
+                                GitHubUpdater.startDownloadAndInstall(context, s.release)
+                            } else {
+                                GitHubUpdater.openReleaseInBrowser(context, s.release.htmlUrl)
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CombatColors.AmberGold,
+                            contentColor = Color(0xFF06080C)
+                        ),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("options_update_download_button")
+                    ) {
+                        Icon(
+                            imageVector = if (hasApk) Icons.Filled.Download else Icons.Filled.OpenInNew,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (hasApk) "BAIXAR E ATUALIZAR" else "ABRIR NO GITHUB",
+                            fontFamily = RajdhaniFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
+                    }
                 }
                 is UpdateState.Downloading -> {
                     val pct = (s.progress * 100f).roundToInt().coerceIn(0, 100)
+                    val dlMb = s.downloadedBytes / (1024f * 1024f)
+                    val totMb = if (s.totalBytes > 0L) s.totalBytes / (1024f * 1024f) else -1f
                     Text(
                         text = "Baixando ${s.release.releaseName} ($pct%)...",
                         color = Color.White,
@@ -2512,7 +2600,8 @@ private fun UpdatesOptionsPane() {
                         trackColor = Color.White.copy(alpha = 0.14f)
                     )
                     Text(
-                        text = "Download seguro via HTTPS com verificação de integridade.",
+                        text = if (totMb > 0f) "%.1f MB de %.1f MB · Abrirá o instalador ao concluir".format(dlMb, totMb)
+                        else "%.1f MB baixados · Abrirá o instalador ao concluir".format(dlMb),
                         color = CombatColors.SlateMuted,
                         fontFamily = InterFamily,
                         fontSize = 11.sp
@@ -2526,19 +2615,9 @@ private fun UpdatesOptionsPane() {
                         fontWeight = FontWeight.Bold,
                         fontSize = 10.5.sp
                     )
-                    if (s.release.notes.isNotBlank()) {
-                        Text(
-                            text = s.release.notes,
-                            color = Color.White.copy(alpha = 0.85f),
-                            fontFamily = InterFamily,
-                            fontSize = 11.5.sp,
-                            maxLines = 6,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
                     if (GitHubUpdater.needsInstallPermission(context)) {
                         Text(
-                            text = "O Android pedirá permissão para instalar atualizações deste app na primeira vez.",
+                            text = "O Android pedirá permissão para instalar atualizações deste app. Ao retornar, o instalador abre sozinho.",
                             color = CombatColors.AmberLight,
                             fontFamily = InterFamily,
                             fontSize = 11.sp
@@ -2567,42 +2646,6 @@ private fun UpdatesOptionsPane() {
                         )
                     }
                 }
-                is UpdateState.Available -> {
-                    Text(
-                        text = "NOVA VERSÃO DISPONÍVEL: ${s.release.releaseName}",
-                        color = CombatColors.AmberGold,
-                        fontFamily = OrbitronFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 10.5.sp
-                    )
-                    Text(
-                        text = "Nenhum arquivo APK anexado automaticamente nessa release.",
-                        color = CombatColors.SlateMuted,
-                        fontFamily = InterFamily,
-                        fontSize = 11.5.sp
-                    )
-                    Button(
-                        onClick = { GitHubUpdater.openReleaseInBrowser(context, s.release.htmlUrl) },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = CombatColors.AmberGold,
-                            contentColor = Color(0xFF06080C)
-                        ),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("options_update_open_github_button")
-                    ) {
-                        Icon(Icons.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "ABRIR NO GITHUB",
-                            fontFamily = RajdhaniFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
-                        )
-                    }
-                }
                 is UpdateState.Error -> {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -2621,6 +2664,21 @@ private fun UpdatesOptionsPane() {
                             fontSize = 12.sp
                         )
                     }
+                    s.release?.let { retryRel ->
+                        Button(
+                            onClick = { GitHubUpdater.startDownloadAndInstall(context, retryRel) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = CombatColors.AmberGold,
+                                contentColor = Color(0xFF06080C)
+                            ),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                        ) {
+                            Text("TENTAR NOVAMENTE", fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
         }
@@ -2630,11 +2688,7 @@ private fun UpdatesOptionsPane() {
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Button(
-                onClick = {
-                    scope.launch {
-                        GitHubUpdater.checkAndAutoDownload(context, forceManual = true)
-                    }
-                },
+                onClick = { GitHubUpdater.checkForUpdates(context, forceManual = true) },
                 enabled = !isBusy,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = CombatColors.CyanNeon,

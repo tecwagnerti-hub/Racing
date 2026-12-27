@@ -795,12 +795,16 @@ class CombatRoadEngine(
         val samples = builtTrack.samples
         val n = samples.size
         val lanes = floatArrayOf(-builtTrack.roadWidth * 0.26f, 0f, builtTrack.roadWidth * 0.26f)
-        val count = (builtTrack.totalLength / 310f).toInt().coerceIn(5, 9)
+        val count = (builtTrack.totalLength / 310f).toInt().coerceIn(5, 9) + 3
         var idGen = 1
         var typeIdx = 0
         for (k in 1..count) {
-            val frac = k.toFloat() / (count + 1)
-            if (builtTrack.isPointToPoint && (frac < 0.14f || frac > 0.87f)) continue
+            val frac = if (builtTrack.isPointToPoint) {
+                val t = if (count <= 1) 0.5f else (k - 1).toFloat() / (count - 1).toFloat()
+                0.14f + t * (0.87f - 0.14f)
+            } else {
+                k.toFloat() / (count + 1)
+            }
             val idx = ((frac * n).toInt()).coerceIn(0, n - 1)
             val s = samples[idx]
             if (s.inLoop) continue
@@ -3027,6 +3031,7 @@ class CombatRoadEngine(
                 WeatherType.SANDSTORM -> 0.9f
                 else -> 1.0f
             }
+            val isFarmTrack = currentTrackSpec.theme == TrackTheme.FARM
             val inMudZone = currentTrackSpec.mudZones.isNotEmpty() && TrackMath.isProgressInZones(r.progress, currentTrackSpec.mudZones)
             val inGravelZone = currentTrackSpec.gravelZones.isNotEmpty() && TrackMath.isProgressInZones(r.progress, currentTrackSpec.gravelZones)
             if (isLocalPrimaryRacer(r)) {
@@ -3035,16 +3040,43 @@ class CombatRoadEngine(
                 lastHapticsInMud = inMudZone
             }
             val clearance = VehiclePhysics.getGroundClearance(r.carSpec.bodyStyle)
-            val surfaceGrip = when {
-                inMudZone -> when (clearance) {
-                    GroundClearance.OFFROAD -> 0.88f
-                    GroundClearance.NORMAL -> 0.78f
-                    GroundClearance.LOW -> 0.72f
+            val prevTerrainLoss = r.terrainSlowLoss
+            if (isFarmTrack && r.airHeight < 0.25f && (inMudZone || inGravelZone)) {
+                val rampRate = if (inMudZone) 0.025f else 0.015f
+                val nextLoss = if (prevTerrainLoss < 0.005f) {
+                    0.005f
+                } else {
+                    (prevTerrainLoss + rampRate * dt).coerceIn(0.005f, 0.05f)
                 }
-                inGravelZone -> when (clearance) {
-                    GroundClearance.OFFROAD -> 1.00f
-                    GroundClearance.NORMAL -> 0.96f
-                    GroundClearance.LOW -> 0.93f
+                r.terrainSlowLoss = nextLoss
+            } else if (prevTerrainLoss > 0f) {
+                r.terrainSlowLoss = max(0f, prevTerrainLoss - 0.08f * dt)
+            }
+            val terrainSpeedMult = if (isFarmTrack) (1f - r.terrainSlowLoss).coerceIn(0.95f, 1f) else 1f
+            val surfaceGrip = when {
+                inMudZone -> when {
+                    isFarmTrack -> when (clearance) {
+                        GroundClearance.OFFROAD -> 0.98f
+                        GroundClearance.NORMAL -> 0.95f
+                        GroundClearance.LOW -> 0.93f
+                    }
+                    else -> when (clearance) {
+                        GroundClearance.OFFROAD -> 0.88f
+                        GroundClearance.NORMAL -> 0.78f
+                        GroundClearance.LOW -> 0.72f
+                    }
+                }
+                inGravelZone -> when {
+                    isFarmTrack -> when (clearance) {
+                        GroundClearance.OFFROAD -> 1.00f
+                        GroundClearance.NORMAL -> 0.98f
+                        GroundClearance.LOW -> 0.97f
+                    }
+                    else -> when (clearance) {
+                        GroundClearance.OFFROAD -> 1.00f
+                        GroundClearance.NORMAL -> 0.96f
+                        GroundClearance.LOW -> 0.93f
+                    }
                 }
                 else -> 1.0f
             }
@@ -3053,7 +3085,8 @@ class CombatRoadEngine(
                 windZ = currentTrackSpec.windZ,
                 inDraft = inDraft,
                 trackGripMult = currentTrackSpec.gripFactor * surfaceGrip,
-                weatherGripMult = weatherGrip
+                weatherGripMult = weatherGrip,
+                terrainSpeedMult = terrainSpeedMult
             )
             val prevWrecked = r.wreckTimer > 0f
             val prevGear = r.gear
@@ -3066,9 +3099,16 @@ class CombatRoadEngine(
                 brokenObstacles = brokenObstacleIndices,
                 brokenSigns = brokenSignIndices
             )
-            // Keep gravel fast & exciting (no harsh speed loss!); mud still feels thick & splashy
+            // Apply exact progressive non-compounding 0.5% -> 5.0% speed loss on Fazenda Aurora slow terrains
             if (r.airHeight < 0.25f && r.speed > 12f && r.boostTimer <= 0f) {
-                if (inMudZone) {
+                if (isFarmTrack) {
+                    if (r.terrainSlowLoss > prevTerrainLoss) {
+                        val stepFactor = ((1f - r.terrainSlowLoss) / (1f - prevTerrainLoss)).coerceIn(0.95f, 1f)
+                        r.vx *= stepFactor
+                        r.vz *= stepFactor
+                        r.speed *= stepFactor
+                    }
+                } else if (inMudZone) {
                     val mudFactor = when (clearance) {
                         GroundClearance.OFFROAD -> 0.12f
                         GroundClearance.NORMAL -> 0.26f
@@ -3079,7 +3119,6 @@ class CombatRoadEngine(
                     r.vz *= mudDrag
                     r.speed *= mudDrag
                 } else if (inGravelZone && clearance == GroundClearance.OFFROAD && input.throttle > 0.3f) {
-                    // Subtle off-road momentum advantage on loose gravel
                     val boost = 1f + 0.05f * dt
                     r.vx *= boost
                     r.vz *= boost

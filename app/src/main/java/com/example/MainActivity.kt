@@ -315,7 +315,7 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
     }
 
     LaunchedEffect(Unit) {
-        GitHubUpdater.checkAndAutoDownload(context, forceManual = false)
+        GitHubUpdater.checkForUpdates(context, forceManual = false)
     }
 
     val portraitMode = uiState.graphicsSettings.portraitMode
@@ -361,6 +361,7 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                         glPaused = false
                     }
                     viewModel.onHostResume()
+                    GitHubUpdater.resumePendingInstallIfAllowed(context)
                 }
                 Lifecycle.Event.ON_PAUSE -> {
                     viewModel.onHostPause()
@@ -916,49 +917,205 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
             )
         }
 
-        // 6. GitHub auto-updater status pill / ready-to-install prompt (non-intrusive, menu only)
+        // 6. GitHub in-app updater (checks immediately on open, notifies user, downloads & installs in-app)
         val canShowUpdateUi = hud.phase == GamePhase.TITLE &&
             uiState.menuStep != MenuStep.LOADING &&
             uiState.menuStep != MenuStep.RACE_LOADING &&
-            uiState.menuStep != MenuStep.TAP_TO_START &&
             uiState.menuStep != MenuStep.OPTIONS
 
         if (canShowUpdateUi) {
             when (val s = updateState) {
-                is UpdateState.Downloading -> {
-                    val pct = (s.progress * 100f).roundToInt().coerceIn(0, 100)
+                is UpdateState.Checking -> {
                     Row(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(end = 14.dp, bottom = 12.dp)
-                            .background(Color(0xE008101D), RoundedCornerShape(10.dp))
-                            .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .background(Color(0x9E08101D), RoundedCornerShape(10.dp))
+                            .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(14.dp),
+                            modifier = Modifier.size(12.dp),
                             color = CombatColors.CyanNeon,
-                            strokeWidth = 2.dp
+                            strokeWidth = 1.8.dp
                         )
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Buscando atualizações...",
+                            color = Color.White.copy(alpha = 0.90f),
+                            fontFamily = RajdhaniFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 11.5.sp
+                        )
+                    }
+                }
+                is UpdateState.Available -> {
+                    val hasApk = s.release.apkDownloadUrl != null
+                    AlertDialog(
+                        onDismissRequest = { GitHubUpdater.dismissNotice() },
+                        containerColor = Color(0xFF0E1522),
+                        titleContentColor = CombatColors.AmberGold,
+                        textContentColor = Color.White,
+                        title = {
                             Text(
-                                text = "Atualizando ${s.release.versionTag} ($pct%)",
-                                color = Color.White,
-                                fontFamily = RajdhaniFamily,
+                                text = "Atualização Disponível!",
+                                fontFamily = OrbitronFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp
+                                fontSize = 15.sp
                             )
-                            LinearProgressIndicator(
-                                progress = { s.progress.coerceIn(0f, 1f) },
-                                modifier = Modifier
-                                    .width(120.dp)
-                                    .height(3.dp),
-                                color = CombatColors.CyanNeon,
-                                trackColor = Color.White.copy(alpha = 0.16f)
-                            )
+                        },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = "${s.release.releaseName} (${s.release.versionTag}) está disponível para baixar.",
+                                    fontFamily = InterFamily,
+                                    fontSize = 12.5.sp
+                                )
+                                Text(
+                                    text = "Versão atual: ${GitHubUpdater.getInstalledBuildLabel(context)}",
+                                    color = CombatColors.SlateMuted,
+                                    fontFamily = InterFamily,
+                                    fontSize = 11.sp
+                                )
+                                if (s.release.apkSizeBytes > 0L) {
+                                    val sizeMb = s.release.apkSizeBytes / (1024f * 1024f)
+                                    Text(
+                                        text = "Tamanho do APK: %.1f MB".format(sizeMb),
+                                        color = CombatColors.CyanNeon,
+                                        fontFamily = InterFamily,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                                if (s.release.notes.isNotBlank()) {
+                                    Text(
+                                        text = s.release.notes,
+                                        color = Color.White.copy(alpha = 0.82f),
+                                        fontFamily = InterFamily,
+                                        fontSize = 11.sp,
+                                        modifier = Modifier
+                                            .heightIn(max = 120.dp)
+                                            .verticalScroll(rememberScrollState())
+                                    )
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            Button(
+                                onClick = {
+                                    if (hasApk) {
+                                        GitHubUpdater.startDownloadAndInstall(context, s.release)
+                                    } else {
+                                        GitHubUpdater.openReleaseInBrowser(context, s.release.htmlUrl)
+                                        GitHubUpdater.dismissNotice()
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = CombatColors.AmberGold,
+                                    contentColor = Color(0xFF06080C)
+                                )
+                            ) {
+                                Text(
+                                    text = if (hasApk) "BAIXAR E ATUALIZAR" else "ABRIR GITHUB",
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { GitHubUpdater.dismissNotice() }) {
+                                Text("DEPOIS", color = Color.White.copy(alpha = 0.8f))
+                            }
                         }
+                    )
+                }
+                is UpdateState.Downloading -> {
+                    val pct = (s.progress * 100f).roundToInt().coerceIn(0, 100)
+                    val dlMb = s.downloadedBytes / (1024f * 1024f)
+                    val totMb = if (s.totalBytes > 0L) s.totalBytes / (1024f * 1024f) else -1f
+                    if (s.inBackground) {
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(end = 14.dp, bottom = 12.dp)
+                                .background(Color(0xD808101D), RoundedCornerShape(10.dp))
+                                .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(14.dp),
+                                color = CombatColors.CyanNeon,
+                                strokeWidth = 2.dp
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = "Baixando ${s.release.versionTag} ($pct%)",
+                                    color = Color.White,
+                                    fontFamily = RajdhaniFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp
+                                )
+                                LinearProgressIndicator(
+                                    progress = { s.progress.coerceIn(0f, 1f) },
+                                    modifier = Modifier
+                                        .width(120.dp)
+                                        .height(3.dp),
+                                    color = CombatColors.CyanNeon,
+                                    trackColor = Color.White.copy(alpha = 0.16f)
+                                )
+                            }
+                        }
+                    } else {
+                        AlertDialog(
+                            onDismissRequest = { GitHubUpdater.moveDownloadToBackground() },
+                            containerColor = Color(0xFF0E1522),
+                            titleContentColor = CombatColors.CyanNeon,
+                            textContentColor = Color.White,
+                            title = {
+                                Text(
+                                    text = "Baixando Atualização",
+                                    fontFamily = OrbitronFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
+                                )
+                            },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        text = "${s.release.releaseName} · $pct%",
+                                        fontFamily = RajdhaniFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp
+                                    )
+                                    LinearProgressIndicator(
+                                        progress = { s.progress.coerceIn(0f, 1f) },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(6.dp),
+                                        color = CombatColors.CyanNeon,
+                                        trackColor = Color.White.copy(alpha = 0.16f)
+                                    )
+                                    Text(
+                                        text = if (totMb > 0f) "%.1f MB de %.1f MB".format(dlMb, totMb) else "%.1f MB baixados".format(dlMb),
+                                        color = CombatColors.SlateMuted,
+                                        fontFamily = InterFamily,
+                                        fontSize = 11.5.sp
+                                    )
+                                    Text(
+                                        text = "Assim que terminar, o instalador do Android será aberto automaticamente.",
+                                        color = CombatColors.SlateMuted.copy(alpha = 0.85f),
+                                        fontFamily = InterFamily,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = { GitHubUpdater.moveDownloadToBackground() }) {
+                                    Text("MINIMIZAR", color = CombatColors.CyanNeon, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        )
                     }
                 }
                 is UpdateState.ReadyToInstall -> {
@@ -969,7 +1126,7 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                         textContentColor = Color.White,
                         title = {
                             Text(
-                                text = "Atualização Pronta",
+                                text = "Pronta para Instalar",
                                 fontFamily = OrbitronFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp
@@ -978,24 +1135,13 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
-                                    text = "${s.release.releaseName} foi baixada automaticamente do GitHub.",
+                                    text = "${s.release.releaseName} foi baixada e verificada.",
                                     fontFamily = InterFamily,
                                     fontSize = 12.5.sp
                                 )
-                                if (s.release.notes.isNotBlank()) {
-                                    Text(
-                                        text = s.release.notes,
-                                        color = CombatColors.SlateMuted,
-                                        fontFamily = InterFamily,
-                                        fontSize = 11.sp,
-                                        modifier = Modifier
-                                            .heightIn(max = 120.dp)
-                                            .verticalScroll(rememberScrollState())
-                                    )
-                                }
                                 if (GitHubUpdater.needsInstallPermission(context)) {
                                     Text(
-                                        text = "O Android solicitará permissão para instalar atualizações deste app.",
+                                        text = "Toque abaixo para permitir a instalação por este app. Ao voltar, o instalador abrirá automaticamente.",
                                         color = CombatColors.AmberLight,
                                         fontFamily = InterFamily,
                                         fontSize = 11.sp
@@ -1021,47 +1167,46 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                         }
                     )
                 }
-                is UpdateState.Available -> {
-                    AlertDialog(
-                        onDismissRequest = { GitHubUpdater.dismissNotice() },
-                        containerColor = Color(0xFF0E1522),
-                        titleContentColor = CombatColors.AmberGold,
-                        textContentColor = Color.White,
-                        title = {
-                            Text(
-                                text = "Nova Versão no GitHub",
-                                fontFamily = OrbitronFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp
-                            )
-                        },
-                        text = {
-                            Text(
-                                text = "${s.release.releaseName} está disponível para download no GitHub.",
-                                fontFamily = InterFamily,
-                                fontSize = 12.5.sp
-                            )
-                        },
-                        confirmButton = {
-                            Button(
-                                onClick = {
-                                    GitHubUpdater.openReleaseInBrowser(context, s.release.htmlUrl)
-                                    GitHubUpdater.dismissNotice()
-                                },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = CombatColors.AmberGold,
-                                    contentColor = Color(0xFF06080C)
+                is UpdateState.Error -> {
+                    if (s.release != null) {
+                        AlertDialog(
+                            onDismissRequest = { GitHubUpdater.dismissNotice() },
+                            containerColor = Color(0xFF0E1522),
+                            titleContentColor = CombatColors.RoseAlert,
+                            textContentColor = Color.White,
+                            title = {
+                                Text(
+                                    text = "Erro na Atualização",
+                                    fontFamily = OrbitronFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
                                 )
-                            ) {
-                                Text("ABRIR GITHUB", fontWeight = FontWeight.Bold)
+                            },
+                            text = {
+                                Text(
+                                    text = s.message,
+                                    fontFamily = InterFamily,
+                                    fontSize = 12.5.sp
+                                )
+                            },
+                            confirmButton = {
+                                Button(
+                                    onClick = { GitHubUpdater.startDownloadAndInstall(context, s.release) },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = CombatColors.AmberGold,
+                                        contentColor = Color(0xFF06080C)
+                                    )
+                                ) {
+                                    Text("TENTAR NOVAMENTE", fontWeight = FontWeight.Bold)
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { GitHubUpdater.dismissNotice() }) {
+                                    Text("FECHAR", color = Color.White.copy(alpha = 0.8f))
+                                }
                             }
-                        },
-                        dismissButton = {
-                            TextButton(onClick = { GitHubUpdater.dismissNotice() }) {
-                                Text("DEPOIS", color = Color.White.copy(alpha = 0.8f))
-                            }
-                        }
-                    )
+                        )
+                    }
                 }
                 else -> Unit
             }

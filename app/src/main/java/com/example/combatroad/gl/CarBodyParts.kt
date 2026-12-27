@@ -1707,7 +1707,14 @@ object CarBodyParts {
                 )
             }
 
-            CarBodyStyle.CORSA_WIND, CarBodyStyle.PALIO_BR, CarBodyStyle.KA_BARATINHA, CarBodyStyle.CELTA_BR -> {
+            CarBodyStyle.KA_BARATINHA -> {
+                FordKaGeometry.assembleFordKa(
+                    spec, bodyParts, trimParts, headParts, tailParts, chromeParts, amberParts,
+                    extraDecals, tintedGlassParts, glassParts, clearLensParts
+                )
+            }
+
+            CarBodyStyle.CORSA_WIND, CarBodyStyle.PALIO_BR, CarBodyStyle.CELTA_BR -> {
                 BrazukaModernHatchGeometry.assemble(
                     spec, bodyParts, trimParts, headParts, tailParts, chromeParts, amberParts,
                     extraDecals, glassParts, clearLensParts
