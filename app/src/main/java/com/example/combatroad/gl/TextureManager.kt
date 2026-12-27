@@ -19,6 +19,8 @@ class TextureManager {
     val rioBuildingFacadeTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createRioBuildingFacadeBitmap(), repeat = true) }
     val rioAsphaltTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createRioAsphaltBitmap(), repeat = true) }
     val rioOceanTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createRioOceanBitmap(), repeat = true) }
+    val tunnelHazardTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createTunnelHazardBitmap(), repeat = true) }
+    val rioGantrySignTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createRioGantrySignBitmap(), repeat = false) }
     val cyberBillboardTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createCyberBillboardBitmap(), repeat = false) }
     val cyberBillboardAlt1TexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createCyberBillboardAlt1Bitmap(), repeat = false) }
     val cyberBillboardAlt2TexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createCyberBillboardAlt2Bitmap(), repeat = false) }
@@ -66,6 +68,7 @@ class TextureManager {
 
     private val powerUpTexIds = mutableMapOf<PowerUpType, Int>()
     private val blurBagSlotTexIds = mutableMapOf<PowerUpType, Int>()
+    private val trackPickupTexIds = mutableMapOf<PowerUpType, Int>()
     val emptyBagSlotTexId: Int by lazy(LazyThreadSafetyMode.NONE) {
         uploadBitmap(createEmptyBlurBagTileBitmap(), repeat = false)
     }
@@ -103,6 +106,9 @@ class TextureManager {
 
     fun getBlurBagSlotTexId(type: PowerUpType): Int =
         blurBagSlotTexIds.getOrPut(type) { uploadBitmap(createBlurBagTileBitmap(type), repeat = false) }
+
+    fun getTrackPickupTexId(type: PowerUpType): Int =
+        trackPickupTexIds.getOrPut(type) { uploadBitmap(createTrackPickupGlyphBitmap(type), repeat = false) }
 
     private fun uploadBitmap(bitmap: Bitmap, repeat: Boolean): Int {
         val ids = IntArray(1)
@@ -1269,333 +1275,453 @@ class TextureManager {
         return bmp
     }
 
-    private fun createPowerUpBadgeBitmap(type: PowerUpType): Bitmap {
-        val size = 128
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        c.drawColor(Color.TRANSPARENT)
-        c.scale(0.5f, 0.5f)
-        val cx = 128f
-        val cy = 128f
-
-        val (coreColor, rimColor, glowColor) = powerUpPalette(type)
-
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        // Outer radial halo
-        p.shader = RadialGradient(cx, cy, cx * 0.96f,
-            intArrayOf(Color.argb(235, Color.red(glowColor), Color.green(glowColor), Color.blue(glowColor)), Color.argb(180, Color.red(coreColor), Color.green(coreColor), Color.blue(coreColor)), Color.TRANSPARENT),
-            floatArrayOf(0.55f, 0.80f, 1.0f),
-            Shader.TileMode.CLAMP
-        )
-        c.drawCircle(cx, cy, cx * 0.96f, p)
-        p.shader = null
-
-        // Clean circular Blur-style medallion body
-        p.shader = RadialGradient(cx, cy - 18f, cx * 0.72f, coreColor, Color.rgb(10, 15, 28), Shader.TileMode.CLAMP)
-        c.drawCircle(cx, cy, cx * 0.72f, p)
-        p.shader = null
-
-        // Crisp neon medallion border
-        p.style = Paint.Style.STROKE
-        p.strokeWidth = 9f
-        p.color = rimColor
-        c.drawCircle(cx, cy, cx * 0.72f, p)
-        p.strokeWidth = 3f
-        p.color = Color.argb(140, 255, 255, 255)
-        c.drawCircle(cx, cy, cx * 0.62f, p)
-
-        // Custom Vector Glyph per PowerUp (zero ASCII text!)
-        p.style = Paint.Style.FILL
-        p.color = Color.WHITE
-        when (type) {
-            PowerUpType.NITRO -> {
-                // Twin-chevron jet flames
-                val f1 = Path().apply {
-                    moveTo(cx, 54f); lineTo(180f, 114f); lineTo(156f, 134f); lineTo(cx, 88f); lineTo(100f, 134f); lineTo(76f, 114f); close()
-                }
-                val f2 = Path().apply {
-                    moveTo(cx, 108f); lineTo(184f, 172f); lineTo(158f, 192f); lineTo(cx, 144f); lineTo(98f, 192f); lineTo(72f, 172f); close()
-                }
-                c.drawPath(f1, p)
-                p.color = Color.rgb(254, 240, 138)
-                c.drawPath(f2, p)
-            }
-            PowerUpType.SHUNT -> {
-                // Hadouken energy discharge orb + sweeping heat wave rings
-                p.shader = RadialGradient(cx, cy, 48f, Color.WHITE, Color.rgb(255, 80, 55), Shader.TileMode.CLAMP)
-                c.drawCircle(cx, cy, 46f, p)
-                p.shader = null
-                p.style = Paint.Style.STROKE; p.strokeWidth = 9f; p.strokeCap = Paint.Cap.ROUND
-                p.color = Color.rgb(254, 226, 226)
-                c.drawArc(RectF(cx - 72f, cy - 72f, cx + 72f, cy + 72f), -135f, 95f, false, p)
-                c.drawArc(RectF(cx - 72f, cy - 72f, cx + 72f, cy + 72f), 45f, 95f, false, p)
-                p.strokeWidth = 6f; p.color = Color.WHITE
-                c.drawCircle(cx, cy, 24f, p)
-            }
-            PowerUpType.BARGE -> {
-                // Dark purple expanding heat-wave energy field ripples
-                p.style = Paint.Style.FILL
-                p.shader = RadialGradient(cx, cy, 52f, Color.argb(230, 192, 132, 252), Color.argb(40, 88, 28, 135), Shader.TileMode.CLAMP)
-                c.drawCircle(cx, cy, 46f, p)
-                p.shader = null
-                p.style = Paint.Style.STROKE
-                p.strokeCap = Paint.Cap.ROUND
-                p.strokeWidth = 7f
-                p.color = Color.argb(235, 233, 213, 255)
-                c.drawCircle(cx, cy, 24f, p)
-                p.strokeWidth = 6f
-                p.color = Color.argb(190, 192, 132, 252)
-                c.drawCircle(cx, cy, 46f, p)
-                p.strokeWidth = 5f
-                p.color = Color.argb(145, 168, 85, 247)
-                c.drawCircle(cx, cy, 66f, p)
-                p.style = Paint.Style.FILL
-                p.color = Color.WHITE
-                c.drawCircle(cx, cy, 10f, p)
-            }
-            PowerUpType.SHIELD -> {
-                // Crest buckler shield + inner cross glint
-                val shield = Path().apply {
-                    moveTo(cx, 58f); lineTo(186f, 84f); lineTo(176f, 152f); lineTo(cx, 204f); lineTo(80f, 152f); lineTo(70f, 84f); close()
-                }
-                c.drawPath(shield, p)
-                p.color = Color.rgb(59, 130, 246)
-                c.drawRect(cx - 8f, 92f, cx + 8f, 166f, p)
-                c.drawRect(94f, 118f, 162f, 134f, p)
-            }
-            PowerUpType.BOLT -> {
-                // Triple lightning prongs
-                for (offsetX in floatArrayOf(-38f, 0f, 38f)) {
-                    val s = if (offsetX == 0f) 1f else 0.78f
-                    val bx = cx + offsetX
-                    val bolt = Path().apply {
-                        moveTo(bx + 14f * s, 56f + (1f - s) * 35f)
-                        lineTo(bx - 18f * s, 124f)
-                        lineTo(bx + 4f * s, 124f)
-                        lineTo(bx - 14f * s, 198f - (1f - s) * 35f)
-                        lineTo(bx + 22f * s, 116f)
-                        lineTo(bx - 2f * s, 116f)
-                        close()
-                    }
-                    c.drawPath(bolt, p)
-                }
-            }
-            PowerUpType.MINE -> {
-                // Cosmic glowing miniature Sun with solar corona rays
-                val sunPath = Path()
-                for (i in 0 until 20) {
-                    val r = if (i % 2 == 0) 76f else 44f
-                    val ang = (i * PI.toFloat() / 10f) - PI.toFloat() * 0.5f
-                    val px = cx + cos(ang) * r; val py = cy + sin(ang) * r
-                    if (i == 0) sunPath.moveTo(px, py) else sunPath.lineTo(px, py)
-                }
-                sunPath.close()
-                p.color = Color.rgb(255, 224, 130)
-                c.drawPath(sunPath, p)
-                p.shader = RadialGradient(cx, cy, 46f, Color.WHITE, Color.rgb(255, 107, 0), Shader.TileMode.CLAMP)
-                c.drawCircle(cx, cy, 44f, p)
-                p.shader = null
-            }
-            PowerUpType.REPAIR -> {
-                // Bold rounded medical repair cross
-                c.drawRoundRect(RectF(cx - 20f, 68f, cx + 20f, 188f), 10f, 10f, p)
-                c.drawRoundRect(RectF(68f, cy - 20f, 188f, cy + 20f), 10f, 10f, p)
-            }
-            PowerUpType.SNOWBALL -> {
-                // Crisp 6-branch crystalline snowflake
-                p.style = Paint.Style.STROKE; p.strokeWidth = 10f; p.strokeCap = Paint.Cap.ROUND
-                for (i in 0 until 3) {
-                    val ang = i * PI.toFloat() / 3f
-                    val dx = cos(ang) * 64f; val dy = sin(ang) * 64f
-                    c.drawLine(cx - dx, cy - dy, cx + dx, cy + dy, p)
-                }
-                p.strokeWidth = 7f
-                for (i in 0 until 6) {
-                    val ang = i * PI.toFloat() / 3f
-                    val tx = cx + cos(ang) * 44f; val ty = cy + sin(ang) * 44f
-                    c.drawLine(tx, ty, tx + cos(ang + 0.7f) * 20f, ty + sin(ang + 0.7f) * 20f, p)
-                    c.drawLine(tx, ty, tx + cos(ang - 0.7f) * 20f, ty + sin(ang - 0.7f) * 20f, p)
-                }
-                p.style = Paint.Style.FILL
-                c.drawCircle(cx, cy, 14f, p)
-            }
-        }
-        return bmp
-    }
-
     private fun powerUpPalette(type: PowerUpType): Triple<Int, Int, Int> = when (type) {
-        PowerUpType.NITRO -> Triple(Color.rgb(34, 197, 94), Color.rgb(134, 239, 172), Color.rgb(20, 83, 45))       // Verde
-        PowerUpType.SHUNT -> Triple(Color.rgb(239, 68, 68), Color.rgb(252, 165, 165), Color.rgb(127, 29, 29))      // Vermelho (Descarga)
-        PowerUpType.BARGE -> Triple(Color.rgb(88, 28, 135), Color.rgb(168, 85, 247), Color.rgb(59, 7, 100))       // Roxo escuro (Choque)
-        PowerUpType.SHIELD -> Triple(Color.rgb(203, 213, 225), Color.rgb(248, 250, 252), Color.rgb(100, 116, 139)) // Branco cinzento
-        PowerUpType.BOLT -> Triple(Color.rgb(192, 132, 252), Color.rgb(233, 213, 255), Color.rgb(107, 33, 168))    // Roxinho clarinho
-        PowerUpType.MINE -> Triple(Color.rgb(255, 107, 0), Color.rgb(253, 186, 116), Color.rgb(154, 52, 18))       // Laranja forte (Mina Solar)
-        PowerUpType.REPAIR -> Triple(Color.rgb(254, 240, 138), Color.rgb(254, 249, 195), Color.rgb(161, 98, 7))    // Amarelo clarinho
-        PowerUpType.SNOWBALL -> Triple(Color.rgb(125, 211, 252), Color.rgb(224, 242, 254), Color.rgb(14, 116, 144)) // Azul claro
+        PowerUpType.NITRO -> Triple(Color.rgb(34, 255, 136), Color.rgb(198, 255, 224), Color.rgb(0, 200, 96))       // Verde Neon LED
+        PowerUpType.BOLT -> Triple(Color.rgb(196, 132, 252), Color.rgb(245, 232, 255), Color.rgb(147, 51, 234))     // Roxo Neon LED
+        PowerUpType.SHUNT -> Triple(Color.rgb(255, 59, 92), Color.rgb(255, 206, 214), Color.rgb(225, 29, 72))       // Vermelho Neon LED (Descarga)
+        PowerUpType.SNOWBALL -> Triple(Color.rgb(92, 225, 255), Color.rgb(224, 248, 255), Color.rgb(14, 165, 233))  // Azul Gelo Neon LED
+        PowerUpType.BARGE -> Triple(Color.rgb(179, 102, 255), Color.rgb(238, 220, 255), Color.rgb(126, 34, 206))    // Violeta Neon LED (Shellshock)
+        PowerUpType.MINE -> Triple(Color.rgb(255, 140, 43), Color.rgb(255, 232, 204), Color.rgb(234, 88, 12))       // Laranja Neon LED (Mina)
+        PowerUpType.SHIELD -> Triple(Color.rgb(226, 238, 252), Color.rgb(255, 255, 255), Color.rgb(148, 184, 218))  // Branco Prata Neon LED (Escudo)
+        PowerUpType.REPAIR -> Triple(Color.rgb(255, 230, 41), Color.rgb(255, 252, 204), Color.rgb(234, 179, 8))     // Amarelo Ouro Neon LED (Reparo)
     }
 
     /**
-     * Translucent rounded-square neon glass slot matching the reference Blur rear-bumper HUD.
+     * Track pickup icon — pure glowing faceted LED neon glyph with NO square border frame,
+     * high-contrast luminous glass body & bright white-hot core matching image_cd0b338b.png!
      */
-    private fun createBlurBagTileBitmap(type: PowerUpType): Bitmap {
-        val size = 128
+    private fun createTrackPickupGlyphBitmap(type: PowerUpType): Bitmap {
+        val size = 256
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         c.drawColor(Color.TRANSPARENT)
-        c.scale(0.5f, 0.5f)
-        val cx = 128f
-        val cy = 128f
-        val (coreColor, rimColor, glowColor) = powerUpPalette(type)
+        val (neon, core, glow) = powerUpPalette(type)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        val outerGlowRect = RectF(6f, 6f, 250f, 250f)
-        val tileRect = RectF(16f, 16f, 240f, 240f)
-        val innerRect = RectF(24f, 24f, 232f, 232f)
-        val corner = 46f
-
-        // Soft outer neon bloom halo
-        p.style = Paint.Style.FILL
+        // Intense ambient colored aura right behind the bare neon tube glyph so it pops in daylight
         p.shader = RadialGradient(
-            cx, cy, 127f,
+            128f, 128f, 122f,
             intArrayOf(
-                Color.argb(160, Color.red(coreColor), Color.green(coreColor), Color.blue(coreColor)),
-                Color.argb(78, Color.red(glowColor), Color.green(glowColor), Color.blue(glowColor)),
+                Color.argb(175, Color.red(neon), Color.green(neon), Color.blue(neon)),
+                Color.argb(92, Color.red(glow), Color.green(glow), Color.blue(glow)),
+                Color.argb(26, Color.red(glow), Color.green(glow), Color.blue(glow)),
                 Color.TRANSPARENT
             ),
-            floatArrayOf(0.58f, 0.82f, 1.0f),
+            floatArrayOf(0.0f, 0.40f, 0.72f, 1.0f),
             Shader.TileMode.CLAMP
         )
-        c.drawRoundRect(outerGlowRect, corner + 8f, corner + 8f, p)
+        c.drawCircle(128f, 128f, 122f, p)
         p.shader = null
+        drawNeonLedGlyph(c, type, 128f, 128f, 1.24f, neon, core, glow, vividTrackFill = true)
+        return bmp
+    }
 
-        // Frosted translucent neon glass body (bright bottom edge glow like Blur reference!)
-        p.shader = LinearGradient(
-            cx, 16f, cx, 240f,
-            intArrayOf(
-                Color.argb(122, Color.red(glowColor), Color.green(glowColor), Color.blue(glowColor)),
-                Color.argb(185, Color.red(coreColor), Color.green(coreColor), Color.blue(coreColor)),
-                Color.argb(225, Color.red(rimColor), Color.green(rimColor), Color.blue(rimColor))
-            ),
-            floatArrayOf(0.0f, 0.62f, 1.0f),
-            Shader.TileMode.CLAMP
-        )
-        c.drawRoundRect(tileRect, corner, corner, p)
-        p.shader = null
+    private fun createPowerUpBadgeBitmap(type: PowerUpType): Bitmap = createBlurBagTileBitmap(type)
 
-        // Upper specular glass sheen
-        p.shader = LinearGradient(cx, 20f, cx, 114f, Color.argb(115, 255, 255, 255), Color.TRANSPARENT, Shader.TileMode.CLAMP)
-        c.drawRoundRect(RectF(26f, 22f, 230f, 114f), corner - 8f, corner - 8f, p)
-        p.shader = null
+    /**
+     * Floating HUD/Bag slot — futuristic double-tube neon LED rounded-square frame
+     * with corner mechanical brackets & bolts matching image_d28e6724.png!
+     */
+    private fun createBlurBagTileBitmap(type: PowerUpType): Bitmap {
+        val size = 256
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(Color.TRANSPARENT)
+        val (neon, core, glow) = powerUpPalette(type)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
 
-        // Outer bright rounded-square neon rim + thin inner white glass highlight
-        p.style = Paint.Style.STROKE
-        p.strokeWidth = 10f
-        p.color = rimColor
-        c.drawRoundRect(tileRect, corner, corner, p)
-        p.strokeWidth = 3.5f
-        p.color = Color.argb(175, 255, 255, 255)
-        c.drawRoundRect(innerRect, corner - 8f, corner - 8f, p)
+        val outerFrame = RectF(22f, 22f, 234f, 234f)
+        val innerFrame = RectF(34f, 34f, 222f, 222f)
+        val corner = 34f
 
-        // Centered crisp glowing white power-up silhouette (enlarged to fill glass tile)
+        // Dark smoked translucent glass interior (keeps neon tube ultra-crisp against bright Rio daylight!)
         p.style = Paint.Style.FILL
-        p.color = Color.WHITE
-        drawPowerUpGlyphScaled(c, p, type, cx, cy, 1.06f)
+        p.shader = LinearGradient(
+            0f, 24f, 0f, 232f,
+            intArrayOf(
+                Color.argb(155, 10, 16, 26),
+                Color.argb(198, 14, 22, 34),
+                Color.argb(175, Color.red(glow) / 3, Color.green(glow) / 3, Color.blue(glow) / 3)
+            ),
+            floatArrayOf(0f, 0.65f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        c.drawRoundRect(outerFrame, corner, corner, p)
+        p.shader = null
+
+        // Subtle glass sheen across upper quarter
+        p.shader = LinearGradient(0f, 34f, 0f, 108f, Color.argb(56, 255, 255, 255), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+        c.drawRoundRect(RectF(36f, 36f, 220f, 110f), corner - 10f, corner - 10f, p)
+        p.shader = null
+
+        // Multi-pass LED tube frame (outer soft bloom -> vibrant neon tube -> crisp bright white core)
+        p.style = Paint.Style.STROKE
+        p.strokeJoin = Paint.Join.ROUND
+        p.strokeCap = Paint.Cap.ROUND
+
+        // 1. Wide outer bloom
+        p.strokeWidth = 22f
+        p.color = Color.argb(56, Color.red(neon), Color.green(neon), Color.blue(neon))
+        c.drawRoundRect(outerFrame, corner, corner, p)
+        // 2. Medium neon glow
+        p.strokeWidth = 12f
+        p.color = Color.argb(136, Color.red(neon), Color.green(neon), Color.blue(neon))
+        c.drawRoundRect(outerFrame, corner, corner, p)
+        // 3. Outer LED tube
+        p.strokeWidth = 6.5f
+        p.color = neon
+        c.drawRoundRect(outerFrame, corner, corner, p)
+        // 4. Outer white-hot LED filament
+        p.strokeWidth = 2.6f
+        p.color = core
+        c.drawRoundRect(outerFrame, corner, corner, p)
+
+        // Inner parallel LED tube line
+        p.strokeWidth = 4.2f
+        p.color = Color.argb(205, Color.red(neon), Color.green(neon), Color.blue(neon))
+        c.drawRoundRect(innerFrame, corner - 8f, corner - 8f, p)
+        p.strokeWidth = 1.8f
+        p.color = Color.argb(238, Color.red(core), Color.green(core), Color.blue(core))
+        c.drawRoundRect(innerFrame, corner - 8f, corner - 8f, p)
+
+        // Corner mechanical bracket clamps (just like the neon sign mountings in image_d28e6724.png!)
+        for (sx in floatArrayOf(-1f, 1f)) {
+            for (sy in floatArrayOf(-1f, 1f)) {
+                c.save()
+                c.translate(128f, 128f)
+                c.scale(sx, sy)
+                val bRect = Path().apply {
+                    moveTo(-108f, -66f)
+                    lineTo(-116f, -74f)
+                    lineTo(-116f, -92f)
+                    quadTo(-116f, -116f, -92f, -116f)
+                    lineTo(-74f, -116f)
+                    lineTo(-66f, -108f)
+                }
+                p.strokeWidth = 10f
+                p.color = Color.argb(72, Color.red(neon), Color.green(neon), Color.blue(neon))
+                c.drawPath(bRect, p)
+                p.strokeWidth = 5f
+                p.color = neon
+                c.drawPath(bRect, p)
+                p.strokeWidth = 2f
+                p.color = core
+                c.drawPath(bRect, p)
+                // Tiny mount screw rivets
+                p.style = Paint.Style.FILL
+                p.color = Color.argb(190, 20, 28, 38)
+                c.drawCircle(-101f, -62f, 4.5f, p)
+                c.drawCircle(-62f, -101f, 4.5f, p)
+                p.color = core
+                c.drawCircle(-101f, -62f, 1.8f, p)
+                c.drawCircle(-62f, -101f, 1.8f, p)
+                p.style = Paint.Style.STROKE
+                c.restore()
+            }
+        }
+
+        // Center glowing LED icon glyph
+        drawNeonLedGlyph(c, type, 128f, 128f, 0.90f, neon, core, glow, vividTrackFill = false)
         return bmp
     }
 
     private fun createEmptyBlurBagTileBitmap(): Bitmap {
-        val size = 128
+        val size = 256
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         c.drawColor(Color.TRANSPARENT)
-        c.scale(0.5f, 0.5f)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        val tileRect = RectF(22f, 22f, 234f, 234f)
-        val corner = 46f
+        val tileRect = RectF(28f, 28f, 228f, 228f)
+        val corner = 34f
         p.style = Paint.Style.FILL
-        p.color = Color.argb(44, 226, 232, 240)
+        p.color = Color.argb(38, 12, 22, 34)
         c.drawRoundRect(tileRect, corner, corner, p)
         p.style = Paint.Style.STROKE
-        p.strokeWidth = 6f
-        p.color = Color.argb(135, 226, 232, 240)
+        p.strokeWidth = 5.5f
+        p.color = Color.argb(155, 92, 225, 255)
+        p.pathEffect = DashPathEffect(floatArrayOf(22f, 14f), 0f)
         c.drawRoundRect(tileRect, corner, corner, p)
         return bmp
     }
 
-    private fun drawPowerUpGlyphScaled(c: Canvas, p: Paint, type: PowerUpType, cx: Float, cy: Float, scale: Float) {
+    /**
+     * Multi-pass neon LED stroke helper (draws wide bloom + saturated halo + bright neon tube + white-hot filament).
+     */
+    private fun drawLedStrokePath(c: Canvas, path: Path, neon: Int, core: Int, baseW: Float, intense: Boolean = false) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        if (intense) {
+            p.strokeWidth = baseW * 4.4f
+            p.color = Color.argb(72, Color.red(neon), Color.green(neon), Color.blue(neon))
+            c.drawPath(path, p)
+            p.strokeWidth = baseW * 2.8f
+            p.color = Color.argb(165, Color.red(neon), Color.green(neon), Color.blue(neon))
+            c.drawPath(path, p)
+            p.strokeWidth = baseW * 1.45f
+            p.color = neon
+            c.drawPath(path, p)
+            p.strokeWidth = (baseW * 0.85f).coerceAtLeast(4.2f)
+            p.color = core
+            c.drawPath(path, p)
+            p.strokeWidth = (baseW * 0.44f).coerceAtLeast(2.8f)
+            p.color = Color.WHITE
+            c.drawPath(path, p)
+        } else {
+            p.strokeWidth = baseW * 3.1f
+            p.color = Color.argb(58, Color.red(neon), Color.green(neon), Color.blue(neon))
+            c.drawPath(path, p)
+            p.strokeWidth = baseW * 1.9f
+            p.color = Color.argb(145, Color.red(neon), Color.green(neon), Color.blue(neon))
+            c.drawPath(path, p)
+            p.strokeWidth = baseW * 1.0f
+            p.color = neon
+            c.drawPath(path, p)
+            p.strokeWidth = (baseW * 0.44f).coerceAtLeast(2.2f)
+            p.color = core
+            c.drawPath(path, p)
+        }
+    }
+
+    /**
+     * Fills a closed power-up silhouette with vibrant crystalline translucent glass + diagonal facet sheen
+     * so track power-ups pop dramatically in bright daylight (matching image_cd0b338b.png!).
+     */
+    private fun drawFacetedGlassFill(c: Canvas, path: Path, neon: Int, core: Int, glow: Int, vivid: Boolean) {
+        val fillP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        if (!vivid) {
+            fillP.color = Color.argb(66, Color.red(neon), Color.green(neon), Color.blue(neon))
+            c.drawPath(path, fillP)
+            return
+        }
+        c.save()
+        c.clipPath(path)
+        fillP.shader = LinearGradient(
+            70f, 52f, 188f, 210f,
+            intArrayOf(
+                Color.argb(232, Color.red(core), Color.green(core), Color.blue(core)),
+                Color.argb(214, Color.red(neon), Color.green(neon), Color.blue(neon)),
+                Color.argb(200, Color.red(glow), Color.green(glow), Color.blue(glow))
+            ),
+            floatArrayOf(0f, 0.48f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        c.drawRect(0f, 0f, 256f, 256f, fillP)
+        fillP.shader = null
+        // Crystalline angular facet planes catching sky reflections
+        val f1 = Path().apply { moveTo(48f, 40f); lineTo(186f, 40f); lineTo(118f, 146f); close() }
+        fillP.color = Color.argb(92, 255, 255, 255)
+        c.drawPath(f1, fillP)
+        val f2 = Path().apply { moveTo(118f, 146f); lineTo(208f, 108f); lineTo(164f, 218f); close() }
+        fillP.color = Color.argb(62, Color.red(core), Color.green(core), Color.blue(core))
+        c.drawPath(f2, fillP)
+        val f3 = Path().apply { moveTo(60f, 165f); lineTo(126f, 128f); lineTo(106f, 224f); close() }
+        fillP.color = Color.argb(56, 8, 18, 32)
+        c.drawPath(f3, fillP)
+        c.restore()
+    }
+
+    private fun drawNeonLedGlyph(
+        c: Canvas,
+        type: PowerUpType,
+        cx: Float,
+        cy: Float,
+        scale: Float,
+        neon: Int,
+        core: Int,
+        glow: Int,
+        vividTrackFill: Boolean = false
+    ) {
         c.save()
         c.translate(cx, cy)
         c.scale(scale, scale)
         c.translate(-cx, -cy)
+        val strokeW = if (vividTrackFill) 8.4f else 7.2f
+
         when (type) {
             PowerUpType.NITRO -> {
-                val f1 = Path().apply {
-                    moveTo(cx, 54f); lineTo(182f, 114f); lineTo(156f, 134f); lineTo(cx, 88f); lineTo(100f, 134f); lineTo(74f, 114f); close()
+                // Iconic bold luminous faceted lightning bolt
+                val bolt = Path().apply {
+                    moveTo(cx + 14f, 52f)
+                    lineTo(cx - 46f, 134f)
+                    lineTo(cx - 2f, 134f)
+                    lineTo(cx - 20f, 206f)
+                    lineTo(cx + 48f, 114f)
+                    lineTo(cx + 4f, 114f)
+                    close()
                 }
-                val f2 = Path().apply {
-                    moveTo(cx, 108f); lineTo(184f, 174f); lineTo(158f, 194f); lineTo(cx, 144f); lineTo(98f, 194f); lineTo(72f, 174f); close()
-                }
-                c.drawPath(f1, p); c.drawPath(f2, p)
-            }
-            PowerUpType.SHUNT -> {
-                c.drawCircle(cx, cy, 42f, p)
-                p.style = Paint.Style.STROKE; p.strokeWidth = 10f; p.strokeCap = Paint.Cap.ROUND
-                c.drawArc(RectF(cx - 68f, cy - 68f, cx + 68f, cy + 68f), -135f, 95f, false, p)
-                c.drawArc(RectF(cx - 68f, cy - 68f, cx + 68f, cy + 68f), 45f, 95f, false, p)
-                p.style = Paint.Style.FILL
-            }
-            PowerUpType.BARGE -> {
-                p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND
-                p.strokeWidth = 9f; c.drawCircle(cx, cy, 24f, p)
-                p.strokeWidth = 8f; c.drawCircle(cx, cy, 48f, p)
-                p.strokeWidth = 6f; c.drawCircle(cx, cy, 70f, p)
-                p.style = Paint.Style.FILL
-                c.drawCircle(cx, cy, 10f, p)
-            }
-            PowerUpType.SHIELD -> {
-                val shield = Path().apply {
-                    moveTo(cx, 58f); lineTo(186f, 84f); lineTo(176f, 152f); lineTo(cx, 204f); lineTo(80f, 152f); lineTo(70f, 84f); close()
-                }
-                c.drawPath(shield, p)
+                drawFacetedGlassFill(c, bolt, neon, core, glow, vividTrackFill)
+                drawLedStrokePath(c, bolt, neon, core, strokeW, intense = vividTrackFill)
             }
             PowerUpType.BOLT -> {
-                for (offsetX in floatArrayOf(-38f, 0f, 38f)) {
-                    val s = if (offsetX == 0f) 1f else 0.78f
-                    val bx = cx + offsetX
-                    val bolt = Path().apply {
-                        moveTo(bx + 14f * s, 56f + (1f - s) * 35f)
-                        lineTo(bx - 18f * s, 124f)
-                        lineTo(bx + 4f * s, 124f)
-                        lineTo(bx - 14f * s, 198f - (1f - s) * 35f)
-                        lineTo(bx + 22f * s, 116f)
-                        lineTo(bx - 2f * s, 116f)
+                // Triple diagonal neon purple missiles/bolts
+                for ((ox, oy, sc) in listOf(
+                    Triple(10f, -8f, 1.05f),
+                    Triple(-38f, -24f, 0.72f),
+                    Triple(36f, 28f, 0.72f)
+                )) {
+                    c.save()
+                    c.translate(cx + ox, cy + oy)
+                    c.rotate(42f)
+                    c.scale(sc, sc)
+                    val m = Path().apply {
+                        moveTo(0f, -44f)
+                        quadTo(16f, -18f, 12f, 24f)
+                        lineTo(22f, 36f)
+                        lineTo(8f, 32f)
+                        lineTo(0f, 44f)
+                        lineTo(-8f, 32f)
+                        lineTo(-22f, 36f)
+                        lineTo(-12f, 24f)
+                        quadTo(-16f, -18f, 0f, -44f)
                         close()
                     }
-                    c.drawPath(bolt, p)
+                    val trails = Path().apply {
+                        moveTo(-4f, 48f); lineTo(-10f, 70f)
+                        moveTo(4f, 48f); lineTo(10f, 68f)
+                    }
+                    drawFacetedGlassFill(c, m, neon, core, glow, vividTrackFill)
+                    drawLedStrokePath(c, m, neon, core, strokeW * 0.78f, intense = vividTrackFill)
+                    drawLedStrokePath(c, trails, neon, core, strokeW * 0.65f, intense = vividTrackFill)
+                    c.restore()
                 }
             }
-            PowerUpType.MINE -> {
-                val sunPath = Path()
-                for (i in 0 until 20) {
-                    val r = if (i % 2 == 0) 76f else 44f
-                    val ang = (i * PI.toFloat() / 10f) - PI.toFloat() * 0.5f
-                    val px = cx + cos(ang) * r; val py = cy + sin(ang) * r
-                    if (i == 0) sunPath.moveTo(px, py) else sunPath.lineTo(px, py)
+            PowerUpType.SHUNT -> {
+                // Angled glowing red/coral LED rocket/missile with flame exhaust trails!
+                c.save()
+                c.translate(cx, cy)
+                c.rotate(42f)
+                val body = Path().apply {
+                    moveTo(0f, -72f)
+                    quadTo(28f, -34f, 22f, 26f)
+                    lineTo(40f, 52f)
+                    lineTo(20f, 44f)
+                    lineTo(14f, 56f)
+                    lineTo(-14f, 56f)
+                    lineTo(-20f, 44f)
+                    lineTo(-40f, 52f)
+                    lineTo(-22f, 26f)
+                    quadTo(-28f, -34f, 0f, -72f)
+                    close()
                 }
-                sunPath.close(); c.drawPath(sunPath, p)
-            }
-            PowerUpType.REPAIR -> {
-                c.drawRoundRect(RectF(cx - 20f, 68f, cx + 20f, 188f), 10f, 10f, p)
-                c.drawRoundRect(RectF(68f, cy - 20f, 188f, cy + 20f), 10f, 10f, p)
+                val details = Path().apply {
+                    moveTo(-18f, -26f); lineTo(18f, -26f)
+                    moveTo(-10f, 64f); lineTo(-14f, 90f)
+                    moveTo(0f, 64f); lineTo(0f, 96f)
+                    moveTo(10f, 64f); lineTo(14f, 90f)
+                }
+                drawFacetedGlassFill(c, body, neon, core, glow, vividTrackFill)
+                drawLedStrokePath(c, body, neon, core, strokeW * 0.88f, intense = vividTrackFill)
+                drawLedStrokePath(c, details, neon, core, strokeW * 0.70f, intense = vividTrackFill)
+                c.restore()
             }
             PowerUpType.SNOWBALL -> {
-                p.style = Paint.Style.STROKE; p.strokeWidth = 10f; p.strokeCap = Paint.Cap.ROUND
-                for (i in 0 until 3) {
-                    val ang = i * PI.toFloat() / 3f
-                    val dx = cos(ang) * 64f; val dy = sin(ang) * 64f
-                    c.drawLine(cx - dx, cy - dy, cx + dx, cy + dy, p)
+                // Crisp 6-branch ice-blue LED snowflake with glowing core crystal on track!
+                if (vividTrackFill) {
+                    val coreHex = Path().apply {
+                        for (i in 0 until 6) {
+                            val a = i * (PI.toFloat() / 3f)
+                            val px = cx + cos(a) * 34f
+                            val py = cy + sin(a) * 34f
+                            if (i == 0) moveTo(px, py) else lineTo(px, py)
+                        }
+                        close()
+                    }
+                    drawFacetedGlassFill(c, coreHex, neon, core, glow, vivid = true)
                 }
-                p.style = Paint.Style.FILL
-                c.drawCircle(cx, cy, 16f, p)
+                val snow = Path()
+                for (i in 0 until 6) {
+                    val ang = i * (PI.toFloat() / 3f)
+                    val dx = cos(ang); val dy = sin(ang)
+                    snow.moveTo(cx, cy)
+                    snow.lineTo(cx + dx * 68f, cy + dy * 68f)
+                    val bx = cx + dx * 46f; val by = cy + dy * 46f
+                    snow.moveTo(bx + cos(ang + 0.85f) * 20f, by + sin(ang + 0.85f) * 20f)
+                    snow.lineTo(bx, by)
+                    snow.lineTo(bx + cos(ang - 0.85f) * 20f, by + sin(ang - 0.85f) * 20f)
+                    val ix = cx + dx * 28f; val iy = cy + dy * 28f
+                    snow.moveTo(ix + cos(ang + 0.85f) * 14f, iy + sin(ang + 0.85f) * 14f)
+                    snow.lineTo(ix, iy)
+                    snow.lineTo(ix + cos(ang - 0.85f) * 14f, iy + sin(ang - 0.85f) * 14f)
+                }
+                drawLedStrokePath(c, snow, neon, core, strokeW * 0.72f, intense = vividTrackFill)
+            }
+            PowerUpType.BARGE -> {
+                // Shellshock: glowing central crystalline orb + triple concentric shockwave arcs!
+                val orb = Path().apply { addCircle(cx, cy, if (vividTrackFill) 22f else 12f, Path.Direction.CW) }
+                drawFacetedGlassFill(c, orb, neon, core, glow, vividTrackFill)
+                val waves = Path()
+                for (r in floatArrayOf(30f, 50f, 70f)) {
+                    val oval = RectF(cx - r, cy - r, cx + r, cy + r)
+                    waves.addArc(oval, -42f, 84f)
+                    waves.addArc(oval, 138f, 84f)
+                }
+                waves.addCircle(cx, cy, 12f, Path.Direction.CW)
+                drawLedStrokePath(c, waves, neon, core, strokeW * 0.82f, intense = vividTrackFill)
+            }
+            PowerUpType.MINE -> {
+                // Spiked neon orange sea-mine with inner core circle
+                val mine = Path()
+                val pts = 8
+                for (i in 0 until pts * 2) {
+                    val r = if (i % 2 == 0) 74f else 48f
+                    val ang = i * (PI.toFloat() / pts) - PI.toFloat() * 0.5f
+                    val px = cx + cos(ang) * r
+                    val py = cy + sin(ang) * r
+                    if (i == 0) mine.moveTo(px, py) else mine.lineTo(px, py)
+                }
+                mine.close()
+                drawFacetedGlassFill(c, mine, neon, core, glow, vividTrackFill)
+                mine.addCircle(cx, cy, 24f, Path.Direction.CW)
+                drawLedStrokePath(c, mine, neon, core, strokeW * 0.82f, intense = vividTrackFill)
+            }
+            PowerUpType.SHIELD -> {
+                // Crisp double-rimmed crystalline white/silver shield
+                val outer = Path().apply {
+                    moveTo(cx, 54f)
+                    quadTo(cx + 34f, 68f, cx + 62f, 70f)
+                    lineTo(cx + 56f, 134f)
+                    quadTo(cx + 46f, 178f, cx, 206f)
+                    quadTo(cx - 46f, 178f, cx - 56f, 134f)
+                    lineTo(cx - 62f, 70f)
+                    quadTo(cx - 34f, 68f, cx, 54f)
+                    close()
+                }
+                val inner = Path().apply {
+                    moveTo(cx, 74f)
+                    quadTo(cx + 26f, 84f, cx + 44f, 86f)
+                    lineTo(cx + 40f, 132f)
+                    quadTo(cx + 32f, 162f, cx, 184f)
+                    quadTo(cx - 32f, 162f, cx - 40f, 132f)
+                    lineTo(cx - 44f, 86f)
+                    quadTo(cx - 26f, 84f, cx, 74f)
+                    close()
+                }
+                drawFacetedGlassFill(c, outer, neon, core, glow, vivid = true)
+                drawLedStrokePath(c, outer, neon, core, strokeW * 0.90f, intense = vividTrackFill)
+                drawLedStrokePath(c, inner, neon, core, strokeW * 0.52f, intense = vividTrackFill)
+            }
+            PowerUpType.REPAIR -> {
+                // Iconic angled open-end golden-yellow LED wrench
+                c.save()
+                c.translate(cx, cy)
+                c.rotate(-44f)
+                val w = Path().apply {
+                    moveTo(-14f, 64f)
+                    quadTo(-14f, 78f, 0f, 78f)
+                    quadTo(14f, 78f, 14f, 64f)
+                    lineTo(14f, -18f)
+                    quadTo(38f, -26f, 34f, -58f)
+                    lineTo(16f, -38f)
+                    lineTo(-2f, -44f)
+                    lineTo(-6f, -66f)
+                    quadTo(-38f, -58f, -14f, -18f)
+                    close()
+                }
+                drawFacetedGlassFill(c, w, neon, core, glow, vividTrackFill)
+                drawLedStrokePath(c, w, neon, core, strokeW * 0.85f, intense = vividTrackFill)
+                c.restore()
             }
         }
         c.restore()
@@ -2354,14 +2480,14 @@ class TextureManager {
         val size = 512
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        c.drawColor(Color.rgb(66, 74, 86))
+        c.drawColor(Color.rgb(72, 80, 92))
         val p = Paint()
-        // Smooth slate-charcoal lane shading (bright clean arcade asphalt matching reference)
+        // Smooth clean slate-grey arcade asphalt matching all 4 Rio reference screenshots
         p.shader = LinearGradient(
             0f, 0f, size.toFloat(), 0f,
             intArrayOf(
-                Color.rgb(74, 82, 94), Color.rgb(58, 65, 76), Color.rgb(70, 78, 90),
-                Color.rgb(56, 63, 74), Color.rgb(70, 78, 90), Color.rgb(58, 65, 76), Color.rgb(74, 82, 94)
+                Color.rgb(80, 88, 100), Color.rgb(62, 69, 80), Color.rgb(76, 84, 96),
+                Color.rgb(60, 67, 78), Color.rgb(76, 84, 96), Color.rgb(62, 69, 80), Color.rgb(80, 88, 100)
             ),
             floatArrayOf(0f, 0.16f, 0.34f, 0.50f, 0.66f, 0.84f, 1f),
             Shader.TileMode.CLAMP
@@ -2370,33 +2496,32 @@ class TextureManager {
         p.shader = null
 
         val rng = Random(303)
-        // Very fine subtle asphalt grain (stays clean and crisp, not noisy)
-        for (i in 0 until 2600) {
-            val v = rng.nextInt(54, 96)
-            p.color = Color.argb(42, v, v + 4, v + 8)
+        for (i in 0 until 2400) {
+            val v = rng.nextInt(58, 102)
+            p.color = Color.argb(38, v, v + 4, v + 8)
             val x = rng.nextFloat() * size
             val y = rng.nextFloat() * size
             c.drawRect(x, y, x + 2.0f, y + 2.0f, p)
         }
-        // Subtle racing line rubber skid streaks
-        p.color = Color.argb(36, 26, 30, 38)
-        for (lx in floatArrayOf(110f, 134f, 240f, 264f, 368f, 392f)) {
-            c.drawRect(lx, 0f, lx + 8f, size.toFloat(), p)
+        // Subtle glossy racing tire track grooves
+        p.color = Color.argb(44, 24, 28, 36)
+        for (lx in floatArrayOf(102f, 128f, 232f, 258f, 366f, 392f)) {
+            c.drawRect(lx, 0f, lx + 10f, size.toFloat(), p)
         }
-        // Crisp solid white edge lines
-        p.color = Color.argb(248, 248, 250, 252)
-        c.drawRect(10f, 0f, 20f, size.toFloat(), p)
-        c.drawRect(size - 20f, 0f, size - 10f, size.toFloat(), p)
-        // Crisp white dashed lane markings (note: u=0 is RIGHT -s.rx, u=1 is LEFT +s.rx!)
-        for (dx in floatArrayOf(size * 0.17f, size * 0.68f)) {
-            c.drawRect(dx - 4f, 24f, dx + 4f, 184f, p)
-            c.drawRect(dx - 4f, 280f, dx + 4f, 440f, p)
+        // Razor-crisp solid white edge lines
+        p.color = Color.argb(250, 252, 253, 255)
+        c.drawRect(9f, 0f, 20f, size.toFloat(), p)
+        c.drawRect(size - 20f, 0f, size - 9f, size.toFloat(), p)
+        // White dashed lane dividers (u=0 is RIGHT -s.rx, u=1 is LEFT +s.rx)
+        for (dx in floatArrayOf(size * 0.17f, size * 0.68f, size * 0.84f)) {
+            c.drawRect(dx - 4f, 22f, dx + 4f, 180f, p)
+            c.drawRect(dx - 4f, 278f, dx + 4f, 436f, p)
         }
-        // Crisp double yellow divider lines just RIGHT of center (u = 0.38f), matching reference image!
-        p.color = Color.rgb(250, 204, 21)
+        // Vibrant double yellow divider lines just RIGHT of center (u = 0.38f)
+        p.color = Color.rgb(252, 206, 28)
         val yx = size * 0.38f
-        c.drawRect(yx - 9f, 0f, yx - 3f, size.toFloat(), p)
-        c.drawRect(yx + 3f, 0f, yx + 9f, size.toFloat(), p)
+        c.drawRect(yx - 10f, 0f, yx - 3f, size.toFloat(), p)
+        c.drawRect(yx + 3f, 0f, yx + 10f, size.toFloat(), p)
         return bmp
     }
 
@@ -2405,37 +2530,32 @@ class TextureManager {
         val h = 512
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        // Bright sunlit cream/warm-white coastal Rio facade
-        c.drawColor(Color.rgb(236, 232, 222))
+        c.drawColor(Color.rgb(240, 236, 226))
         val p = Paint()
-        // Horizontal concrete balcony slab bands
         for (row in 0 until 16) {
             val slabY = row * 32f
-            p.color = Color.rgb(212, 206, 194)
+            p.color = Color.rgb(214, 208, 196)
             c.drawRect(0f, slabY + 24f, w.toFloat(), slabY + 32f, p)
-            p.color = Color.rgb(248, 246, 240)
-            c.drawRect(0f, slabY + 22f, w.toFloat(), slabY + 25f, p)
+            p.color = Color.rgb(252, 250, 246)
+            c.drawRect(0f, slabY + 21f, w.toFloat(), slabY + 24f, p)
         }
         val rng = Random(707)
         for (row in 0 until 16) {
-            val y = row * 32f + 5f
+            val y = row * 32f + 4f
             for (col in 0 until 5) {
                 val x = 14f + col * 48f
                 val shade = rng.nextFloat()
-                // Crisp sunlit sky-reflecting blue-slate apartment windows
                 p.color = when {
-                    shade < 0.28f -> Color.rgb(92, 138, 178)
-                    shade < 0.62f -> Color.rgb(66, 102, 138)
-                    shade < 0.85f -> Color.rgb(48, 76, 108)
-                    else -> Color.rgb(122, 168, 204)
+                    shade < 0.30f -> Color.rgb(96, 146, 188)
+                    shade < 0.62f -> Color.rgb(68, 110, 148)
+                    shade < 0.84f -> Color.rgb(52, 84, 118)
+                    else -> Color.rgb(128, 178, 214)
                 }
-                c.drawRect(x, y, x + 32f, y + 16f, p)
-                // Bright crisp diagonal glass highlight stripe
-                p.color = Color.argb(65, 240, 249, 255)
-                c.drawRect(x + 3f, y + 2f, x + 12f, y + 14f, p)
-                // Dark thin window frame
-                p.color = Color.argb(120, 30, 41, 59)
-                c.drawRect(x + 15f, y, x + 17f, y + 16f, p)
+                c.drawRect(x, y, x + 32f, y + 17f, p)
+                p.color = Color.argb(72, 242, 250, 255)
+                c.drawRect(x + 3f, y + 2f, x + 12f, y + 15f, p)
+                p.color = Color.argb(128, 30, 41, 59)
+                c.drawRect(x + 15f, y, x + 17f, y + 17f, p)
             }
         }
         return bmp
@@ -2445,36 +2565,84 @@ class TextureManager {
         val sz = 512
         val bmp = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        c.drawColor(Color.rgb(14, 158, 214))
+        c.drawColor(Color.rgb(12, 166, 224))
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        // Bright turquoise-cerulean layered water bands
         p.shader = LinearGradient(
             0f, 0f, sz.toFloat(), sz.toFloat(),
-            intArrayOf(Color.rgb(8, 145, 198), Color.rgb(18, 178, 224), Color.rgb(12, 136, 196), Color.rgb(22, 186, 226)),
+            intArrayOf(Color.rgb(6, 148, 204), Color.rgb(18, 186, 232), Color.rgb(10, 140, 200), Color.rgb(24, 194, 234)),
             floatArrayOf(0f, 0.35f, 0.68f, 1f),
             Shader.TileMode.MIRROR
         )
         c.drawRect(0f, 0f, sz.toFloat(), sz.toFloat(), p)
         p.shader = null
         val rng = Random(512)
-        // Crisp stylized white foam wave crests
         p.style = Paint.Style.STROKE
-        for (i in 0 until 44) {
+        for (i in 0 until 52) {
             val wy = rng.nextFloat() * sz
             val wx = rng.nextFloat() * sz
-            val wl = 34f + rng.nextFloat() * 78f
-            p.strokeWidth = 2.5f + rng.nextFloat() * 3.0f
-            p.color = Color.argb(rng.nextInt(95, 175), 224, 248, 255)
+            val wl = 36f + rng.nextFloat() * 84f
+            p.strokeWidth = 2.6f + rng.nextFloat() * 3.2f
+            p.color = Color.argb(rng.nextInt(105, 195), 232, 252, 255)
             c.drawLine(wx, wy, wx + wl, wy + (rng.nextFloat() - 0.5f) * 8f, p)
         }
-        // Subtle darker cerulean ripple facets
         p.style = Paint.Style.FILL
-        for (i in 0 until 28) {
+        for (i in 0 until 32) {
             val wx = rng.nextFloat() * sz
             val wy = rng.nextFloat() * sz
-            p.color = Color.argb(45, 2, 102, 158)
-            c.drawOval(RectF(wx, wy, wx + 46f + rng.nextFloat() * 50f, wy + 8f + rng.nextFloat() * 8f), p)
+            p.color = Color.argb(48, 2, 102, 158)
+            c.drawOval(RectF(wx, wy, wx + 48f + rng.nextFloat() * 54f, wy + 8f + rng.nextFloat() * 8f), p)
         }
+        return bmp
+    }
+
+    private fun createTunnelHazardBitmap(): Bitmap {
+        val sz = 256
+        val bmp = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(Color.rgb(248, 204, 28)) // vibrant yellow safety stripe base
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(24, 28, 34) }
+        // Bold diagonal black chevron stripes matching image_611663bc.png & image_f8d07b02.png
+        val step = 64f
+        var x = -sz.toFloat()
+        while (x < sz * 2f) {
+            val path = Path().apply {
+                moveTo(x, 0f)
+                lineTo(x + 32f, 0f)
+                lineTo(x + 32f + sz * 0.45f, sz.toFloat())
+                lineTo(x + sz * 0.45f, sz.toFloat())
+                close()
+            }
+            c.drawPath(path, p)
+            x += step
+        }
+        return bmp
+    }
+
+    private fun createRioGantrySignBitmap(): Bitmap {
+        val w = 512
+        val h = 160
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(Color.rgb(16, 128, 68)) // Brazilian highway green sign
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 7f
+        p.color = Color.WHITE
+        c.drawRoundRect(RectF(8f, 8f, w - 8f, h - 8f), 14f, 14f, p)
+        // Divider between left & right destinations
+        p.strokeWidth = 4f
+        c.drawLine(w * 0.5f, 16f, w * 0.5f, h - 16f, p)
+        p.style = Paint.Style.FILL
+        p.color = Color.WHITE
+        p.textAlign = Paint.Align.CENTER
+        p.typeface = Typeface.DEFAULT_BOLD
+        p.textSize = 34f
+        c.drawText("TÚNEL REBOUÇAS", w * 0.25f, 70f, p)
+        c.drawText("ARCOS DA LAPA", w * 0.75f, 70f, p)
+        p.textSize = 26f
+        p.color = Color.rgb(250, 232, 120)
+        c.drawText("⬇  CENTRO", w * 0.25f, 122f, p)
+        c.drawText("SÃO CONRADO  ⬇", w * 0.75f, 122f, p)
         return bmp
     }
 

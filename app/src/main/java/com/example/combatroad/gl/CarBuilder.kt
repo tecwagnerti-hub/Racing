@@ -570,30 +570,30 @@ class CarBuilder(private val textures: TextureManager) {
                     uvScaleX = 2.4f, uvScaleY = 2.4f
                 )
             } else {
-                drawLitMesh(lit, tmpl.bodyMesh, chassisMat, viewProj, roughness = 0.20f, metalness = 0.28f, hitFlash = hitFlash, carPaintBoost = 1.0f)
+                drawLitMesh(lit, tmpl.bodyMesh, chassisMat, viewProj, roughness = 0.16f, metalness = 0.34f, hitFlash = hitFlash, carPaintBoost = 1.0f)
                 drawLitMesh(lit, tmpl.trimMesh, chassisMat, viewProj, roughness = 0.84f, metalness = 0.05f, hitFlash = hitFlash)
             }
             tmpl.glassMesh?.let { gm ->
-                drawLitMesh(lit, gm, chassisMat, viewProj, roughness = 0.06f, metalness = 0.56f, hitFlash = hitFlash, carPaintBoost = 1.0f)
+                drawLitMesh(lit, gm, chassisMat, viewProj, roughness = 0.05f, metalness = 0.60f, hitFlash = hitFlash, carPaintBoost = 1.0f)
             }
             tmpl.chromeMesh?.let { cm ->
                 if (tmpl.isRatRod) {
                     drawLitMesh(lit, cm, chassisMat, viewProj, roughness = 0.34f, metalness = 0.72f, hitFlash = hitFlash, carPaintBoost = 0.35f)
                 } else {
-                    drawLitMesh(lit, cm, chassisMat, viewProj, roughness = 0.10f, metalness = 0.90f, hitFlash = hitFlash, carPaintBoost = 1.0f)
+                    drawLitMesh(lit, cm, chassisMat, viewProj, roughness = 0.08f, metalness = 0.92f, hitFlash = hitFlash, carPaintBoost = 1.0f)
                 }
             }
-            val headGlow = max(if (isInTunnelOrNight) 2.55f else 0.62f, headlightFlash * 4.2f)
+            val headGlow = max(if (isInTunnelOrNight) 2.75f else 0.72f, headlightFlash * 4.4f)
             drawLitMesh(
                 lit, tmpl.headEmissiveMesh, chassisMat, viewProj,
-                emissiveX = headGlow, emissiveY = headGlow * 0.97f, emissiveZ = headGlow * 0.88f,
-                roughness = 0.16f, metalness = 0.18f, hitFlash = hitFlash
+                emissiveX = headGlow, emissiveY = headGlow * 0.97f, emissiveZ = headGlow * 0.90f,
+                roughness = 0.14f, metalness = 0.20f, hitFlash = hitFlash
             )
-            val tailBoost = if (isBraking) 1.95f else if (isInTunnelOrNight) 1.05f else 0.82f
+            val tailBoost = if (isBraking) 2.35f else if (isInTunnelOrNight) 1.35f else 1.02f
             drawLitMesh(
                 lit, tmpl.tailEmissiveMesh, chassisMat, viewProj,
-                emissiveX = tailBoost, emissiveY = 0.09f, emissiveZ = 0.06f,
-                roughness = 0.16f, metalness = 0.12f, hitFlash = hitFlash
+                emissiveX = tailBoost, emissiveY = 0.11f, emissiveZ = 0.07f,
+                roughness = 0.14f, metalness = 0.14f, hitFlash = hitFlash
             )
             tmpl.amberEmissiveMesh?.let { am ->
                 drawLitMesh(

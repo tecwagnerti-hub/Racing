@@ -4591,13 +4591,13 @@ class CombatRoadEngine(
         val camUpX = smooth.upX; val camUpY = smooth.upY; val camUpZ = smooth.upZ
 
         val spdNorm = (target.speed / 100f).coerceIn(0f, 1.25f)
-        val boostFov = if (target.boostTimer > 0f) 14f else 0f
-        val loopFov = if (target.useBasis3D) 6f else 0f
+        val boostFov = if (target.boostTimer > 0f) 9.5f else 0f
+        val loopFov = if (target.useBasis3D) 5f else 0f
         val targetFov = (when (mode) {
-            CameraMode.BLUR_CLOSE -> 56f + spdNorm * 14f + boostFov + loopFov
-            CameraMode.BLUR_FAR -> 60f + spdNorm * 14f + boostFov + loopFov
-            CameraMode.BUMPER -> 74f + spdNorm * 14f + boostFov + loopFov * 0.5f
-        }).coerceIn(52f, 98f)
+            CameraMode.BLUR_CLOSE -> 52f + spdNorm * 8.5f + boostFov + loopFov
+            CameraMode.BLUR_FAR -> 56f + spdNorm * 8.5f + boostFov + loopFov
+            CameraMode.BUMPER -> 72f + spdNorm * 10f + boostFov + loopFov * 0.5f
+        }).coerceIn(50f, 92f)
         smooth.currentFov += (targetFov - smooth.currentFov) * min(1f, (if (target.boostTimer > 0f) 10.5f else 8f) * dt)
 
         val lift = target.airHeight + target.hopY
@@ -4632,12 +4632,12 @@ class CombatRoadEngine(
             lookY = carY + camFwdY * 28f + camUpY * 1.15f
             lookZ = carZ + camFwdZ * 28f + camUpZ * 1.15f
         } else {
-            val baseBackDist = (if (mode == CameraMode.BLUR_CLOSE) 3.55f else 4.95f) + (if (target.boostTimer > 0f) 0.48f else 0f)
-            val baseHeight = (if (mode == CameraMode.BLUR_CLOSE) 1.56f else 2.15f) + orbitPitch * 3.0f
-            val backDist = if (target.useBasis3D) baseBackDist * 1.10f else baseBackDist
+            val baseBackDist = (if (mode == CameraMode.BLUR_CLOSE) 4.25f else 5.65f) + (if (target.boostTimer > 0f) 0.42f else 0f)
+            val baseHeight = (if (mode == CameraMode.BLUR_CLOSE) 2.55f else 3.25f) + orbitPitch * 3.0f
+            val backDist = if (target.useBasis3D) baseBackDist * 1.12f else baseBackDist
             val height = if (target.useBasis3D) baseHeight * 0.96f else baseHeight
-            val lookAheadDist = if (orbiting) 0f else if (target.useBasis3D) 11.5f else 12.2f
-            val lookUpLift = if (target.useBasis3D) 1.65f else 0.78f
+            val lookAheadDist = if (orbiting) 0f else if (target.useBasis3D) 12.0f else 14.5f
+            val lookUpLift = if (target.useBasis3D) 1.55f else 0.52f
             desiredX = carX - camFwdX * backDist + camUpX * height
             desiredY = carY - camFwdY * backDist + camUpY * height
             desiredZ = carZ - camFwdZ * backDist + camUpZ * height

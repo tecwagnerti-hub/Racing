@@ -65,8 +65,13 @@ class CombatRoadRenderer(
     private var frameCounter = 0
     private var fpsAccumNs = 0L
     private var fpsFrames = 0
-    // Progressive GL init avoids blocking the first eglSwapBuffers() past Android's 1000ms SurfaceSyncGroup timeout.
+    // Progressive GL init avoids blocking eglSwapBuffers() past Android's 1000ms SurfaceSyncGroup timeout.
     private var initStage = 0
+    @Volatile private var surfaceSyncFrames = 2
+
+    companion object {
+        private const val READY_STAGE = 14
+    }
 
     // Zero-allocation per-frame scratch buffers
     private val scratchCamPos = FloatArray(3)
@@ -111,6 +116,7 @@ class CombatRoadRenderer(
 
         // Reset stage so a fast initial clear+swap completes immediately (and handles EGL context loss cleanly).
         initStage = 0
+        surfaceSyncFrames = 2
         quadShader = null
         presentShader = null
         shadowShader = null
@@ -140,6 +146,8 @@ class CombatRoadRenderer(
         engine.surfaceWidthPx = screenWidth
         engine.surfaceHeightPx = screenHeight
         GLES30.glViewport(0, 0, screenWidth, screenHeight)
+        // Yield heavy GL work on the next couple frames so SurfaceSyncGroup finishes immediately after resize/rotation.
+        surfaceSyncFrames = 2
     }
 
     override fun onDrawFrame(gl: GL10?) {
@@ -147,7 +155,16 @@ class CombatRoadRenderer(
         GLES30.glClearColor(0.04f, 0.06f, 0.1f, 1f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
 
-        if (initStage < 3) {
+        val deferHeavyWork = surfaceSyncFrames > 0
+        if (deferHeavyWork) {
+            surfaceSyncFrames--
+        }
+
+        if (initStage < READY_STAGE) {
+            // During launch, immersive-mode, or rotation SurfaceSyncGroup syncs, swap an instant clear frame.
+            if (deferHeavyWork) {
+                return
+            }
             when (initStage) {
                 0 -> {
                     // Swap an immediate dark frame so SurfaceSyncGroup finishes in <16ms on launch.
@@ -155,26 +172,68 @@ class CombatRoadRenderer(
                 }
                 1 -> {
                     litShader = ShaderProgram(Shaders.LIT_VERTEX, Shaders.LIT_FRAGMENT, "Lit")
-                    unlitShader = ShaderProgram(Shaders.UNLIT_VERTEX, Shaders.UNLIT_FRAGMENT, "Unlit")
-                    skyShader = ShaderProgram(Shaders.SKY_VERTEX, Shaders.SKY_FRAGMENT, "Sky")
-                    presentShader = ShaderProgram(Shaders.PRESENT_VERTEX, Shaders.PRESENT_FRAGMENT, "Present")
-                    shadowShader = runCatching {
-                        ShaderProgram(Shaders.SHADOW_VERTEX, Shaders.SHADOW_FRAGMENT, "Shadow")
-                    }.getOrNull()
-                    textures = TextureManager()
-                    val q = graphicsSettings.quality
-                    textures.applyQuality(q.anisotropyCap, q.trilinearMips)
                     initStage = 2
                 }
                 2 -> {
+                    unlitShader = ShaderProgram(Shaders.UNLIT_VERTEX, Shaders.UNLIT_FRAGMENT, "Unlit")
+                    initStage = 3
+                }
+                3 -> {
+                    skyShader = ShaderProgram(Shaders.SKY_VERTEX, Shaders.SKY_FRAGMENT, "Sky")
+                    initStage = 4
+                }
+                4 -> {
+                    presentShader = ShaderProgram(Shaders.PRESENT_VERTEX, Shaders.PRESENT_FRAGMENT, "Present")
+                    initStage = 5
+                }
+                5 -> {
+                    shadowShader = runCatching {
+                        ShaderProgram(Shaders.SHADOW_VERTEX, Shaders.SHADOW_FRAGMENT, "Shadow")
+                    }.getOrNull()
+                    initStage = 6
+                }
+                6 -> {
+                    textures = TextureManager()
+                    val q = graphicsSettings.quality
+                    textures.applyQuality(q.anisotropyCap, q.trilinearMips)
+                    initStage = 7
+                }
+                7 -> {
                     carBuilder = CarBuilder(textures)
+                    initStage = 8
+                }
+                8 -> {
                     trackBuilder = TrackBuilder(textures)
+                    initStage = 9
+                }
+                9 -> {
                     if (!engine.showcaseMode) {
                         powerUpVisuals = PowerUpVisualBuilder(textures)
                         trackMeshes = trackBuilder.buildTrackMeshes(engine.currentTrackSpec, engine.builtTrack)
+                        lastFrameNs = SystemClock.elapsedRealtimeNanos()
+                        initStage = READY_STAGE
+                    } else {
+                        textures.workshopFloorTexId
+                        initStage = 10
                     }
+                }
+                10 -> {
+                    textures.workshopWallTexId
+                    initStage = 11
+                }
+                11 -> {
+                    textures.turntableDeckTexId
+                    initStage = 12
+                }
+                12 -> {
+                    textures.workshopBannerTexId
+                    initStage = 13
+                }
+                13 -> {
+                    textures.shadowTexId
+                    textures.rubberGrainTexId
                     lastFrameNs = SystemClock.elapsedRealtimeNanos()
-                    initStage = 3
+                    initStage = READY_STAGE
                 }
             }
             return
@@ -228,7 +287,7 @@ class CombatRoadRenderer(
             trackMeshes = null
         }
 
-        val rebuild = pendingTrackRebuild
+        val rebuild = if (!deferHeavyWork) pendingTrackRebuild else null
         if (rebuild != null) {
             pendingTrackRebuild = null
             if (powerUpVisuals == null) {
@@ -245,7 +304,7 @@ class CombatRoadRenderer(
             return
         }
 
-        if (!engine.showcaseMode && engine.builtTrack.samples.isNotEmpty()) {
+        if (!deferHeavyWork && !engine.showcaseMode && engine.builtTrack.samples.isNotEmpty()) {
             if (powerUpVisuals == null) {
                 powerUpVisuals = PowerUpVisualBuilder(textures)
             }
@@ -265,8 +324,8 @@ class CombatRoadRenderer(
         val targetW = (screenWidth * effResScale).toInt().coerceAtLeast(128)
         val targetH = (screenHeight * effResScale).toInt().coerceAtLeast(128)
 
-        // Bake up to 2 real 3D car studio snapshots per frame into CarSnapshotCache (LAN lobby, car cards)
-        if (CarSnapshotCache.hasPending()) {
+        // Bake at most 1 real 3D car studio snapshot per frame and never during surface resize syncs
+        if (!deferHeavyWork && CarSnapshotCache.hasPending()) {
             renderPendingCarSnapshots()
         }
 
@@ -1014,7 +1073,7 @@ class CombatRoadRenderer(
     }
 
     private fun renderPendingCarSnapshots() {
-        val batch = CarSnapshotCache.pollBatch(maxCount = 2)
+        val batch = CarSnapshotCache.pollBatch(maxCount = 1)
         if (batch.isEmpty()) return
 
         val snapW = 384

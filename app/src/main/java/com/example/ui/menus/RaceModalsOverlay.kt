@@ -953,6 +953,17 @@ fun ResultsModalOverlay(
                     }
 
                     if (tournament != null && !tournament.completed) {
+                        if (raceMode == RaceMode.STREET) {
+                            OutlinedButton(
+                                onClick = onRestart,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.height(48.dp).testTag("results_repeat_street_button")
+                            ) {
+                                Icon(Icons.Filled.Refresh, contentDescription = null, tint = CombatColors.AmberGold)
+                                Spacer(Modifier.width(4.dp))
+                                Text("REPETIR PISTA", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                            }
+                        }
                         Button(
                             onClick = onNextCupStage,
                             colors = ButtonDefaults.buttonColors(containerColor = CombatColors.CyanNeon, contentColor = CombatColors.DeepSpace),

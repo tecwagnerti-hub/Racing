@@ -397,57 +397,112 @@ class PowerUpVisualBuilder(private val textures: TextureManager) {
             val g = ((meta.colorHex ushr 8) and 0xFF) / 255f
             val b = (meta.colorHex and 0xFF) / 255f
 
-            // 1. Ground glow pad
+            // 1. Intense circular plasma ground reticle ring + ambient radial pool + side beacon nodes (matching image_cd0b338b.png!)
             GLES30.glEnable(GLES30.GL_BLEND)
             GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE)
             GLES30.glDepthMask(false)
             unlit.use()
+            val pulse = sin(raceTime * 4.8f + p.rotPhase)
             Matrix.setIdentityM(m, 0)
             Matrix.translateM(m, 0, p.x, p.y + 0.06f, p.z)
-            val auraScale = 1.65f + 0.18f * sin(raceTime * 5f + p.rotPhase)
+            val auraScale = 1.78f + 0.16f * pulse
             Matrix.scaleM(m, 0, auraScale, 1f, auraScale)
             Matrix.multiplyMM(mvp, 0, viewProj, 0, m, 0)
             unlit.setMat4("uMvpMatrix", mvp)
             unlit.setVec2("uUvScale", 1f, 1f)
             unlit.setInt("uUseVertexColor", 0)
             unlit.setInt("uUseTexture", 1)
-            unlit.setVec4("uColor", r, g, b, 0.82f)
+            unlit.setVec4("uColor", r, g, b, 0.78f)
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures.glowDiscTexId)
             unlit.setInt("uTexture", 0)
             pickupAuraDiscMesh.draw()
 
-            // 2. Floating neon Blur bag glass tile billboard (enlarged for clear high-speed visibility!)
-            val toCamYaw = atan2(camPos[0] - p.x, camPos[2] - p.z)
-            val tileTexId = textures.getBlurBagSlotTexId(p.type)
-            val tileScale = 2.48f + 0.14f * sin(raceTime * 6f + p.rotPhase * 2.5f)
-            val hoverY = p.y + 1.58f + bob
+            // Outer neon plasma ring on asphalt
+            val ringScale = 1.42f + 0.09f * pulse
+            Matrix.setIdentityM(m, 0)
+            Matrix.translateM(m, 0, p.x, p.y + 0.09f, p.z)
+            Matrix.rotateM(m, 0, 90f, 1f, 0f, 0f)
+            Matrix.scaleM(m, 0, ringScale, ringScale, 1f)
+            Matrix.multiplyMM(mvp, 0, viewProj, 0, m, 0)
+            unlit.setMat4("uMvpMatrix", mvp)
+            unlit.setInt("uUseTexture", 0)
+            unlit.setInt("uUseVertexColor", 0)
+            unlit.setVec4("uColor", r, g, b, 0.96f)
+            orbRingMesh.draw()
 
-            // Outer soft neon bloom halo
-            GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE)
+            // Pure white-hot inner plasma ring filament directly on top
+            Matrix.setIdentityM(m, 0)
+            Matrix.translateM(m, 0, p.x, p.y + 0.105f, p.z)
+            Matrix.rotateM(m, 0, 90f, 1f, 0f, 0f)
+            Matrix.scaleM(m, 0, ringScale * 0.96f, ringScale * 0.96f, 0.42f)
+            Matrix.multiplyMM(mvp, 0, viewProj, 0, m, 0)
+            unlit.setMat4("uMvpMatrix", mvp)
+            unlit.setVec4("uColor", 1f, 1f, 1f, 0.92f)
+            orbRingMesh.draw()
+
+            // Glowing left/right beacon spark nodes flanking the ground ring
+            val toCamYaw = atan2(camPos[0] - p.x, camPos[2] - p.z)
+            val rightX = cos(toCamYaw)
+            val rightZ = -sin(toCamYaw)
+            val nodeDist = ringScale * 1.24f
+            unlit.setInt("uUseTexture", 1)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures.glowDiscTexId)
+            for (side in floatArrayOf(-1f, 1f)) {
+                Matrix.setIdentityM(m, 0)
+                Matrix.translateM(m, 0, p.x + rightX * side * nodeDist, p.y + 0.14f, p.z + rightZ * side * nodeDist)
+                Matrix.rotateM(m, 0, toCamYaw * 57.29578f, 0f, 1f, 0f)
+                Matrix.scaleM(m, 0, 0.56f, 0.34f, 1f)
+                Matrix.multiplyMM(mvp, 0, viewProj, 0, m, 0)
+                unlit.setMat4("uMvpMatrix", mvp)
+                unlit.setVec4("uColor", 1f, 1f, 1f, 0.90f)
+                badgeQuadMesh.draw()
+            }
+
+            // 2. Floating BORDERLESS faceted luminous LED glyph billboard (NO square frame on the track!)
+            val glyphTexId = textures.getTrackPickupTexId(p.type)
+            val glyphScale = 3.18f + 0.16f * sin(raceTime * 5.2f + p.rotPhase * 2.2f)
+            val hoverY = p.y + 1.98f + bob
+
+            // Soft rising energy aura linking ground ring to floating icon
+            Matrix.setIdentityM(m, 0)
+            Matrix.translateM(m, 0, p.x, p.y + 0.95f, p.z)
+            Matrix.rotateM(m, 0, toCamYaw * 57.29578f, 0f, 1f, 0f)
+            Matrix.scaleM(m, 0, 1.55f, 2.25f, 1f)
+            Matrix.multiplyMM(mvp, 0, viewProj, 0, m, 0)
+            unlit.setMat4("uMvpMatrix", mvp)
+            unlit.setVec4("uColor", r, g, b, 0.34f)
+            badgeQuadMesh.draw()
+
+            // Intense outer additive LED bloom halo directly behind icon
             Matrix.setIdentityM(m, 0)
             Matrix.translateM(m, 0, p.x, hoverY, p.z)
             Matrix.rotateM(m, 0, toCamYaw * 57.29578f, 0f, 1f, 0f)
-            Matrix.scaleM(m, 0, tileScale * 1.18f, tileScale * 1.18f, 1f)
+            Matrix.scaleM(m, 0, glyphScale * 1.48f, glyphScale * 1.48f, 1f)
             Matrix.multiplyMM(mvp, 0, viewProj, 0, m, 0)
             unlit.setMat4("uMvpMatrix", mvp)
-            unlit.setVec4("uColor", r, g, b, 0.45f)
-            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures.glowDiscTexId)
+            unlit.setVec4("uColor", r, g, b, 0.62f)
             badgeQuadMesh.draw()
 
-            // Core translucent glass neon tile matching Blur bag icon
+            // Crisp borderless luminous faceted glass-neon icon hovering cleanly over the road
             GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
             Matrix.setIdentityM(m, 0)
             Matrix.translateM(m, 0, p.x, hoverY, p.z)
             Matrix.rotateM(m, 0, toCamYaw * 57.29578f, 0f, 1f, 0f)
-            Matrix.scaleM(m, 0, tileScale, tileScale, 1f)
+            Matrix.scaleM(m, 0, glyphScale, glyphScale, 1f)
             Matrix.multiplyMM(mvp, 0, viewProj, 0, m, 0)
             unlit.setMat4("uMvpMatrix", mvp)
-            unlit.setVec4("uColor", 1f, 1f, 1f, 0.99f)
-            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tileTexId)
+            unlit.setVec4("uColor", 1f, 1f, 1f, 1f)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, glyphTexId)
             GLES30.glDisable(GLES30.GL_CULL_FACE)
             bagTileQuadMesh.draw()
+
+            // Additive neon self-illumination pass so it glows vibrantly even against sunny sky/arches!
+            GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE)
+            unlit.setVec4("uColor", 1f, 1f, 1f, 0.42f)
+            bagTileQuadMesh.draw()
             GLES30.glEnable(GLES30.GL_CULL_FACE)
+            GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
             GLES30.glDepthMask(true)
         }
     }

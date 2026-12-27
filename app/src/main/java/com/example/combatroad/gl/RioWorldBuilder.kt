@@ -1,5 +1,6 @@
 package com.example.combatroad.gl
 
+import com.example.combatroad.game.TrackMath
 import com.example.combatroad.model.*
 import kotlin.math.*
 import kotlin.random.Random
@@ -514,6 +515,144 @@ object RioWorldBuilder {
         )
     }
 
+    private fun addBroadleafTree(
+        structs: MutableList<MeshData>,
+        tx: Float,
+        ty: Float,
+        tz: Float,
+        scale: Float,
+        rng: Random
+    ) {
+        val h = 4.2f * scale
+        // Tapered curved trunk + two forks
+        structs.add(
+            MeshBuilder.colorize(
+                MeshBuilder.transformMesh(MeshBuilder.createCylinder(0.26f * scale, 0.42f * scale, h, 7), tx = tx, ty = ty + h * 0.48f, tz = tz, rz = (rng.nextFloat() - 0.5f) * 0.16f),
+                0xFF6B472B.toInt()
+            )
+        )
+        // Lush multi-cluster low-poly faceted green canopy matching images 2 & 4
+        val greens = intArrayOf(0xFF2FA346.toInt(), 0xFF3FB852.toInt(), 0xFF24853B.toInt(), 0xFF53C962.toInt())
+        val puffs = arrayOf(
+            floatArrayOf(0f, h + 1.4f * scale, 0f, 2.75f * scale, 0.72f),
+            floatArrayOf(-1.65f * scale, h + 0.8f * scale, 0.9f * scale, 2.0f * scale, 0.76f),
+            floatArrayOf(1.6f * scale, h + 0.9f * scale, -0.7f * scale, 2.15f * scale, 0.74f),
+            floatArrayOf(0.5f * scale, h + 2.35f * scale, 0.6f * scale, 1.8f * scale, 0.78f),
+            floatArrayOf(-0.8f * scale, h + 1.95f * scale, -1.1f * scale, 1.65f * scale, 0.75f)
+        )
+        for ((idx, pf) in puffs.withIndex()) {
+            structs.add(
+                MeshBuilder.colorize(
+                    MeshBuilder.transformMesh(
+                        MeshBuilder.createSphere(pf[3], 7, 5),
+                        tx = tx + pf[0], ty = ty + pf[1], tz = tz + pf[2], sy = pf[4]
+                    ),
+                    greens[(idx + rng.nextInt(greens.size)) % greens.size]
+                )
+            )
+        }
+    }
+
+    private fun addColonialTownhouse(
+        structs: MutableList<MeshData>,
+        bx: Float,
+        by: Float,
+        bz: Float,
+        yaw: Float,
+        width: Float,
+        height: Float,
+        depth: Float,
+        facadeHex: Int
+    ) {
+        val trimHex = 0xFFF8F4EC.toInt()
+        val windowDark = 0xFF2A3B4C.toInt()
+        val roofHex = 0xFFB8543C.toInt()
+        // Main painted colonial plaster facade
+        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(width, height, depth), tx = bx, ty = by + height * 0.5f - 0.5f, tz = bz, ry = yaw), facadeHex))
+        // White parapet cornice & terracotta pitched cap
+        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(width + 0.5f, 0.7f, depth + 0.5f), tx = bx, ty = by + height - 0.2f, tz = bz, ry = yaw), trimHex))
+        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createTaperedBox(width + 0.3f, 2.2f, depth + 0.3f, 0.96f, 0.25f), tx = bx, ty = by + height + 1.0f, tz = bz, ry = yaw), roofHex))
+        // Front shuttered arched windows facing road
+        val cosY = cos(yaw); val sinY = sin(yaw)
+        val floors = (height / 4.2f).toInt().coerceIn(2, 4)
+        val cols = (width / 3.4f).toInt().coerceIn(2, 5)
+        for (fl in 0 until floors) {
+            val wy = by + 2.2f + fl * 3.8f
+            for (co in 0 until cols) {
+                val lat = (co - (cols - 1) * 0.5f) * 3.0f
+                val frontOff = depth * 0.51f
+                // Draw window recess on both front & back so orientation always reads cleanly
+                for (side in floatArrayOf(-1f, 1f)) {
+                    val wx = bx + cosY * lat + sinY * (frontOff * side)
+                    val wz = bz - sinY * lat + cosY * (frontOff * side)
+                    structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(1.25f, 2.1f, 0.22f), tx = wx, ty = wy, tz = wz, ry = yaw), windowDark))
+                    structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(1.55f, 0.24f, 0.34f), tx = wx, ty = wy - 1.08f, tz = wz, ry = yaw), trimHex))
+                }
+            }
+        }
+    }
+
+    /**
+     * Builds the iconic white double-tiered Arcos da Lapa aqueduct sweeping over the avenue
+     * right past the tunnel exit (matching image_de29d80b.png)!
+     */
+    private fun addArcosDaLapa(
+        structs: MutableList<MeshData>,
+        s: TrackSample,
+        halfW: Float
+    ) {
+        val white = 0xFFF2F0E8.toInt()
+        val creamShade = 0xFFDBD6C8.toInt()
+        val railMetal = 0xFF334155.toInt()
+        val tramYellow = 0xFFFACC15.toInt()
+        val spanHalf = halfW + 58f
+        val yaw = atan2(s.tx, s.tz)
+
+        // Heavy lower deck piers & dramatic arches clear across the road & sidewalks (clearance height = 10.6m)
+        val archStep = 10.2f
+        var lat = -spanHalf
+        while (lat <= spanHalf) {
+            val onRoad = abs(lat) < (halfW + 0.6f)
+            val px = s.x + s.rx * lat
+            val pz = s.z + s.rz * lat
+            if (!onRoad) {
+                structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(2.4f, 12.2f, 4.6f), tx = px, ty = s.y + 5.6f, tz = pz, ry = yaw), white))
+                structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(2.9f, 1.0f, 5.1f), tx = px, ty = s.y + 11.4f, tz = pz, ry = yaw), creamShade))
+            }
+            lat += archStep
+        }
+        // Main lower white spandrel deck spanning above the entire highway
+        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(spanHalf * 2f + 8f, 2.2f, 4.8f), tx = s.x, ty = s.y + 12.4f, tz = s.z, ry = yaw), white))
+        // Twin flanking monumental road portal pillars cradling the highway span
+        for (side in floatArrayOf(-1f, 1f)) {
+            val pLat = side * (halfW + 2.8f)
+            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(4.2f, 13.6f, 5.2f), tx = s.x + s.rx * pLat, ty = s.y + 6.2f, tz = s.z + s.rz * pLat, ry = yaw), white))
+            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(4.7f, 1.0f, 5.6f), tx = s.x + s.rx * pLat, ty = s.y + 12.2f, tz = s.z + s.rz * pLat, ry = yaw), creamShade))
+        }
+        // Upper delicate white colonial arcade (signature double-tier silhouette!)
+        var uLat = -spanHalf
+        val uStep = 5.4f
+        while (uLat <= spanHalf) {
+            val ux = s.x + s.rx * uLat
+            val uz = s.z + s.rz * uLat
+            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(1.35f, 6.2f, 3.8f), tx = ux, ty = s.y + 16.5f, tz = uz, ry = yaw), white))
+            // Subtle curved arch haunch blocks
+            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(uStep - 0.8f, 1.0f, 3.7f), tx = ux + s.rx * (uStep * 0.5f), ty = s.y + 19.4f, tz = uz + s.rz * (uStep * 0.5f), ry = yaw), creamShade))
+            uLat += uStep
+        }
+        // Top aqueduct parapet cornice + overhead tram catenary masts & tiny yellow Santa Teresa tram!
+        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(spanHalf * 2f + 10f, 1.8f, 4.4f), tx = s.x, ty = s.y + 20.6f, tz = s.z, ry = yaw), white))
+        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(spanHalf * 2f + 8f, 0.25f, 0.25f), tx = s.x, ty = s.y + 24.4f, tz = s.z, ry = yaw), railMetal))
+        var mLat = -spanHalf + 12f
+        while (mLat <= spanHalf - 12f) {
+            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createCylinder(0.14f, 0.16f, 3.8f, 6), tx = s.x + s.rx * mLat, ty = s.y + 23.0f, tz = s.z + s.rz * mLat), railMetal))
+            mLat += 20f
+        }
+        // Iconic yellow Santa Teresa Bondinho crossing high above!
+        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(7.8f, 2.5f, 2.3f), tx = s.x + s.rx * 4.5f, ty = s.y + 22.8f, tz = s.z + s.rz * 4.5f, ry = yaw), tramYellow))
+        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(8.2f, 0.45f, 2.5f), tx = s.x + s.rx * 4.5f, ty = s.y + 24.2f, tz = s.z + s.rz * 4.5f, ry = yaw), white))
+    }
+
     fun appendRioChunk(
         samples: List<TrackSample>,
         startIdx: Int,
@@ -524,7 +663,8 @@ object RioWorldBuilder {
         emissives: MutableList<MeshData>,
         buildings: MutableList<MeshData>,
         copaWalks: MutableList<MeshData>,
-        oceanMeshes: MutableList<MeshData>
+        oceanMeshes: MutableList<MeshData>,
+        tunnelZones: List<TrackZoneRange> = emptyList()
     ): Boolean {
         val n = samples.size
         val beachColors = intArrayOf(
@@ -533,143 +673,276 @@ object RioWorldBuilder {
             0xFFEF4444.toInt(), // coral red
             0xFFFCFDFF.toInt()  // crisp white
         )
+        val colonialColors = intArrayOf(
+            0xFFE7A977.toInt(), // warm ochre
+            0xFFD97C6A.toInt(), // coral terracotta
+            0xFF7CB7AD.toInt(), // soft coastal teal
+            0xFFEDE2C8.toInt(), // cream limewash
+            0xFFE6C275.toInt(), // golden colonial
+            0xFFCC9999.toInt()  // dusty rose
+        )
+        val rockColors = intArrayOf(0xFF8C7B6B.toInt(), 0xFF7A6A5B.toInt(), 0xFF9E8D7C.toInt())
 
         val segStart = startIdx.coerceAtLeast(0)
         val segEnd = min(endIdx, n - 1)
-        val chunkHasOpenRoad = (segStart..segEnd).any { !samples[it].inLoop }
+        val denom = max(1, n - 1).toFloat()
+        val midProg = ((segStart + segEnd) * 0.5f) / denom
+        val isBeachStage = midProg < 0.34f
+        val isCliffApproach = midProg in 0.31f..0.43f
+        val isLapaStage = midProg > 0.57f
+        val chunkHasOpenRoad = (segStart..segEnd).any { idx ->
+            !samples[idx].inLoop && !TrackMath.isProgressInZones(idx / denom, tunnelZones)
+        }
 
-        // 1. CONTINUOUS LOFTED COASTAL RIBBONS (ZERO gaps, ZERO horizon mountains on the track!)
+        // 1. CONTINUOUS LOFTED RIBBONS (Beachfront -> Cliff Sidewalk -> Lapa Colonial Avenue)
         if (chunkHasOpenRoad && segEnd > segStart) {
-            // LEFT (+s.rx): Wide iconic wavy black-and-white Copacabana mosaic sidewalk (calçadão)
-            buildLateralRibbon(
-                samples, segStart, segEnd,
-                dLow = halfW + 1.42f, dHigh = halfW + 10.6f,
-                yOffLow = 0.05f, yOffHigh = 0.05f,
-                colorLow = 0xFFFFFFFF.toInt(), colorHigh = 0xFFFFFFFF.toInt(),
-                uScale = 1.0f, vTileMeters = 16.0f,
-                includeColors = false
-            )?.let { copaWalks.add(it) }
+            if (isBeachStage) {
+                // LEFT (+s.rx): Wide iconic wavy black-and-white Copacabana mosaic sidewalk
+                buildLateralRibbon(
+                    samples, segStart, segEnd,
+                    dLow = halfW + 1.42f, dHigh = halfW + 10.6f,
+                    yOffLow = 0.05f, yOffHigh = 0.05f,
+                    colorLow = 0xFFFFFFFF.toInt(), colorHigh = 0xFFFFFFFF.toInt(),
+                    uScale = 1.0f, vTileMeters = 16.0f,
+                    includeColors = false
+                )?.let { copaWalks.add(it) }
 
-            // LEFT (+s.rx): Wide golden sandy beach sloping gently toward the turquoise surf
-            buildLateralRibbon(
-                samples, segStart, segEnd,
-                dLow = halfW + 10.55f, dHigh = halfW + 52.0f,
-                yOffLow = -0.02f, yOffHigh = -0.42f,
-                colorLow = COL_SAND, colorHigh = COL_SAND_WET,
-                includeColors = true, normalSlopeUpX = 0.01f
-            )?.let { structs.add(it) }
+                // LEFT (+s.rx): Wide golden sandy beach sloping gently toward turquoise surf
+                buildLateralRibbon(
+                    samples, segStart, segEnd,
+                    dLow = halfW + 10.55f, dHigh = halfW + 52.0f,
+                    yOffLow = -0.02f, yOffHigh = -0.42f,
+                    colorLow = COL_SAND, colorHigh = COL_SAND_WET,
+                    includeColors = true, normalSlopeUpX = 0.01f
+                )?.let { structs.add(it) }
 
-            // LEFT (+s.rx): Scalloped crisp white surf foam stripe
-            buildLateralRibbon(
-                samples, segStart, segEnd,
-                dLow = halfW + 49.0f, dHigh = halfW + 58.0f,
-                yOffLow = -0.34f, yOffHigh = -0.36f,
-                colorLow = COL_FOAM, colorHigh = 0xFFB8ECFA.toInt(),
-                waveAmpLow = 2.6f, waveAmpHigh = 3.2f, waveFreq = 0.11f,
-                includeColors = true
-            )?.let { structs.add(it) }
+                // LEFT (+s.rx): Scalloped crisp white surf foam stripe
+                buildLateralRibbon(
+                    samples, segStart, segEnd,
+                    dLow = halfW + 49.0f, dHigh = halfW + 58.0f,
+                    yOffLow = -0.34f, yOffHigh = -0.36f,
+                    colorLow = COL_FOAM, colorHigh = 0xFFB8ECFA.toInt(),
+                    waveAmpLow = 2.6f, waveAmpHigh = 3.2f, waveFreq = 0.11f,
+                    includeColors = true
+                )?.let { structs.add(it) }
 
-            // LEFT (+s.rx): Vast continuous vivid turquoise ocean surface extending 620m offshore
-            buildLateralRibbon(
-                samples, segStart, segEnd,
-                dLow = halfW + 53.0f, dHigh = halfW + 620.0f,
-                yOffLow = -0.44f, yOffHigh = -0.48f,
-                colorLow = 0xFFFFFFFF.toInt(), colorHigh = 0xFFFFFFFF.toInt(),
-                uScale = 5.5f, vTileMeters = 90.0f,
-                includeColors = false
-            )?.let { oceanMeshes.add(it) }
+                // LEFT (+s.rx): Vast continuous vivid turquoise ocean surface extending 620m offshore
+                buildLateralRibbon(
+                    samples, segStart, segEnd,
+                    dLow = halfW + 53.0f, dHigh = halfW + 620.0f,
+                    yOffLow = -0.44f, yOffHigh = -0.48f,
+                    colorLow = 0xFFFFFFFF.toInt(), colorHigh = 0xFFFFFFFF.toInt(),
+                    uScale = 5.5f, vTileMeters = 90.0f,
+                    includeColors = false
+                )?.let { oceanMeshes.add(it) }
+            } else {
+                // LEFT (+s.rx): Clean wide sunlit concrete sidewalk/boulevard apron for Cliff & Lapa zones
+                buildLateralRibbon(
+                    samples, segStart, segEnd,
+                    dLow = halfW + 1.42f, dHigh = halfW + 14.2f,
+                    yOffLow = 0.04f, yOffHigh = 0.02f,
+                    colorLow = 0xFFD9D5C9.toInt(), colorHigh = COL_BOULEVARD,
+                    includeColors = true
+                )?.let { structs.add(it) }
+
+                buildLateralRibbon(
+                    samples, segStart, segEnd,
+                    dLow = halfW + 14.2f, dHigh = halfW + 84f,
+                    yOffLow = 0.02f, yOffHigh = if (isCliffApproach) 2.8f else 0.4f,
+                    colorLow = COL_HILL_GREEN, colorHigh = COL_HILL_DEEP,
+                    includeColors = true
+                )?.let { structs.add(it) }
+            }
 
             // RIGHT (-s.rx): Clean sunlit boulevard sidewalk apron beneath guardrail & buildings
             buildLateralRibbon(
                 samples, segStart, segEnd,
-                dLow = -(halfW + 12.2f), dHigh = -(halfW + 1.42f),
+                dLow = -(halfW + 12.6f), dHigh = -(halfW + 1.42f),
                 yOffLow = 0.01f, yOffHigh = 0.03f,
-                colorLow = COL_BOULEVARD, colorHigh = 0xFFDAE0E6.toInt(),
+                colorLow = COL_BOULEVARD, colorHigh = 0xFFDFDACE.toInt(),
                 includeColors = true
             )?.let { structs.add(it) }
 
             // RIGHT (-s.rx): Low flat lush green coastal verge behind the avenue buildings
             buildLateralRibbon(
                 samples, segStart, segEnd,
-                dLow = -(halfW + 96f), dHigh = -(halfW + 12.2f),
-                yOffLow = 2.2f, yOffHigh = -0.04f,
+                dLow = -(halfW + 96f), dHigh = -(halfW + 12.6f),
+                yOffLow = 2.0f, yOffHigh = -0.04f,
                 colorLow = COL_HILL_GREEN, colorHigh = COL_HILL_LIGHT,
                 includeColors = true
             )?.let { structs.add(it) }
         }
 
-        // 2. TRACKSIDE LOW-POLY PROPS (NO horizon mountains or Cristo inside track chunks!)
+        // 2. TRACKSIDE SCENERY PER STAGE
+        var placedAqueduct = false
         for (i in startIdx until endIdx) {
             val s = samples[i]
-            if (s.inLoop) continue
+            val prog = i / denom
+            if (s.inLoop || TrackMath.isProgressInZones(prog, tunnelZones)) continue
             val yaw = atan2(s.tx, s.tz)
 
-            // LEFT (+s.rx): Curved tropical palm trees along the oceanfront edge of the calçadão
-            if (i % 5 == 0) {
-                val lx = s.x + s.rx * (halfW + 11.4f)
-                val lz = s.z + s.rz * (halfW + 11.4f)
-                if (TrackLandmarks.isPointClearOfRoad(lx, lz, samples, halfW + 8.5f)) {
-                    addPalmTree(structs, lx, s.y - 0.06f, lz, s.rx * 0.72f, s.rz * 0.72f, 0.96f + rng.nextFloat() * 0.34f, rng)
-                }
+            // Signature Arcos da Lapa double-tiered aqueduct right after tunnel exit (~0.605)!
+            if (!placedAqueduct && prog >= 0.60f && prog < 0.618f) {
+                addArcosDaLapa(structs, s, halfW)
+                placedAqueduct = true
             }
-            // RIGHT (-s.rx): Palm trees framing the sunlit coastal apartment avenue
-            if (i % 8 == 0) {
-                val rx = s.x - s.rx * (halfW + 9.4f)
-                val rz = s.z - s.rz * (halfW + 9.4f)
-                if (TrackLandmarks.isPointClearOfRoad(rx, rz, samples, halfW + 6.5f)) {
-                    addPalmTree(structs, rx, s.y - 0.04f, rz, -s.rx * 0.45f, -s.rz * 0.45f, 0.88f + rng.nextFloat() * 0.30f, rng)
+
+            when {
+                // === STAGE 1: COPACABANA BEACHFRONT (image_884d42d1.png) ===
+                prog < 0.34f -> {
+                    if (i % 5 == 0) {
+                        val lx = s.x + s.rx * (halfW + 11.4f)
+                        val lz = s.z + s.rz * (halfW + 11.4f)
+                        if (TrackLandmarks.isPointClearOfRoad(lx, lz, samples, halfW + 8.5f)) {
+                            addPalmTree(structs, lx, s.y - 0.06f, lz, s.rx * 0.72f, s.rz * 0.72f, 0.96f + rng.nextFloat() * 0.34f, rng)
+                        }
+                    }
+                    if (i % 8 == 0) {
+                        val rx = s.x - s.rx * (halfW + 9.4f)
+                        val rz = s.z - s.rz * (halfW + 9.4f)
+                        if (TrackLandmarks.isPointClearOfRoad(rx, rz, samples, halfW + 6.5f)) {
+                            addPalmTree(structs, rx, s.y - 0.04f, rz, -s.rx * 0.45f, -s.rz * 0.45f, 0.88f + rng.nextFloat() * 0.30f, rng)
+                        }
+                    }
+                    if (i % 7 == 0) {
+                        val dist = halfW + 19.0f + rng.nextFloat() * 18f
+                        val ux = s.x + s.rx * dist
+                        val uz = s.z + s.rz * dist
+                        if (TrackLandmarks.isPointClearOfRoad(ux, uz, samples, halfW + 14f)) {
+                            addBeachUmbrellaAndChairs(structs, ux, s.y - 0.14f, uz, yaw + rng.nextFloat() * 0.5f, beachColors[(i / 7) % beachColors.size])
+                        }
+                    }
+                    if (i % 11 == 0) {
+                        val bx = s.x + s.rx * (halfW + 11.2f)
+                        val bz = s.z + s.rz * (halfW + 11.2f)
+                        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createCylinder(0.42f, 0.36f, 1.2f, 6), tx = bx, ty = s.y + 0.6f, tz = bz), 0xFF0284C7.toInt()))
+                        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createCylinder(0.42f, 0.36f, 1.2f, 6), tx = bx + s.tx * 1.15f, ty = s.y + 0.6f, tz = bz + s.tz * 1.15f), 0xFFFACC15.toInt()))
+                    }
+                    if (i % 7 == 0) {
+                        val bDist = halfW + 25f + rng.nextFloat() * 20f
+                        val bx = s.x - s.rx * bDist
+                        val bz = s.z - s.rz * bDist
+                        val bw = 13f + rng.nextFloat() * 12f
+                        val bd = 14f + rng.nextFloat() * 11f
+                        val bh = 18f + rng.nextFloat() * 26f
+                        if (TrackLandmarks.isPointClearOfRoad(bx, bz, samples, halfW + max(bw, bd) * 0.72f + 10f)) {
+                            buildings.add(MeshBuilder.transformMesh(MeshBuilder.createBox(bw, bh, bd), tx = bx, ty = s.y + bh * 0.5f - 1f, tz = bz, ry = yaw))
+                            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(bw * 0.66f, 3.2f, bd * 0.66f), tx = bx, ty = s.y + bh + 0.6f, tz = bz, ry = yaw), 0xFFEAE4D8.toInt()))
+                        }
+                    }
+                    if (i % 16 == 0) {
+                        val boatDist = halfW + 84f + rng.nextFloat() * 78f
+                        val bx = s.x + s.rx * boatDist
+                        val bz = s.z + s.rz * boatDist
+                        if (TrackLandmarks.isPointClearOfRoad(bx, bz, samples, halfW + 56f)) {
+                            val hullCol = if ((i / 16) % 3 == 0) 0xFFDC2626.toInt() else 0xFFFCFDFF.toInt()
+                            addSailboat(structs, bx, s.y - 0.55f, bz, yaw + (rng.nextFloat() - 0.5f) * 1.5f, 1.0f + rng.nextFloat() * 0.65f, hullCol)
+                        }
+                    }
+                }
+
+                // === STAGE 2: ROCKY GRANITE CLIFF CUT & TUNNEL APPROACH (image_611663bc.png) ===
+                prog in 0.34f..0.43f -> {
+                    // Low concrete retaining wall framing the left green verge
+                    if (i % 2 == 0) {
+                        val wx = s.x + s.rx * (halfW + 6.4f)
+                        val wz = s.z + s.rz * (halfW + 6.4f)
+                        structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(1.8f, 2.2f, 11.5f), tx = wx, ty = s.y + 0.9f, tz = wz, ry = yaw), 0xFFC5BEB2.toInt()))
+                    }
+                    // Steep faceted granite cliff blocks crowned with lush green tropical canopy
+                    if (i % 3 == 0) {
+                        val cDist = halfW + 17.5f + rng.nextFloat() * 9f
+                        val cx = s.x + s.rx * cDist
+                        val cz = s.z + s.rz * cDist
+                        val ch = 15f + rng.nextFloat() * 14f
+                        val cw = 12f + rng.nextFloat() * 8f
+                        if (TrackLandmarks.isPointClearOfRoad(cx, cz, samples, halfW + 11f)) {
+                            structs.add(
+                                MeshBuilder.colorize(
+                                    MeshBuilder.transformMesh(MeshBuilder.createTaperedBox(cw, ch, 14f, 0.55f, 0.72f), tx = cx, ty = s.y + ch * 0.42f, tz = cz, ry = yaw + (rng.nextFloat() - 0.5f) * 0.35f),
+                                    rockColors[i % rockColors.size]
+                                )
+                            )
+                            structs.add(
+                                MeshBuilder.colorize(
+                                    MeshBuilder.transformMesh(MeshBuilder.createSphere(cw * 0.58f, 7, 5), tx = cx - s.rx * 1.2f, ty = s.y + ch * 0.88f, tz = cz - s.rz * 1.2f, sy = 0.62f),
+                                    if (i % 2 == 0) COL_HILL_GREEN else COL_HILL_LIGHT
+                                )
+                            )
+                        }
+                    }
+                    // Lush roadside broadleaf trees & palms along the approach
+                    if (i % 4 == 0) {
+                        val tx = s.x + s.rx * (halfW + 9.2f)
+                        val tz = s.z + s.rz * (halfW + 9.2f)
+                        if (TrackLandmarks.isPointClearOfRoad(tx, tz, samples, halfW + 6.5f)) {
+                            if (i % 8 == 0) addBroadleafTree(structs, tx, s.y - 0.05f, tz, 0.92f + rng.nextFloat() * 0.35f, rng)
+                            else addPalmTree(structs, tx, s.y - 0.05f, tz, s.rx * 0.45f, s.rz * 0.45f, 0.95f + rng.nextFloat() * 0.25f, rng)
+                        }
+                    }
+                    // Colorful sunlit Rio apartments on right side
+                    if (i % 5 == 0) {
+                        val bDist = halfW + 22f + rng.nextFloat() * 14f
+                        val bx = s.x - s.rx * bDist
+                        val bz = s.z - s.rz * bDist
+                        val bh = 18f + rng.nextFloat() * 20f
+                        if (TrackLandmarks.isPointClearOfRoad(bx, bz, samples, halfW + 16f)) {
+                            buildings.add(MeshBuilder.transformMesh(MeshBuilder.createBox(15f, bh, 15f), tx = bx, ty = s.y + bh * 0.5f - 1f, tz = bz, ry = yaw))
+                        }
+                    }
+                }
+
+                // === STAGE 4: ARCOS DA LAPA & COLONIAL DISTRICT (image_de29d80b.png) ===
+                else -> {
+                    // Colorful historic colonial Lapa townhouses flanking BOTH sides!
+                    if (i % 4 == 0) {
+                        for (side in floatArrayOf(-1f, 1f)) {
+                            val bDist = halfW + 16.5f + rng.nextFloat() * 5.5f
+                            val bx = s.x + s.rx * side * bDist
+                            val bz = s.z + s.rz * side * bDist
+                            if (TrackLandmarks.isPointClearOfRoad(bx, bz, samples, halfW + 11f)) {
+                                addColonialTownhouse(
+                                    structs, bx, s.y, bz, yaw,
+                                    width = 11.5f + rng.nextFloat() * 4f,
+                                    height = 9.5f + rng.nextFloat() * 6.5f,
+                                    depth = 10.5f,
+                                    facadeHex = colonialColors[((i / 4) + if (side > 0f) 0 else 3) % colonialColors.size]
+                                )
+                            }
+                        }
+                    }
+                    // Tall modern glass office towers rising in the background behind colonial townhouses
+                    if (i % 10 == 0) {
+                        for (side in floatArrayOf(-1f, 1f)) {
+                            val tDist = halfW + 40f + rng.nextFloat() * 18f
+                            val tx = s.x + s.rx * side * tDist
+                            val tz = s.z + s.rz * side * tDist
+                            val th = 32f + rng.nextFloat() * 28f
+                            if (TrackLandmarks.isPointClearOfRoad(tx, tz, samples, halfW + 28f)) {
+                                buildings.add(MeshBuilder.transformMesh(MeshBuilder.createBox(16f, th, 16f), tx = tx, ty = s.y + th * 0.5f - 1f, tz = tz, ry = yaw))
+                            }
+                        }
+                    }
+                    // Rich broadleaf canopy trees & palms lining the wide sidewalks
+                    if (i % 5 == 0) {
+                        val side = if ((i / 5) % 2 == 0) 1f else -1f
+                        val lx = s.x + s.rx * side * (halfW + 7.2f)
+                        val lz = s.z + s.rz * side * (halfW + 7.2f)
+                        if (TrackLandmarks.isPointClearOfRoad(lx, lz, samples, halfW + 5.2f)) {
+                            if ((i / 5) % 3 == 0) addPalmTree(structs, lx, s.y - 0.04f, lz, side * s.rx * 0.3f, side * s.rz * 0.3f, 0.96f + rng.nextFloat() * 0.28f, rng)
+                            else addBroadleafTree(structs, lx, s.y - 0.04f, lz, 0.88f + rng.nextFloat() * 0.28f, rng)
+                        }
+                    }
                 }
             }
 
-            // LEFT (+s.rx): Colorful beach umbrellas + paired lounge chairs across the golden sand
-            if (i % 7 == 0) {
-                val dist = halfW + 19.0f + rng.nextFloat() * 18f
-                val ux = s.x + s.rx * dist
-                val uz = s.z + s.rz * dist
-                if (TrackLandmarks.isPointClearOfRoad(ux, uz, samples, halfW + 14f)) {
-                    addBeachUmbrellaAndChairs(structs, ux, s.y - 0.14f, uz, yaw + rng.nextFloat() * 0.5f, beachColors[(i / 7) % beachColors.size])
-                }
-            }
-            // LEFT (+s.rx): Paired blue & yellow recycling bins right at the edge of Copacabana mosaic
-            if (i % 11 == 0) {
-                val bx = s.x + s.rx * (halfW + 11.2f)
-                val bz = s.z + s.rz * (halfW + 11.2f)
-                structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createCylinder(0.42f, 0.36f, 1.2f, 6), tx = bx, ty = s.y + 0.6f, tz = bz), 0xFF0284C7.toInt()))
-                structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createCylinder(0.42f, 0.36f, 1.2f, 6), tx = bx + s.tx * 1.15f, ty = s.y + 0.6f, tz = bz + s.tz * 1.15f), 0xFFFACC15.toInt()))
-            }
-
-            // RIGHT (-s.rx): Sunlit low-poly Copacabana beachfront apartment skyline
-            if (i % 7 == 0) {
-                val bDist = halfW + 25f + rng.nextFloat() * 20f
-                val bx = s.x - s.rx * bDist
-                val bz = s.z - s.rz * bDist
-                val bw = 13f + rng.nextFloat() * 12f
-                val bd = 14f + rng.nextFloat() * 11f
-                val bh = 18f + rng.nextFloat() * 26f
-                if (TrackLandmarks.isPointClearOfRoad(bx, bz, samples, halfW + max(bw, bd) * 0.72f + 10f)) {
-                    buildings.add(MeshBuilder.transformMesh(MeshBuilder.createBox(bw, bh, bd), tx = bx, ty = s.y + bh * 0.5f - 1f, tz = bz, ry = yaw))
-                    structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(bw * 0.66f, 3.2f, bd * 0.66f), tx = bx, ty = s.y + bh + 0.6f, tz = bz, ry = yaw), 0xFFEAE4D8.toInt()))
-                }
-            }
-
-            // RIGHT (-s.rx): Sleek curved coastal streetlamp poles overhanging from behind guardrail
+            // Sleek curved coastal streetlamp poles overhanging along open sections
             if (i % 10 == 0) {
                 val lx = s.x - s.rx * (halfW + 5.1f)
                 val lz = s.z - s.rz * (halfW + 5.1f)
                 structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createCylinder(0.17f, 0.24f, 9.8f, 6), tx = lx, ty = s.y + 4.8f, tz = lz), COL_POLE))
                 structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(2.5f, 0.22f, 0.36f), tx = lx + s.rx * 1.15f, ty = s.y + 9.6f, tz = lz + s.rz * 1.15f, ry = yaw), COL_POLE))
                 emissives.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(1.0f, 0.16f, 0.44f), tx = lx + s.rx * 1.9f, ty = s.y + 9.45f, tz = lz + s.rz * 1.9f, ry = yaw), 0xFFFFF8DC.toInt()))
-            }
-
-            // LEFT (+s.rx): Anchored white sailboats & red-hull yachts offshore on the turquoise bay
-            if (i % 16 == 0) {
-                val boatDist = halfW + 84f + rng.nextFloat() * 78f
-                val bx = s.x + s.rx * boatDist
-                val bz = s.z + s.rz * boatDist
-                if (TrackLandmarks.isPointClearOfRoad(bx, bz, samples, halfW + 56f)) {
-                    val hullCol = if ((i / 16) % 3 == 0) 0xFFDC2626.toInt() else 0xFFFCFDFF.toInt()
-                    addSailboat(structs, bx, s.y - 0.55f, bz, yaw + (rng.nextFloat() - 0.5f) * 1.5f, 1.0f + rng.nextFloat() * 0.65f, hullCol)
-                }
             }
         }
         return false

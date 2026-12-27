@@ -540,14 +540,14 @@ object Catalog {
     val STREET_TRACKS_CATALOG: List<TrackSpec> = TRACKS_CATALOG.filter { it.isPointToPoint }
 
     val POWERUP_META: Map<PowerUpType, PowerUpMeta> = mapOf(
-        PowerUpType.NITRO to PowerUpMeta(PowerUpType.NITRO, "Nitro", "Turbo Máximo", hex("#22C55E"), hex("#86EFAC"), canFireBackward = false, canFireForward = false),
-        PowerUpType.SHUNT to PowerUpMeta(PowerUpType.SHUNT, "Descarga", "Persegue à Frente / Reta Atrás", hex("#EF4444"), hex("#FCA5A5"), canFireBackward = true, canFireForward = true),
-        PowerUpType.BARGE to PowerUpMeta(PowerUpType.BARGE, "Choque", "Onda de Calor & Empurrão", hex("#6B21A8"), hex("#A855F7"), canFireBackward = false, canFireForward = false),
-        PowerUpType.SHIELD to PowerUpMeta(PowerUpType.SHIELD, "Escudo", "Defesa Hexagonal", hex("#E2E8F0"), hex("#F8FAFC"), canFireBackward = false, canFireForward = false),
-        PowerUpType.BOLT to PowerUpMeta(PowerUpType.BOLT, "Bolt Plasma", "3 Tiros Retos (Frente/Trás)", hex("#C084FC"), hex("#E9D5FF"), canFireBackward = true, canFireForward = true),
-        PowerUpType.MINE to PowerUpMeta(PowerUpType.MINE, "Mina Solar", "Atrás / Tiro 100m à Frente (2 Voltas)", hex("#FF6B00"), hex("#FDBA74"), canFireBackward = true, canFireForward = true, defaultBackward = true),
-        PowerUpType.REPAIR to PowerUpMeta(PowerUpType.REPAIR, "Reparo", "+55 Blindagem", hex("#FEF08A"), hex("#FEF9C3"), canFireBackward = false, canFireForward = false),
-        PowerUpType.SNOWBALL to PowerUpMeta(PowerUpType.SNOWBALL, "Bolas de Neve", "3–6 Gigantes a 150m do 1º (7s)", hex("#7DD3FC"), hex("#E0F2FE"), canFireBackward = false, canFireForward = true)
+        PowerUpType.NITRO to PowerUpMeta(PowerUpType.NITRO, "Nitro", "Turbo Máximo", hex("#22FF88"), hex("#A7F3D0"), canFireBackward = false, canFireForward = false),
+        PowerUpType.SHUNT to PowerUpMeta(PowerUpType.SHUNT, "Descarga", "Persegue à Frente / Reta Atrás", hex("#FF3B5C"), hex("#FDA4AF"), canFireBackward = true, canFireForward = true),
+        PowerUpType.BARGE to PowerUpMeta(PowerUpType.BARGE, "Shellshock", "Onda de Calor & Empurrão", hex("#B366FF"), hex("#E9D5FF"), canFireBackward = false, canFireForward = false),
+        PowerUpType.SHIELD to PowerUpMeta(PowerUpType.SHIELD, "Escudo", "Defesa Hexagonal", hex("#E8F4FF"), hex("#FFFFFF"), canFireBackward = false, canFireForward = false),
+        PowerUpType.BOLT to PowerUpMeta(PowerUpType.BOLT, "Bolt", "3 Tiros Retos (Frente/Trás)", hex("#C084FC"), hex("#F3E8FF"), canFireBackward = true, canFireForward = true),
+        PowerUpType.MINE to PowerUpMeta(PowerUpType.MINE, "Mina", "Atrás / Tiro 100m à Frente (2 Voltas)", hex("#FF8C2B"), hex("#FED7AA"), canFireBackward = true, canFireForward = true, defaultBackward = true),
+        PowerUpType.REPAIR to PowerUpMeta(PowerUpType.REPAIR, "Reparo", "+55 Blindagem", hex("#FFE629"), hex("#FEF9C3"), canFireBackward = false, canFireForward = false),
+        PowerUpType.SNOWBALL to PowerUpMeta(PowerUpType.SNOWBALL, "Bolas de Neve", "3–6 Gigantes a 150m do 1º (7s)", hex("#5CE1FF"), hex("#E0F2FE"), canFireBackward = false, canFireForward = true)
     )
 
     val AI_RACER_PROFILES: List<RacerCountryProfile> = listOf(

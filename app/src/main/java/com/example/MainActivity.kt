@@ -297,12 +297,15 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
     val portraitMode = uiState.graphicsSettings.portraitMode
     LaunchedEffect(portraitMode, context) {
         val act = context as? android.app.Activity ?: return@LaunchedEffect
-        act.requestedOrientation = if (act.isInMultiWindowMode) {
+        val targetOrientation = if (act.isInMultiWindowMode) {
             ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         } else if (portraitMode) {
             ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
         } else {
             ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
+        if (act.requestedOrientation != targetOrientation) {
+            act.requestedOrientation = targetOrientation
         }
     }
 

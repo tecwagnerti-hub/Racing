@@ -600,6 +600,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 selectedCarId = nextCar.id,
                 selectedTrackId = track.id,
                 laps = defaultTrackLaps,
+                tournamentState = if (mode == RaceMode.STREET || mode == RaceMode.TOURNAMENT) null else it.tournamentState,
                 menuStep = nextStep,
                 carSelectFocusZone = CarSelectFocusZone.CAR,
                 carUnlockFeedback = null,
@@ -676,12 +677,18 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             )
             storage.save(nextRecords)
         }
-        _uiState.update {
-            it.copy(
+        _uiState.update { st ->
+            val syncedCup = if (st.raceMode == RaceMode.STREET && st.tournamentState != null) {
+                val idx = st.tournamentState.trackIds.indexOf(spec.id)
+                if (idx >= 0) st.tournamentState.copy(stageIndex = idx, completed = false)
+                else st.tournamentState
+            } else st.tournamentState
+            st.copy(
                 selectedTrackId = spec.id,
                 laps = if (spec.isPointToPoint) 1 else lapsForTrack,
                 builtTrack = built,
-                careerRecords = nextRecords
+                careerRecords = nextRecords,
+                tournamentState = syncedCup
             )
         }
     }
@@ -1224,12 +1231,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
             RaceMode.STREET -> {
-                val cup = st.tournamentState ?: TournamentManager.createStreetCupTournamentState(car, st.difficulty)
-                val stageTrackId = cup.trackIds.getOrElse(cup.stageIndex) { st.selectedTrackId }
+                // Always honor the exact track chosen by the player (including repeating any track!)
+                val chosenTrackId = st.selectedTrackId
+                val existingCup = st.tournamentState?.takeIf { !it.completed && it.category == CarCategoryId.BRAZUKA }
+                val baseCup = existingCup ?: TournamentManager.createStreetCupTournamentState(car, st.difficulty)
+                val chosenIdx = baseCup.trackIds.indexOf(chosenTrackId).takeIf { it >= 0 }
+                val cup = if (chosenIdx != null) baseCup.copy(stageIndex = chosenIdx, completed = false) else baseCup
                 _uiState.update {
                     it.copy(
                         tournamentState = cup,
-                        selectedTrackId = stageTrackId,
+                        selectedTrackId = chosenTrackId,
                         lastEarnedCareerPoints = 0,
                         newlyUnlockedCarNames = emptyList(),
                         pendingRevealCars = emptyList(),
@@ -1240,7 +1251,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 launchEngineRace(
                     mode = RaceMode.STREET,
                     car = car,
-                    trackId = stageTrackId,
+                    trackId = chosenTrackId,
                     laps = 1,
                     weather = st.selectedWeather,
                     diff = st.difficulty,
@@ -1434,11 +1445,19 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             startSplitScreenRace()
             return
         }
-        if ((st.raceMode == RaceMode.TOURNAMENT || st.raceMode == RaceMode.STREET) && st.tournamentState?.completed == true) {
+        if (st.raceMode == RaceMode.TOURNAMENT && st.tournamentState?.completed == true) {
             startConfiguredRace()
             return
         }
         val track = selectedTrackSpec()
+        if (st.raceMode == RaceMode.STREET && st.tournamentState != null) {
+            val idx = st.tournamentState.trackIds.indexOf(track.id)
+            if (idx >= 0) {
+                _uiState.update {
+                    it.copy(tournamentState = it.tournamentState?.copy(stageIndex = idx, completed = false))
+                }
+            }
+        }
         val mission = if (st.raceMode == RaceMode.CAREER) {
             CareerMissions.getActiveCareerMissionForTrack(st.careerRecords, track.id)
         } else null

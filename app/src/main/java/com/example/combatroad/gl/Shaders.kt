@@ -222,18 +222,18 @@ void main() {
         float shininess = mix(128.0, 14.0, clamp(effRoughness, 0.04, 1.0));
         float specRaw = pow(ndh, shininess);
         float clearcoatLobe = (uCarPaintBoost > 0.1 || uWetness > 0.15)
-            ? pow(ndh, 160.0) * (1.0 - smoothstep(0.05, 0.36, effRoughness)) * 0.85
+            ? pow(ndh, 192.0) * (1.0 - smoothstep(0.05, 0.34, effRoughness)) * 1.08
             : 0.0;
         float glossyBand = (uDetailedLighting == 1)
-            ? smoothstep(0.42, 0.72, specRaw) * (1.0 - smoothstep(0.22, 0.50, effRoughness)) * (uCarPaintBoost > 0.5 ? 0.24 : 0.14)
+            ? smoothstep(0.40, 0.70, specRaw) * (1.0 - smoothstep(0.20, 0.48, effRoughness)) * (uCarPaintBoost > 0.5 ? 0.30 : 0.16)
             : 0.0;
         specular = uSunColor * specTint * (specRaw * specIntensity + glossyBand + clearcoatLobe) * directMask;
 
         if (uDetailedLighting == 1) {
             // Crisp arcade silhouette rim catchlight so cars pop cleanly off the slate asphalt
-            float fresnelRim = fresnelBase * (1.0 - effRoughness * 0.82) * mix(0.12, 0.42, max(uMetalness, uCarPaintBoost));
-            vec3 rimColor = mix(uSkyHorizonColor, vec3(1.0, 0.99, 0.95), 0.52);
-            rim = rimColor * fresnelRim * mix(0.60, 1.0, shadowFactor);
+            float fresnelRim = fresnelBase * (1.0 - effRoughness * 0.82) * mix(0.14, 0.50, max(uMetalness, uCarPaintBoost));
+            vec3 rimColor = mix(uSkyHorizonColor, vec3(1.0, 0.99, 0.96), 0.58);
+            rim = rimColor * fresnelRim * mix(0.65, 1.0, shadowFactor);
         }
     }
 
@@ -593,10 +593,6 @@ void main() {
     float vig = 1.0 - dot(centered, centered) * 0.30;
     float sheen = smoothstep(0.66, 0.98, vRawUv.y) * 0.10;
     vec3 tinted = tex.rgb * vec3(0.96, 0.99, 1.03) * vig + vec3(sheen);
-
-    // Thin inner metallic chrome edge rim
-    float innerRim = smoothstep(-0.042, -0.008, dist) * (1.0 - smoothstep(-0.008, 0.012, dist));
-    tinted = mix(tinted, vec3(0.75, 0.84, 0.92), innerRim * 0.42);
 
     fragColor = vec4(tinted, mask);
 }

@@ -660,7 +660,8 @@ class TrackBuilder(private val textures: TextureManager) {
                 val outerProfileLat = floatArrayOf(-outHalf, -outHalf, 0f, outHalf, outHalf)
                 val outerProfileUp = floatArrayOf(-0.65f, 4.45f, 8.85f, 4.45f, -0.65f)
                 val isThemeDark = spec.theme == TrackTheme.CYBERPUNK || spec.theme == TrackTheme.NEON
-                val lampArgb = if (isThemeDark) spec.accentLightHex else 0xFFFFF5DC.toInt()
+                val isRioTun = spec.theme == TrackTheme.RIO_COAST
+                val lampArgb = if (isThemeDark) spec.accentLightHex else if (isRioTun) 0xFFFCFFE8.toInt() else 0xFFFFF5DC.toInt()
 
                 fun pushTunQuad(
                     ax: Float, ay: Float, az: Float,
@@ -704,8 +705,6 @@ class TrackBuilder(private val textures: TextureManager) {
 
                     val sA = samples[idxA]
                     val sB = samples[idxB]
-                    val vA = sA.arcLength / 12f
-                    val vB = sB.arcLength / 12f
 
                     // Continuous inner arch lining (9 profile segments = 8 strips)
                     for (j in 0 until innerProfileLat.size - 1) {
@@ -724,6 +723,9 @@ class TrackBuilder(private val textures: TextureManager) {
                         val dy = sB.y + sB.ry * l0 + sB.uy * u0
                         val dz = sB.z + sB.rz * l0 + sB.uz * u0
                         val wallCol = when {
+                            isRioTun && (j == 0 || j == 7) -> 0xFFD2CCC0.toInt() // bright warm concrete lower walls
+                            isRioTun && (j == 1 || j == 6) -> 0xFFB8B2A6.toInt() // clean mid concrete shoulder
+                            isRioTun -> 0xFF9EA5AF.toInt()                       // bright steel-grey tunnel vault
                             j == 0 || j == 7 -> if (isThemeDark) 0xFF283548.toInt() else 0xFF475569.toInt()
                             j == 1 || j == 6 -> if (isThemeDark) 0xFF1E293B.toInt() else 0xFF334155.toInt()
                             else -> if (isThemeDark) 0xFF0F172A.toInt() else 0xFF1E293B.toInt()
@@ -731,8 +733,8 @@ class TrackBuilder(private val textures: TextureManager) {
                         pushTunQuad(ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, wallCol)
                     }
 
-                    // Continuous outer concrete/mountain cladding shell (outward normals)
-                    val outerCol = if (isThemeDark) 0xFF1E293B.toInt() else 0xFF475569.toInt()
+                    // Continuous outer concrete/rock cladding shell (outward normals)
+                    val outerCol = if (isRioTun) 0xFFC8C2B6.toInt() else if (isThemeDark) 0xFF1E293B.toInt() else 0xFF475569.toInt()
                     for (j in 0 until outerProfileLat.size - 1) {
                         val l0 = outerProfileLat[j]; val u0 = outerProfileUp[j]
                         val l1 = outerProfileLat[j + 1]; val u1 = outerProfileUp[j + 1]
@@ -754,33 +756,72 @@ class TrackBuilder(private val textures: TextureManager) {
                     // Solid portal ring faces at tunnel entrance/exit boundaries
                     val inPrev = TrackMath.isProgressInZones(idxPrev.toFloat() / max(1, n - 1), spec.tunnelZones)
                     val inNext = TrackMath.isProgressInZones(idxNext.toFloat() / max(1, n - 1), spec.tunnelZones)
+                    val portalCol = if (isRioTun) 0xFFC5BFB3.toInt() else 0xFF334155.toInt()
+                    val lintelCol = if (isRioTun) 0xFFD2CCC0.toInt() else 0xFF1E293B.toInt()
                     if (inA && !inPrev) {
-                        chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(1.3f, 8.9f, 1.4f), tx = sA.x - sA.rx * (inHalf + 0.55f) + sA.ux * 4.1f, ty = sA.y - sA.ry * (inHalf + 0.55f) + sA.uy * 4.1f, tz = sA.z - sA.rz * (inHalf + 0.55f) + sA.uz * 4.1f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), 0xFF334155.toInt()))
-                        chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(1.3f, 8.9f, 1.4f), tx = sA.x + sA.rx * (inHalf + 0.55f) + sA.ux * 4.1f, ty = sA.y + sA.ry * (inHalf + 0.55f) + sA.uy * 4.1f, tz = sA.z + sA.rz * (inHalf + 0.55f) + sA.uz * 4.1f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), 0xFF334155.toInt()))
-                        chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(outHalf * 2f + 0.4f, 1.55f, 1.5f), tx = sA.x + sA.ux * 8.1f, ty = sA.y + sA.uy * 8.1f, tz = sA.z + sA.uz * 8.1f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), 0xFF1E293B.toInt()))
+                        chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(1.5f, 9.2f, 1.8f), tx = sA.x - sA.rx * (inHalf + 0.55f) + sA.ux * 4.2f, ty = sA.y - sA.ry * (inHalf + 0.55f) + sA.uy * 4.2f, tz = sA.z - sA.rz * (inHalf + 0.55f) + sA.uz * 4.2f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), portalCol))
+                        chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(1.5f, 9.2f, 1.8f), tx = sA.x + sA.rx * (inHalf + 0.55f) + sA.ux * 4.2f, ty = sA.y + sA.ry * (inHalf + 0.55f) + sA.uy * 4.2f, tz = sA.z + sA.rz * (inHalf + 0.55f) + sA.uz * 4.2f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), portalCol))
+                        chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(outHalf * 2f + 1.8f, 2.2f, 2.0f), tx = sA.x + sA.ux * 8.4f, ty = sA.y + sA.uy * 8.4f, tz = sA.z + sA.uz * 8.4f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), lintelCol))
+                        if (isRioTun) {
+                            // Yellow/black safety pillar chevrons + green Brazilian highway portal sign board + lush hill crown!
+                            for (side in floatArrayOf(-1f, 1f)) {
+                                for (hy in 0..4) {
+                                    val stripeCol = if (hy % 2 == 0) 0xFFFACC15.toInt() else 0xFF1F2937.toInt()
+                                    chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(1.62f, 0.85f, 0.42f), tx = sA.x + sA.rx * side * (inHalf + 0.45f) + sA.ux * (0.6f + hy * 0.85f) - sA.tx * 0.82f, ty = sA.y + sA.ry * side * (inHalf + 0.45f) + sA.uy * (0.6f + hy * 0.85f) - sA.ty * 0.82f, tz = sA.z + sA.rz * side * (inHalf + 0.45f) + sA.uz * (0.6f + hy * 0.85f) - sA.tz * 0.82f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), stripeCol))
+                                }
+                            }
+                            chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(12.5f, 2.9f, 0.36f), tx = sA.x + sA.ux * 8.3f - sA.tx * 1.1f, ty = sA.y + sA.uy * 8.3f - sA.ty * 1.1f, tz = sA.z + sA.uz * 8.3f - sA.tz * 1.1f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), 0xFF118044.toInt()))
+                            chunkEmissive.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(11.6f, 0.14f, 0.42f), tx = sA.x + sA.ux * 9.65f - sA.tx * 1.12f, ty = sA.y + sA.uy * 9.65f - sA.ty * 1.12f, tz = sA.z + sA.uz * 9.65f - sA.tz * 1.12f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), 0xFFF8FAFC.toInt()))
+                            // Lush green hill crest mound sitting cleanly above the tunnel portal roof
+                            chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.transformMesh(MeshBuilder.createSphere(outHalf * 0.92f, 8, 6), sy = 0.56f), tx = sA.x + sA.ux * 10.6f + sA.tx * 4.5f, ty = sA.y + sA.uy * 10.6f + sA.ty * 4.5f, tz = sA.z + sA.uz * 10.6f + sA.tz * 4.5f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), 0xFF2FA346.toInt()))
+                        }
                         chunkEmissive.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(inHalf * 1.4f, 0.24f, 0.35f), tx = sA.x + sA.ux * 7.35f - sA.tx * 0.65f, ty = sA.y + sA.uy * 7.35f - sA.ty * 0.65f, tz = sA.z + sA.uz * 7.35f - sA.tz * 0.65f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), lampArgb))
                     }
                     if (inB && !inNext) {
-                        chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(1.3f, 8.9f, 1.4f), tx = sB.x - sB.rx * (inHalf + 0.55f) + sB.ux * 4.1f, ty = sB.y - sB.ry * (inHalf + 0.55f) + sB.uy * 4.1f, tz = sB.z - sB.rz * (inHalf + 0.55f) + sB.uz * 4.1f, rx = sB.rx, ry = sB.ry, rz = sB.rz, ux = sB.ux, uy = sB.uy, uz = sB.uz, fx = sB.tx, fy = sB.ty, fz = sB.tz), 0xFF334155.toInt()))
-                        chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(1.3f, 8.9f, 1.4f), tx = sB.x + sB.rx * (inHalf + 0.55f) + sB.ux * 4.1f, ty = sB.y + sB.ry * (inHalf + 0.55f) + sB.uy * 4.1f, tz = sB.z + sB.rz * (inHalf + 0.55f) + sB.uz * 4.1f, rx = sB.rx, ry = sB.ry, rz = sB.rz, ux = sB.ux, uy = sB.uy, uz = sB.uz, fx = sB.tx, fy = sB.ty, fz = sB.tz), 0xFF334155.toInt()))
-                        chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(outHalf * 2f + 0.4f, 1.55f, 1.5f), tx = sB.x + sB.ux * 8.1f, ty = sB.y + sB.uy * 8.1f, tz = sB.z + sB.uz * 8.1f, rx = sB.rx, ry = sB.ry, rz = sB.rz, ux = sB.ux, uy = sB.uy, uz = sB.uz, fx = sB.tx, fy = sB.ty, fz = sB.tz), 0xFF1E293B.toInt()))
+                        chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(1.5f, 9.2f, 1.8f), tx = sB.x - sB.rx * (inHalf + 0.55f) + sB.ux * 4.2f, ty = sB.y - sB.ry * (inHalf + 0.55f) + sB.uy * 4.2f, tz = sB.z - sB.rz * (inHalf + 0.55f) + sB.uz * 4.2f, rx = sB.rx, ry = sB.ry, rz = sB.rz, ux = sB.ux, uy = sB.uy, uz = sB.uz, fx = sB.tx, fy = sB.ty, fz = sB.tz), portalCol))
+                        chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(1.5f, 9.2f, 1.8f), tx = sB.x + sB.rx * (inHalf + 0.55f) + sB.ux * 4.2f, ty = sB.y + sB.ry * (inHalf + 0.55f) + sB.uy * 4.2f, tz = sB.z + sB.rz * (inHalf + 0.55f) + sB.uz * 4.2f, rx = sB.rx, ry = sB.ry, rz = sB.rz, ux = sB.ux, uy = sB.uy, uz = sB.uz, fx = sB.tx, fy = sB.ty, fz = sB.tz), portalCol))
+                        chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(outHalf * 2f + 1.8f, 2.2f, 2.0f), tx = sB.x + sB.ux * 8.4f, ty = sB.y + sB.uy * 8.4f, tz = sB.z + sB.uz * 8.4f, rx = sB.rx, ry = sB.ry, rz = sB.rz, ux = sB.ux, uy = sB.uy, uz = sB.uz, fx = sB.tx, fy = sB.ty, fz = sB.tz), lintelCol))
                         chunkEmissive.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(inHalf * 1.4f, 0.24f, 0.35f), tx = sB.x + sB.ux * 7.35f + sB.tx * 0.65f, ty = sB.y + sB.uy * 7.35f + sB.ty * 0.65f, tz = sB.z + sB.uz * 7.35f + sB.tz * 0.65f, rx = sB.rx, ry = sB.ry, rz = sB.rz, ux = sB.ux, uy = sB.uy, uz = sB.uz, fx = sB.tx, fy = sB.ty, fz = sB.tz), lampArgb))
                     }
 
-                    // Structural rib arches, overhead lamp housings, glowing ceiling light strips, and real light positions
-                    if (inA && idxA % 2 == 0) {
-                        chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(0.55f, 5.4f, 0.75f), tx = sA.x - sA.rx * (inHalf - 0.12f) + sA.ux * 2.6f, ty = sA.y - sA.ry * (inHalf - 0.12f) + sA.uy * 2.6f, tz = sA.z - sA.rz * (inHalf - 0.12f) + sA.uz * 2.6f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), 0xFF0F172A.toInt()))
-                        chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(0.55f, 5.4f, 0.75f), tx = sA.x + sA.rx * (inHalf - 0.12f) + sA.ux * 2.6f, ty = sA.y + sA.ry * (inHalf - 0.12f) + sA.uy * 2.6f, tz = sA.z + sA.rz * (inHalf - 0.12f) + sA.uz * 2.6f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), 0xFF0F172A.toInt()))
-                        // Lamp housing + wide bright ceiling light panel
-                        chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(5.6f, 0.28f, 3.0f), tx = sA.x + sA.ux * 7.45f, ty = sA.y + sA.uy * 7.45f, tz = sA.z + sA.uz * 7.45f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), 0xFF0B0F17.toInt()))
-                        chunkEmissive.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(4.8f, 0.14f, 2.5f), tx = sA.x + sA.ux * 7.28f, ty = sA.y + sA.uy * 7.28f, tz = sA.z + sA.uz * 7.28f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), lampArgb))
-                        // Side safety reflector strips (alternating cyan/magenta neon ribs in long Shanghai tunnels!)
-                        val sideCol = if (isThemeDark && (idxA / 2) % 2 == 0) 0xFFEC4899.toInt() else spec.accentLightHex
+                    // Structural rib arches, overhead LED ceiling strips, safety chevrons, green emergency doors & jet fans!
+                    if (inA && isRioTun) {
+                        val segLen = hypot(sB.x - sA.x, sB.z - sA.z).coerceAtLeast(2f)
+                        val midX = (sA.x + sB.x) * 0.5f; val midY = (sA.y + sB.y) * 0.5f; val midZ = (sA.z + sB.z) * 0.5f
+                        // Twin continuous sleek LED light tube strips sweeping along upper arch flanks (image_f8d07b02.png)
                         for (side in floatArrayOf(-1f, 1f)) {
-                            chunkEmissive.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(0.16f, if (isThemeDark) 0.42f else 0.24f, 2.8f), tx = sA.x + sA.rx * side * (inHalf - 0.10f) + sA.ux * 2.6f, ty = sA.y + sA.ry * side * (inHalf - 0.10f) + sA.uy * 2.6f, tz = sA.z + sA.rz * side * (inHalf - 0.10f) + sA.uz * 2.6f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), sideCol))
-                            if (isThemeDark && idxA % 4 == 0) {
-                                // Diagonal upper cyber ceiling rib light inside long tunnels
-                                chunkEmissive.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(0.14f, 2.2f, 0.35f), tx = sA.x + sA.rx * side * (inHalf - 0.55f) + sA.ux * 5.2f, ty = sA.y + sA.ry * side * (inHalf - 0.55f) + sA.uy * 5.2f, tz = sA.z + sA.rz * side * (inHalf - 0.55f) + sA.uz * 5.2f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), sideCol))
+                            chunkEmissive.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(0.32f, 0.14f, segLen + 0.18f), tx = midX + sA.rx * side * (inHalf * 0.66f) + sA.ux * 6.32f, ty = midY + sA.ry * side * (inHalf * 0.66f) + sA.uy * 6.32f, tz = midZ + sA.rz * side * (inHalf * 0.66f) + sA.uz * 6.32f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), 0xFFFDFEEA.toInt()))
+                            // Continuous alternating yellow/black hazard stripe band along lower concrete walls!
+                            val hazardCol = if (idxA % 2 == 0) 0xFFFACC15.toInt() else 0xFF1F2937.toInt()
+                            chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(0.18f, 0.72f, segLen + 0.08f), tx = midX + sA.rx * side * (inHalf - 0.12f) + sA.ux * 1.15f, ty = midY + sA.ry * side * (inHalf - 0.12f) + sA.uy * 1.15f, tz = midZ + sA.rz * side * (inHalf - 0.12f) + sA.uz * 1.15f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), hazardCol))
+                        }
+                    }
+
+                    if (inA && idxA % 2 == 0) {
+                        if (!isRioTun) {
+                            chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(0.55f, 5.4f, 0.75f), tx = sA.x - sA.rx * (inHalf - 0.12f) + sA.ux * 2.6f, ty = sA.y - sA.ry * (inHalf - 0.12f) + sA.uy * 2.6f, tz = sA.z - sA.rz * (inHalf - 0.12f) + sA.uz * 2.6f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), 0xFF0F172A.toInt()))
+                            chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(0.55f, 5.4f, 0.75f), tx = sA.x + sA.rx * (inHalf - 0.12f) + sA.ux * 2.6f, ty = sA.y + sA.ry * (inHalf - 0.12f) + sA.uy * 2.6f, tz = sA.z + sA.rz * (inHalf - 0.12f) + sA.uz * 2.6f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), 0xFF0F172A.toInt()))
+                            chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(5.6f, 0.28f, 3.0f), tx = sA.x + sA.ux * 7.45f, ty = sA.y + sA.uy * 7.45f, tz = sA.z + sA.uz * 7.45f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), 0xFF0B0F17.toInt()))
+                            chunkEmissive.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(4.8f, 0.14f, 2.5f), tx = sA.x + sA.ux * 7.28f, ty = sA.y + sA.uy * 7.28f, tz = sA.z + sA.uz * 7.28f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), lampArgb))
+                            val sideCol = if (isThemeDark && (idxA / 2) % 2 == 0) 0xFFEC4899.toInt() else spec.accentLightHex
+                            for (side in floatArrayOf(-1f, 1f)) {
+                                chunkEmissive.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(0.16f, if (isThemeDark) 0.42f else 0.24f, 2.8f), tx = sA.x + sA.rx * side * (inHalf - 0.10f) + sA.ux * 2.6f, ty = sA.y + sA.ry * side * (inHalf - 0.10f) + sA.uy * 2.6f, tz = sA.z + sA.rz * side * (inHalf - 0.10f) + sA.uz * 2.6f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), sideCol))
+                                if (isThemeDark && idxA % 4 == 0) {
+                                    chunkEmissive.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(0.14f, 2.2f, 0.35f), tx = sA.x + sA.rx * side * (inHalf - 0.55f) + sA.ux * 5.2f, ty = sA.y + sA.ry * side * (inHalf - 0.55f) + sA.uy * 5.2f, tz = sA.z + sA.rz * side * (inHalf - 0.55f) + sA.uz * 5.2f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), sideCol))
+                                }
+                            }
+                        } else {
+                            // Subtle arch panel rib seam + twin turbine jet fans & green emergency exit doors every 6 samples!
+                            chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(0.32f, 4.6f, 0.38f), tx = sA.x - sA.rx * (inHalf - 0.12f) + sA.ux * 2.8f, ty = sA.y - sA.ry * (inHalf - 0.12f) + sA.uy * 2.8f, tz = sA.z - sA.rz * (inHalf - 0.12f) + sA.uz * 2.8f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), 0xFF9E988C.toInt()))
+                            chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(0.32f, 4.6f, 0.38f), tx = sA.x + sA.rx * (inHalf - 0.12f) + sA.ux * 2.8f, ty = sA.y + sA.ry * (inHalf - 0.12f) + sA.uy * 2.8f, tz = sA.z + sA.rz * (inHalf - 0.12f) + sA.uz * 2.8f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), 0xFF9E988C.toInt()))
+                            if (idxA % 6 == 0) {
+                                for (side in floatArrayOf(-1f, 1f)) {
+                                    // Green emergency exit door + glowing green exit sign above!
+                                    chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(0.24f, 2.35f, 1.35f), tx = sA.x + sA.rx * side * (inHalf - 0.16f) + sA.ux * 1.2f, ty = sA.y + sA.ry * side * (inHalf - 0.16f) + sA.uy * 1.2f, tz = sA.z + sA.rz * side * (inHalf - 0.16f) + sA.uz * 1.2f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), 0xFF15803D.toInt()))
+                                    chunkEmissive.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createBox(0.22f, 0.36f, 0.85f), tx = sA.x + sA.rx * side * (inHalf - 0.18f) + sA.ux * 2.68f, ty = sA.y + sA.ry * side * (inHalf - 0.18f) + sA.uy * 2.68f, tz = sA.z + sA.rz * side * (inHalf - 0.18f) + sA.uz * 2.68f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.ux, uy = sA.uy, uz = sA.uz, fx = sA.tx, fy = sA.ty, fz = sA.tz), 0xFF22FF88.toInt()))
+                                    // Circular jet-turbine ventilation fan mounted high under the tunnel vault!
+                                    chunkStruct.add(MeshBuilder.colorize(MeshBuilder.transformMeshBasis(MeshBuilder.createCylinder(0.72f, 0.72f, 1.95f, 10), tx = sA.x + sA.rx * side * (inHalf * 0.44f) + sA.ux * 6.55f, ty = sA.y + sA.ry * side * (inHalf * 0.44f) + sA.uy * 6.55f, tz = sA.z + sA.rz * side * (inHalf * 0.44f) + sA.uz * 6.55f, rx = sA.rx, ry = sA.ry, rz = sA.rz, ux = sA.tx, uy = sA.ty, uz = sA.tz, fx = sA.ux, fy = sA.uy, fz = sA.uz), 0xFF475569.toInt()))
+                                }
                             }
                         }
                         tunnelLightPositions.add(floatArrayOf(sA.x + sA.ux * 6.85f, sA.y + sA.uy * 6.85f, sA.z + sA.uz * 6.85f))

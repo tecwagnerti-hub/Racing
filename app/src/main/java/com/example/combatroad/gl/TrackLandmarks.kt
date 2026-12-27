@@ -274,7 +274,8 @@ object TrackLandmarks {
                 )
             } else if (spec.theme == TrackTheme.RIO_COAST) {
                 hasRioHero = RioWorldBuilder.appendRioChunk(
-                    samples, startIdx, endIdx, halfW, rng, structs, emissives, buildings, copaWalks, oceanMeshes
+                    samples, startIdx, endIdx, halfW, rng, structs, emissives, buildings, copaWalks, oceanMeshes,
+                    tunnelZones = spec.tunnelZones
                 )
             } else {
                 // 1. Trackside scenic props within chunk

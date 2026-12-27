@@ -47,24 +47,50 @@ fun PowerUpGlyph(
     modifier: Modifier = Modifier
 ) {
     val meta = Catalog.POWERUP_META[type]
-    val tint = tintOverride ?: Color(meta?.colorHex ?: 0xFF22D3EE.toInt())
+    val tint = tintOverride ?: Color(meta?.colorHex ?: 0xFF5CE1FF.toInt())
     Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCircle(
-                color = tint.copy(alpha = 0.22f),
-                radius = this.size.minDimension * 0.48f
+            val pad = this.size.minDimension * 0.08f
+            val corner = this.size.minDimension * 0.22f
+            val rectSize = androidx.compose.ui.geometry.Size(this.size.width - pad * 2f, this.size.height - pad * 2f)
+            val topLeft = Offset(pad, pad)
+            // Dark smoked translucent glass fill
+            drawRoundRect(
+                color = Color(0xBB0A1220),
+                topLeft = topLeft,
+                size = rectSize,
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner, corner)
             )
-            drawCircle(
-                color = tint.copy(alpha = 0.78f),
-                radius = this.size.minDimension * 0.46f,
-                style = Stroke(width = 2.2f)
+            // Outer neon halo
+            drawRoundRect(
+                color = tint.copy(alpha = 0.34f),
+                topLeft = topLeft,
+                size = rectSize,
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner, corner),
+                style = Stroke(width = 5.2f)
+            )
+            // Crisp neon LED tube border
+            drawRoundRect(
+                color = tint,
+                topLeft = topLeft,
+                size = rectSize,
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner, corner),
+                style = Stroke(width = 2.4f)
+            )
+            // Bright white-hot filament highlight
+            drawRoundRect(
+                color = Color.White.copy(alpha = 0.72f),
+                topLeft = Offset(pad + 2.5f, pad + 2.5f),
+                size = androidx.compose.ui.geometry.Size(rectSize.width - 5f, rectSize.height - 5f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner * 0.85f, corner * 0.85f),
+                style = Stroke(width = 0.9f)
             )
         }
         Icon(
             imageVector = powerUpVector(type),
             contentDescription = meta?.name ?: type.name,
             tint = tint,
-            modifier = Modifier.size(size * 0.62f)
+            modifier = Modifier.size(size * 0.56f)
         )
     }
 }
@@ -84,20 +110,20 @@ fun BlurBagOverlayTargets(
             val type = slot.type ?: return@forEachIndexed
             if (!slot.visible) return@forEachIndexed
             val meta = Catalog.POWERUP_META[type]
-            val accent = Color(meta?.colorHex ?: 0xFF22D3EE.toInt())
+            val accent = Color(meta?.colorHex ?: 0xFF5CE1FF.toInt())
             val isActive = idx == activeSlot
             val cx = w * slot.normX.coerceIn(0.06f, 0.94f)
             val cy = h * slot.normY.coerceIn(0.14f, 0.88f)
-            val boxSize = if (isActive) 54.dp else 38.dp
+            val boxSize = if (isActive) 56.dp else 40.dp
 
             Box(
                 modifier = Modifier
                     .offset(x = cx - boxSize / 2, y = cy - boxSize / 2)
                     .size(boxSize)
                     .border(
-                        width = if (isActive) 2.2.dp else 1.dp,
-                        color = accent.copy(alpha = if (isActive) 0.78f else 0.28f),
-                        shape = RoundedCornerShape(12.dp)
+                        width = if (isActive) 1.8.dp else 0.8.dp,
+                        color = accent.copy(alpha = if (isActive) 0.52f else 0.16f),
+                        shape = RoundedCornerShape(10.dp)
                     ),
                 contentAlignment = Alignment.Center
             ) {
