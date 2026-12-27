@@ -44,16 +44,20 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.combatroad.game.CareerMissions
 import com.example.combatroad.game.Catalog
 import com.example.combatroad.game.CheatCodeId
 import com.example.combatroad.model.*
+import com.example.combatroad.util.GitHubUpdater
+import com.example.combatroad.util.UpdateState
 import com.example.ui.hud.CareerMedalBadge
 import com.example.ui.hud.formatRaceTime
 import com.example.ui.theme.AaaCardShape
@@ -66,6 +70,7 @@ import com.example.ui.theme.aaaCarbonGlassPanel
 import com.example.combatroad.viewmodel.MenuGamepadAction
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 private enum class OptionsTab(val label: String, val icon: ImageVector) {
@@ -73,6 +78,7 @@ private enum class OptionsTab(val label: String, val icon: ImageVector) {
     SOUND("SOM", Icons.AutoMirrored.Filled.VolumeUp),
     CONTROLS("CONTROLES", Icons.Filled.SportsEsports),
     RECORDS("RECORDES", Icons.Filled.EmojiEvents),
+    UPDATES("ATUALIZAÇÕES", Icons.Filled.SystemUpdate),
     CREDITS("CRÉDITOS", Icons.Filled.Favorite),
     CODES("CÓDIGOS", Icons.Filled.Key)
 }
@@ -257,6 +263,7 @@ fun OptionsMenuOverlay(
                             onClearDataKeepProgress = onClearDataKeepProgress
                         )
                         OptionsTab.RECORDS -> RecordsOptionsPane(career = career)
+                        OptionsTab.UPDATES -> UpdatesOptionsPane()
                         OptionsTab.CREDITS -> CreditsOptionsPane(
                             alreadyUnlocked = codesUnlocked,
                             onReachedEnd = onCreditsCompleted
@@ -436,6 +443,9 @@ fun OptionsMenuOverlay(
                             }
                             OptionRowItem(OptionsTab.RECORDS, activeTab == OptionsTab.RECORDS) {
                                 activeTab = OptionsTab.RECORDS
+                            }
+                            OptionRowItem(OptionsTab.UPDATES, activeTab == OptionsTab.UPDATES) {
+                                activeTab = OptionsTab.UPDATES
                             }
                             OptionRowItem(OptionsTab.CREDITS, activeTab == OptionsTab.CREDITS) {
                                 activeTab = OptionsTab.CREDITS
@@ -2363,3 +2373,315 @@ private fun CodesOptionsPane(
         }
     }
 }
+
+@Composable
+private fun UpdatesOptionsPane() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val updateState by GitHubUpdater.state.collectAsStateWithLifecycle()
+    val isBusy = updateState is UpdateState.Checking || updateState is UpdateState.Downloading
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        PaneHeader(
+            title = "ATUALIZAÇÕES",
+            subtitle = "Busca e baixa automaticamente novas versões do GitHub (tecwagnerti-hub/Racing)"
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF121822), RoundedCornerShape(10.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "VERSÃO INSTALADA",
+                    color = CombatColors.SlateMuted,
+                    fontFamily = OrbitronFamily,
+                    fontSize = 9.sp,
+                    letterSpacing = 1.2.sp
+                )
+                Text(
+                    text = GitHubUpdater.currentVersionLabel,
+                    color = Color.White,
+                    fontFamily = RajdhaniFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp
+                )
+            }
+            Text(
+                text = "AUTO-DOWNLOAD ON",
+                color = CombatColors.EmeraldGo,
+                fontFamily = OrbitronFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 9.sp,
+                modifier = Modifier
+                    .background(CombatColors.EmeraldGo.copy(alpha = 0.15f), RoundedCornerShape(6.dp))
+                    .border(1.dp, CombatColors.EmeraldGo.copy(alpha = 0.4f), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            )
+        }
+
+        val statusBoxColor = when (updateState) {
+            is UpdateState.UpToDate -> CombatColors.EmeraldGo
+            is UpdateState.ReadyToInstall -> CombatColors.AmberGold
+            is UpdateState.Downloading, is UpdateState.Checking -> CombatColors.CyanNeon
+            is UpdateState.Error -> CombatColors.RoseAlert
+            is UpdateState.Available -> CombatColors.AmberGold
+            is UpdateState.Idle -> CombatColors.SlateMuted
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF121822), RoundedCornerShape(10.dp))
+                .border(1.dp, statusBoxColor.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            when (val s = updateState) {
+                is UpdateState.Idle -> {
+                    Text(
+                        text = "Verificação automática ativa ao abrir o jogo. Toque abaixo para checar agora.",
+                        color = CombatColors.SlateMuted,
+                        fontFamily = InterFamily,
+                        fontSize = 12.sp
+                    )
+                }
+                is UpdateState.Checking -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            color = CombatColors.CyanNeon,
+                            strokeWidth = 2.dp
+                        )
+                        Text(
+                            text = "Verificando nova versão no GitHub...",
+                            color = Color.White,
+                            fontFamily = InterFamily,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+                is UpdateState.UpToDate -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.CheckCircle,
+                            contentDescription = "Atualizado",
+                            tint = CombatColors.EmeraldGo,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = s.message,
+                            color = CombatColors.EmeraldGo,
+                            fontFamily = InterFamily,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+                is UpdateState.Downloading -> {
+                    val pct = (s.progress * 100f).roundToInt().coerceIn(0, 100)
+                    Text(
+                        text = "Baixando ${s.release.releaseName} ($pct%)...",
+                        color = Color.White,
+                        fontFamily = RajdhaniFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    )
+                    LinearProgressIndicator(
+                        progress = { s.progress.coerceIn(0f, 1f) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp)),
+                        color = CombatColors.CyanNeon,
+                        trackColor = Color.White.copy(alpha = 0.14f)
+                    )
+                    Text(
+                        text = "Download seguro via HTTPS com verificação de integridade.",
+                        color = CombatColors.SlateMuted,
+                        fontFamily = InterFamily,
+                        fontSize = 11.sp
+                    )
+                }
+                is UpdateState.ReadyToInstall -> {
+                    Text(
+                        text = "ATUALIZAÇÃO PRONTA: ${s.release.releaseName}",
+                        color = CombatColors.AmberGold,
+                        fontFamily = OrbitronFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 10.5.sp
+                    )
+                    if (s.release.notes.isNotBlank()) {
+                        Text(
+                            text = s.release.notes,
+                            color = Color.White.copy(alpha = 0.85f),
+                            fontFamily = InterFamily,
+                            fontSize = 11.5.sp,
+                            maxLines = 6,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (GitHubUpdater.needsInstallPermission(context)) {
+                        Text(
+                            text = "O Android pedirá permissão para instalar atualizações deste app na primeira vez.",
+                            color = CombatColors.AmberLight,
+                            fontFamily = InterFamily,
+                            fontSize = 11.sp
+                        )
+                    }
+                    Button(
+                        onClick = { GitHubUpdater.launchApkInstaller(context, s.apkFile) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CombatColors.AmberGold,
+                            contentColor = Color(0xFF06080C)
+                        ),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("options_update_install_button")
+                    ) {
+                        Icon(Icons.Filled.InstallMobile, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "INSTALAR AGORA",
+                            fontFamily = RajdhaniFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            letterSpacing = 1.sp
+                        )
+                    }
+                }
+                is UpdateState.Available -> {
+                    Text(
+                        text = "NOVA VERSÃO DISPONÍVEL: ${s.release.releaseName}",
+                        color = CombatColors.AmberGold,
+                        fontFamily = OrbitronFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 10.5.sp
+                    )
+                    Text(
+                        text = "Nenhum arquivo APK anexado automaticamente nessa release.",
+                        color = CombatColors.SlateMuted,
+                        fontFamily = InterFamily,
+                        fontSize = 11.5.sp
+                    )
+                    Button(
+                        onClick = { GitHubUpdater.openReleaseInBrowser(context, s.release.htmlUrl) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CombatColors.AmberGold,
+                            contentColor = Color(0xFF06080C)
+                        ),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("options_update_open_github_button")
+                    ) {
+                        Icon(Icons.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "ABRIR NO GITHUB",
+                            fontFamily = RajdhaniFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
+                    }
+                }
+                is UpdateState.Error -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ErrorOutline,
+                            contentDescription = "Erro",
+                            tint = CombatColors.RoseAlert,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = s.message,
+                            color = CombatColors.RoseAlert,
+                            fontFamily = InterFamily,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Button(
+                onClick = {
+                    scope.launch {
+                        GitHubUpdater.checkAndAutoDownload(context, forceManual = true)
+                    }
+                },
+                enabled = !isBusy,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CombatColors.CyanNeon,
+                    contentColor = Color(0xFF06080C)
+                ),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .testTag("options_update_check_button")
+            ) {
+                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "VERIFICAR AGORA",
+                    fontFamily = RajdhaniFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.5.sp
+                )
+            }
+            OutlinedButton(
+                onClick = { GitHubUpdater.openReleaseInBrowser(context, GitHubUpdater.getReleasesPageUrl()) },
+                shape = RoundedCornerShape(8.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
+                modifier = Modifier
+                    .height(48.dp)
+                    .testTag("options_update_releases_button")
+            ) {
+                Icon(Icons.Filled.OpenInNew, contentDescription = "Releases", tint = Color.White, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "RELEASES",
+                    color = Color.White,
+                    fontFamily = RajdhaniFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.5.sp
+                )
+            }
+        }
+
+        Text(
+            text = "Por segurança, o download é validado (HTTPS + tamanho + formato APK + SHA-256 quando disponível) e a instalação usa o instalador oficial do Android.",
+            color = CombatColors.SlateMuted.copy(alpha = 0.78f),
+            fontFamily = InterFamily,
+            fontSize = 10.5.sp,
+            lineHeight = 14.sp
+        )
+    }
+}
+

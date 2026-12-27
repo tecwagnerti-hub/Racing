@@ -429,15 +429,15 @@ object Catalog {
         TrackSpec(
             id = "fazenda-nordschleife", name = "Fazenda Aurora GP", location = "Interior · Circuito em 8",
             theme = TrackTheme.FARM, defaultWeather = WeatherType.CLEAR,
-            description = "Estrada de chão, trechos de cascalho, poças de lama que espirram em alta velocidade, ponte de madeira cruzando em 8, moinhos, cercas, torres eólicas e pôr do sol virando noite.",
-            roadWidth = 28f, defaultLaps = 4, gripFactor = 0.90f, windX = 3.2f, windZ = -1.8f,
+            description = "Estrada de chão, trechos de cascalho com degradê suave, poças de lama que espirram em alta velocidade, ponte quebrada de madeira para saltar em 8, moinhos, cercas, torres eólicas e pôr do sol virando noite.",
+            roadWidth = 28f, defaultLaps = 4, gripFactor = 0.96f, windX = 3.2f, windZ = -1.8f,
             skyTopHex = hex("#433875"), skyHorizonHex = hex("#FFAE54"), fogHex = hex("#EBA56A"),
             groundHex = hex("#7E7A3E"), roadHex = hex("#965B3A"), curbPrimaryHex = hex("#C88A4B"),
             curbSecondaryHex = hex("#6F4726"), accentLightHex = hex("#FBBF24"),
             viaductZones = listOf(zone(0.625f, 0.785f)),
             gravelZones = listOf(zone(0.145f, 0.295f), zone(0.540f, 0.622f)),
             mudZones = listOf(zone(0.340f, 0.430f), zone(0.840f, 0.895f)),
-            jumpZones = emptyList(),
+            jumpZones = listOf(zone(0.696f, 0.714f)),
             controlPoints = listOf(
                 cp(-145f, 0.0f, 210f), cp(0f, 0.0f, 0f), cp(117f, 0.4f, -228f), cp(254f, 1.5f, -409f),
                 cp(415f, 3.0f, -508f), cp(585f, 2.2f, -508f), cp(736f, 1.4f, -407f), cp(840f, 2.8f, -220f),

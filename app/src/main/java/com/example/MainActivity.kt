@@ -25,15 +25,27 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -63,6 +75,8 @@ import com.example.combatroad.model.GamePhase
 import com.example.combatroad.model.MenuStep
 import com.example.combatroad.model.RaceMode
 import com.example.combatroad.util.CrashReporter
+import com.example.combatroad.util.GitHubUpdater
+import com.example.combatroad.util.UpdateState
 import com.example.combatroad.viewmodel.GameViewModel
 import com.example.combatroad.viewmodel.GamepadNavDirection
 import androidx.credentials.CredentialManager
@@ -72,9 +86,14 @@ import com.example.ui.hud.LanNetworkPingBadge
 import com.example.ui.hud.RacingHudOverlay
 import com.example.ui.hud.SplitScreenHudOverlay
 import com.example.ui.menus.*
+import com.example.ui.theme.CombatColors
 import com.example.ui.theme.CombatRoadTheme
+import com.example.ui.theme.InterFamily
+import com.example.ui.theme.OrbitronFamily
+import com.example.ui.theme.RajdhaniFamily
 import com.google.firebase.auth.FirebaseAuth
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
 
@@ -267,6 +286,7 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     var lastCrashReport by remember { mutableStateOf(CrashReporter.consumeLastCrash(context)) }
+    val updateState by GitHubUpdater.state.collectAsStateWithLifecycle()
     val appScope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
     val firebaseAuth = remember(context) { safeFirebaseAuth(context) }
@@ -292,6 +312,10 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
             onUnauthenticated = {},
             scope = appScope
         )
+    }
+
+    LaunchedEffect(Unit) {
+        GitHubUpdater.checkAndAutoDownload(context, forceManual = false)
     }
 
     val portraitMode = uiState.graphicsSettings.portraitMode
@@ -890,6 +914,157 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                     }
                 }
             )
+        }
+
+        // 6. GitHub auto-updater status pill / ready-to-install prompt (non-intrusive, menu only)
+        val canShowUpdateUi = hud.phase == GamePhase.TITLE &&
+            uiState.menuStep != MenuStep.LOADING &&
+            uiState.menuStep != MenuStep.RACE_LOADING &&
+            uiState.menuStep != MenuStep.TAP_TO_START &&
+            uiState.menuStep != MenuStep.OPTIONS
+
+        if (canShowUpdateUi) {
+            when (val s = updateState) {
+                is UpdateState.Downloading -> {
+                    val pct = (s.progress * 100f).roundToInt().coerceIn(0, 100)
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 14.dp, bottom = 12.dp)
+                            .background(Color(0xE008101D), RoundedCornerShape(10.dp))
+                            .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(14.dp),
+                            color = CombatColors.CyanNeon,
+                            strokeWidth = 2.dp
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Atualizando ${s.release.versionTag} ($pct%)",
+                                color = Color.White,
+                                fontFamily = RajdhaniFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp
+                            )
+                            LinearProgressIndicator(
+                                progress = { s.progress.coerceIn(0f, 1f) },
+                                modifier = Modifier
+                                    .width(120.dp)
+                                    .height(3.dp),
+                                color = CombatColors.CyanNeon,
+                                trackColor = Color.White.copy(alpha = 0.16f)
+                            )
+                        }
+                    }
+                }
+                is UpdateState.ReadyToInstall -> {
+                    AlertDialog(
+                        onDismissRequest = { GitHubUpdater.dismissNotice() },
+                        containerColor = Color(0xFF0E1522),
+                        titleContentColor = CombatColors.AmberGold,
+                        textContentColor = Color.White,
+                        title = {
+                            Text(
+                                text = "Atualização Pronta",
+                                fontFamily = OrbitronFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp
+                            )
+                        },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = "${s.release.releaseName} foi baixada automaticamente do GitHub.",
+                                    fontFamily = InterFamily,
+                                    fontSize = 12.5.sp
+                                )
+                                if (s.release.notes.isNotBlank()) {
+                                    Text(
+                                        text = s.release.notes,
+                                        color = CombatColors.SlateMuted,
+                                        fontFamily = InterFamily,
+                                        fontSize = 11.sp,
+                                        modifier = Modifier
+                                            .heightIn(max = 120.dp)
+                                            .verticalScroll(rememberScrollState())
+                                    )
+                                }
+                                if (GitHubUpdater.needsInstallPermission(context)) {
+                                    Text(
+                                        text = "O Android solicitará permissão para instalar atualizações deste app.",
+                                        color = CombatColors.AmberLight,
+                                        fontFamily = InterFamily,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            Button(
+                                onClick = { GitHubUpdater.launchApkInstaller(context, s.apkFile) },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = CombatColors.AmberGold,
+                                    contentColor = Color(0xFF06080C)
+                                )
+                            ) {
+                                Text("INSTALAR AGORA", fontWeight = FontWeight.Bold)
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { GitHubUpdater.dismissNotice() }) {
+                                Text("DEPOIS", color = Color.White.copy(alpha = 0.8f))
+                            }
+                        }
+                    )
+                }
+                is UpdateState.Available -> {
+                    AlertDialog(
+                        onDismissRequest = { GitHubUpdater.dismissNotice() },
+                        containerColor = Color(0xFF0E1522),
+                        titleContentColor = CombatColors.AmberGold,
+                        textContentColor = Color.White,
+                        title = {
+                            Text(
+                                text = "Nova Versão no GitHub",
+                                fontFamily = OrbitronFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp
+                            )
+                        },
+                        text = {
+                            Text(
+                                text = "${s.release.releaseName} está disponível para download no GitHub.",
+                                fontFamily = InterFamily,
+                                fontSize = 12.5.sp
+                            )
+                        },
+                        confirmButton = {
+                            Button(
+                                onClick = {
+                                    GitHubUpdater.openReleaseInBrowser(context, s.release.htmlUrl)
+                                    GitHubUpdater.dismissNotice()
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = CombatColors.AmberGold,
+                                    contentColor = Color(0xFF06080C)
+                                )
+                            ) {
+                                Text("ABRIR GITHUB", fontWeight = FontWeight.Bold)
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { GitHubUpdater.dismissNotice() }) {
+                                Text("DEPOIS", color = Color.White.copy(alpha = 0.8f))
+                            }
+                        }
+                    )
+                }
+                else -> Unit
+            }
         }
     }
 }

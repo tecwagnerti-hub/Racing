@@ -117,14 +117,17 @@ object FarmWorldBuilder {
             val prog = i.toFloat() / max(1, n - 1)
             val yaw = atan2(s.tx, s.tz)
             val isBridge = TrackMath.isProgressInZones(prog, spec.viaductZones)
+            val isJumpGap = TrackMath.isProgressInZones(prog, spec.jumpZones)
             val isMud = TrackMath.isProgressInZones(prog, spec.mudZones)
 
             val prevProg = ((i - 1 + n) % n).toFloat() / max(1, n - 1)
             val nextProg = ((i + 1) % n).toFloat() / max(1, n - 1)
             val prevBridge = TrackMath.isProgressInZones(prevProg, spec.viaductZones)
             val nextBridge = TrackMath.isProgressInZones(nextProg, spec.viaductZones)
+            val prevJump = TrackMath.isProgressInZones(prevProg, spec.jumpZones)
+            val nextJump = TrackMath.isProgressInZones(nextProg, spec.jumpZones)
 
-            // 1. Sturdy wooden bridge ("ponte de madeira") side railings, posts, lanterns & entrance portals
+            // 1. Sturdy wooden bridge ("ponte quebrada de madeira") side railings, posts, portals & dramatic jump break!
             if (isBridge) {
                 if (!prevBridge) {
                     buildTimberBridgePortal(structs, emissives, s, halfW)
@@ -132,8 +135,17 @@ object FarmWorldBuilder {
                 if (!nextBridge) {
                     buildTimberBridgePortal(structs, emissives, s, halfW)
                 }
-                if (i % 2 == 0) {
+                if (isJumpGap) {
+                    if (!prevJump) {
+                        buildBrokenWoodBridgeLip(structs, emissives, s, halfW, isLaunchSide = true)
+                    }
+                    if (!nextJump) {
+                        buildBrokenWoodBridgeLip(structs, emissives, s, halfW, isLaunchSide = false)
+                    }
+                }
+                if (!isJumpGap && i % 2 == 0) {
                     val sNext = samples[(i + 2) % n]
+                    val next2Jump = TrackMath.isProgressInZones(((i + 2) % n).toFloat() / max(1, n - 1), spec.jumpZones)
                     val railDist = halfW + 1.05f
                     for (side in floatArrayOf(-1f, 1f)) {
                         val px = s.x + s.rx * side * railDist
@@ -164,8 +176,8 @@ object FarmWorldBuilder {
                                 )
                             )
                         }
-                        // Continuous timber rails connecting cleanly to next bridge post
-                        if (nextBridge || TrackMath.isProgressInZones(((i + 2) % n).toFloat() / max(1, n - 1), spec.viaductZones)) {
+                        // Continuous timber rails connecting cleanly to next bridge post (stop cleanly at the break!)
+                        if (!nextJump && !next2Jump && (nextBridge || TrackMath.isProgressInZones(((i + 2) % n).toFloat() / max(1, n - 1), spec.viaductZones))) {
                             val nx = sNext.x + sNext.rx * side * railDist
                             val ny = sNext.y + sNext.ry * side * railDist
                             val nz = sNext.z + sNext.rz * side * railDist
@@ -365,6 +377,139 @@ object FarmWorldBuilder {
         // Overhead rustic timber crossbeam crowning the wooden bridge entrance
         structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(span * 2f + 1.8f, 0.92f, 0.92f), tx = s.x, ty = s.y + 8.3f, tz = s.z, ry = yaw), woodDark))
         structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(span * 2f + 2.4f, 0.36f, 1.38f), tx = s.x, ty = s.y + 8.9f, tz = s.z, ry = yaw), woodMid))
+    }
+
+    private fun buildBrokenWoodBridgeLip(
+        structs: MutableList<MeshData>,
+        emissives: MutableList<MeshData>,
+        s: TrackSample,
+        halfW: Float,
+        isLaunchSide: Boolean
+    ) {
+        val yaw = atan2(s.tx, s.tz)
+        val dir = if (isLaunchSide) 1f else -1f
+        val woodDark = 0xFF4A2E19.toInt()
+        val woodMid = 0xFF7B4F2C.toInt()
+        val woodLight = 0xFFA4703F.toInt()
+
+        // Sloped rustic wooden plank launch ramp lifting cars cleanly over the broken gap!
+        if (isLaunchSide) {
+            structs.add(
+                MeshBuilder.colorize(
+                    MeshBuilder.transformMesh(
+                        MeshBuilder.createBox(halfW * 1.96f, 0.48f, 12.5f),
+                        tx = s.x - s.tx * 5.8f, ty = s.y + 0.48f, tz = s.z - s.tz * 5.8f,
+                        ry = yaw, rx = -0.135f
+                    ),
+                    woodMid
+                )
+            )
+            // Side timber stringers reinforcing the launch ramp
+            for (side in floatArrayOf(-1f, 1f)) {
+                structs.add(
+                    MeshBuilder.colorize(
+                        MeshBuilder.transformMesh(
+                            MeshBuilder.createBox(0.58f, 0.95f, 12.8f),
+                            tx = s.x + s.rx * side * (halfW * 0.96f) - s.tx * 5.8f,
+                            ty = s.y + 0.38f,
+                            tz = s.z + s.rz * side * (halfW * 0.96f) - s.tz * 5.8f,
+                            ry = yaw, rx = -0.135f
+                        ),
+                        woodDark
+                    )
+                )
+            }
+            // High-visibility amber-yellow painted plank stripes marking the jump takeoff edge
+            emissives.add(
+                MeshBuilder.colorize(
+                    MeshBuilder.transformMesh(
+                        MeshBuilder.createBox(halfW * 1.82f, 0.16f, 1.5f),
+                        tx = s.x - s.tx * 0.65f, ty = s.y + 1.24f, tz = s.z - s.tz * 0.65f,
+                        ry = yaw
+                    ),
+                    0xFFFACC15.toInt()
+                )
+            )
+        } else {
+            // Sloped receiving wooden catch ramp cushioning landings on the far side
+            structs.add(
+                MeshBuilder.colorize(
+                    MeshBuilder.transformMesh(
+                        MeshBuilder.createBox(halfW * 1.96f, 0.44f, 9.0f),
+                        tx = s.x + s.tx * 4.2f, ty = s.y - 0.18f, tz = s.z + s.tz * 4.2f,
+                        ry = yaw, rx = 0.08f
+                    ),
+                    woodMid
+                )
+            )
+        }
+
+        // Splintered uneven wooden planks & snapped dark timber stringers jutting over the void
+        for (xi in -5..5) {
+            val lat = xi * (halfW * 0.175f)
+            val jag = 1.6f + ((xi * 5 + 17).let { abs(it) } % 5) * 0.68f
+            val tiltX = dir * (0.14f + ((xi + 11) % 3) * 0.08f)
+            val tiltZ = ((xi * 3) % 5 - 2) * 0.04f
+            structs.add(
+                MeshBuilder.colorize(
+                    MeshBuilder.transformMesh(
+                        MeshBuilder.createBox(1.85f, 0.42f, jag),
+                        tx = s.x + s.rx * lat + s.tx * dir * (jag * 0.42f),
+                        ty = s.y - 0.12f + (if (isLaunchSide) 0.85f else -0.15f),
+                        tz = s.z + s.rz * lat + s.tz * dir * (jag * 0.42f),
+                        ry = yaw + tiltZ * 0.8f, rx = tiltX, rz = tiltZ
+                    ),
+                    if (xi % 2 == 0) woodLight else woodMid
+                )
+            )
+            // Snapped heavy wooden support stringers underneath every other plank
+            if (xi % 3 == 0) {
+                structs.add(
+                    MeshBuilder.colorize(
+                        MeshBuilder.transformMesh(
+                            MeshBuilder.createBox(0.68f, 0.88f, jag + 1.4f),
+                            tx = s.x + s.rx * lat + s.tx * dir * (jag * 0.55f),
+                            ty = s.y - 0.72f + (if (isLaunchSide) 0.62f else -0.10f),
+                            tz = s.z + s.rz * lat + s.tz * dir * (jag * 0.55f),
+                            ry = yaw, rx = dir * 0.28f
+                        ),
+                        woodDark
+                    )
+                )
+            }
+        }
+
+        // Tall timber warning beacon pylons flanking both edges of the broken bridge gap
+        for (side in floatArrayOf(-1f, 1f)) {
+            val px = s.x + s.rx * side * (halfW + 1.65f)
+            val pz = s.z + s.rz * side * (halfW + 1.65f)
+            structs.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.62f, 5.2f, 0.62f), tx = px, ty = s.y + 2.4f, tz = pz, ry = yaw), woodDark))
+            // Snapped leaning railing plank hanging slightly toward the break
+            structs.add(
+                MeshBuilder.colorize(
+                    MeshBuilder.transformMesh(
+                        MeshBuilder.createBox(0.24f, 0.24f, 3.6f),
+                        tx = px + s.tx * dir * 1.4f, ty = s.y + 1.25f, tz = pz + s.tz * dir * 1.4f,
+                        ry = yaw, rx = dir * 0.34f
+                    ),
+                    woodMid
+                )
+            )
+            emissives.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createSphere(0.50f, 8, 6), tx = px, ty = s.y + 5.25f, tz = pz), 0xFFEF4444.toInt()))
+        }
+
+        // Collapsed wooden bridge deck slab leaning down on the FAR side (completely clear of lower crossing road!)
+        val fallenDist = 19.5f * dir
+        structs.add(
+            MeshBuilder.colorize(
+                MeshBuilder.transformMesh(
+                    MeshBuilder.createBox(halfW * 1.35f, 0.68f, 8.2f),
+                    tx = s.x + s.tx * fallenDist, ty = 2.4f, tz = s.z + s.tz * fallenDist,
+                    ry = yaw + 0.16f * dir, rx = dir * 0.44f, rz = 0.10f
+                ),
+                woodDark
+            )
+        )
     }
 
     private fun isTooCloseToOtherRoad(x: Float, z: Float, samples: List<TrackSample>, skipIdx: Int, minClear: Float): Boolean {

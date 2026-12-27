@@ -3037,14 +3037,14 @@ class CombatRoadEngine(
             val clearance = VehiclePhysics.getGroundClearance(r.carSpec.bodyStyle)
             val surfaceGrip = when {
                 inMudZone -> when (clearance) {
-                    GroundClearance.OFFROAD -> 0.84f
-                    GroundClearance.NORMAL -> 0.72f
-                    GroundClearance.LOW -> 0.64f
+                    GroundClearance.OFFROAD -> 0.88f
+                    GroundClearance.NORMAL -> 0.78f
+                    GroundClearance.LOW -> 0.72f
                 }
                 inGravelZone -> when (clearance) {
-                    GroundClearance.OFFROAD -> 0.98f
-                    GroundClearance.NORMAL -> 0.88f
-                    GroundClearance.LOW -> 0.80f
+                    GroundClearance.OFFROAD -> 1.00f
+                    GroundClearance.NORMAL -> 0.96f
+                    GroundClearance.LOW -> 0.93f
                 }
                 else -> 1.0f
             }
@@ -3066,51 +3066,51 @@ class CombatRoadEngine(
                 brokenObstacles = brokenObstacleIndices,
                 brokenSigns = brokenSignIndices
             )
-            // Surface drag on dirt/mud tuned by ground clearance (off-road shines; low cars feel moderate drag)
+            // Keep gravel fast & exciting (no harsh speed loss!); mud still feels thick & splashy
             if (r.airHeight < 0.25f && r.speed > 12f && r.boostTimer <= 0f) {
                 if (inMudZone) {
                     val mudFactor = when (clearance) {
-                        GroundClearance.OFFROAD -> 0.20f
-                        GroundClearance.NORMAL -> 0.42f
-                        GroundClearance.LOW -> 0.74f
+                        GroundClearance.OFFROAD -> 0.12f
+                        GroundClearance.NORMAL -> 0.26f
+                        GroundClearance.LOW -> 0.42f
                     }
                     val mudDrag = kotlin.math.exp(-mudFactor * dt)
                     r.vx *= mudDrag
                     r.vz *= mudDrag
                     r.speed *= mudDrag
-                } else if (inGravelZone && clearance == GroundClearance.LOW) {
-                    val dirtDrag = kotlin.math.exp(-0.18f * dt)
-                    r.vx *= dirtDrag
-                    r.vz *= dirtDrag
-                    r.speed *= dirtDrag
                 } else if (inGravelZone && clearance == GroundClearance.OFFROAD && input.throttle > 0.3f) {
-                    // Subtle off-road momentum advantage on loose dirt/gravel
-                    val boost = 1f + 0.08f * dt
+                    // Subtle off-road momentum advantage on loose gravel
+                    val boost = 1f + 0.05f * dt
                     r.vx *= boost
                     r.vz *= boost
                     r.speed *= boost
                 }
             }
-            // Broken bridge launch & real airtime arc over the figure-8 crossing
+            // Broken wooden bridge launch & clean airtime arc over the figure-8 crossing
             if (currentTrackSpec.jumpZones.isNotEmpty() && r.wreckTimer <= 0f && r.rolloverTimer <= 0f && !r.inLoop && !r.loopFalling) {
                 val crossedLaunchLip = currentTrackSpec.jumpZones.any { jz ->
-                    (prevProgress < jz.start && r.progress >= jz.start && (r.progress - prevProgress) < 0.20f) ||
-                        (r.progress in jz.start..(jz.start + 0.004f) && r.airHeight < 0.12f)
+                    val hitStart = prevProgress < jz.start && r.progress >= jz.start && (r.progress - prevProgress) < 0.20f
+                    val onRampLip = r.progress in (jz.start - 0.004f)..(jz.start + 0.006f) && r.airHeight < 0.18f
+                    hitStart || onRampLip
                 }
-                if (crossedLaunchLip && r.airHeight < 0.35f && r.speed > 10f) {
-                    r.verticalVel = (r.speed * 0.20f + 3.6f).coerceIn(9.0f, 15.2f)
-                    r.airHeight = max(r.airHeight, 0.26f)
+                if (crossedLaunchLip && r.airHeight < 0.35f && r.speed > 9f) {
+                    r.verticalVel = (r.speed * 0.24f + 5.2f).coerceIn(10.8f, 16.8f)
+                    r.airHeight = max(r.airHeight, 0.30f)
                     if (r.isPlayer && r.playerIndex == 0) {
-                        triggerCameraShake(0, 0.16f)
-                        awardPlayerPopup(0, "SALTO NA PONTE!", 120, "amber", iconKind = "JUMP")
+                        triggerCameraShake(0, 0.18f)
+                        awardPlayerPopup(0, "SALTO NA PONTE!", 150, "amber", iconKind = "JUMP")
                     }
                 }
                 if (r.airHeight > 0f) {
-                    r.verticalVel -= 22f * dt
+                    r.verticalVel -= 20.5f * dt
                     r.airHeight += r.verticalVel * dt
                     if (r.airHeight <= 0f) {
                         r.airHeight = 0f
                         r.verticalVel = 0f
+                        if (r.isPlayer && r.playerIndex == 0) {
+                            triggerCameraShake(0, 0.14f)
+                        }
+                        spawnBurstParticles(r.x, r.y + 0.18f, r.z, 10, 0.72f, 0.50f, 0.30f)
                     }
                 }
             }

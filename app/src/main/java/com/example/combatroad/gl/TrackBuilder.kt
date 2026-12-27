@@ -75,15 +75,26 @@ class BuiltTrackMeshes(
     val streetLightPositions: List<FloatArray> = emptyList(),
     val obstacleDraws: List<ObstacleDrawEntry> = emptyList(),
     val chevronDraws: List<ChevronDrawEntry> = emptyList(),
-    val rioGantrySignMatrices: List<FloatArray> = emptyList()
+    val rioGantrySignMatrices: List<FloatArray> = emptyList(),
+    val surfaceTransitionStrips: List<SurfaceTransitionStrip> = emptyList()
 ) {
     fun dispose() {
         roadChunks.forEach { it.dispose() }
         terrainPatches.forEach { it.dispose() }
         waterPatches.forEach { it.dispose() }
         sceneryChunks.forEach { it.dispose() }
+        surfaceTransitionStrips.forEach { it.mesh.dispose() }
     }
 }
+
+class SurfaceTransitionStrip(
+    val cx: Float,
+    val cy: Float,
+    val cz: Float,
+    val radius: Float,
+    val kind: Int, // 0 = gravel, 1 = mud, 2 = wood bridge
+    val mesh: Mesh
+)
 
 class TrackBuilder(private val textures: TextureManager) {
 
@@ -1186,8 +1197,10 @@ class TrackBuilder(private val textures: TextureManager) {
                 val yaw = atan2(s.tx, s.tz)
                 val prog = idx.toFloat() / max(1, n - 1)
                 if (k % 6 == 0 && spec.viaductZones.isNotEmpty() && TrackMath.isProgressInZones(prog, spec.viaductZones) && s.y >= 1.5f) {
+                    val inJumpVoid = spec.jumpZones.isNotEmpty() && TrackMath.isProgressInZones(prog, spec.jumpZones)
                     val h = s.y + 5.5f
                     if (spec.theme == TrackTheme.FARM) {
+                        if (inJumpVoid) continue
                         val timberDark = 0xFF5C3A21.toInt()
                         val timberMid = 0xFF7B4F2C.toInt()
                         val capW = track.roadWidth + 4.0f
@@ -1445,6 +1458,53 @@ class TrackBuilder(private val textures: TextureManager) {
 
         val (terrainPatches, waterPatches) = TrackLandmarks.buildTerrainPatches(spec, track)
 
+        // Smooth degradê surface transition strips straddling dirt <-> gravel/mud/wooden-bridge seams!
+        val transitionStrips = mutableListOf<SurfaceTransitionStrip>()
+        if (spec.theme == TrackTheme.FARM) {
+            fun addTransitionZoneSet(zones: List<TrackZoneRange>, kind: Int, spanSegs: Int) {
+                for (z in zones) {
+                    val startIdx = (z.start * max(1, n - 1)).toInt().coerceIn(0, n - 1)
+                    val endIdx = (z.end * max(1, n - 1)).toInt().coerceIn(0, n - 1)
+                    // Fade IN (outside startIdx -> entering startIdx) and Fade OUT (leaving endIdx -> dirt)
+                    val boundaries = listOf(
+                        Triple(startIdx - spanSegs, startIdx, true),
+                        Triple(endIdx, endIdx + spanSegs, false)
+                    )
+                    for ((rawA, rawB, entering) in boundaries) {
+                        val count = (rawB - rawA).coerceAtLeast(1)
+                        val vArr = ArrayList<Float>((count + 1) * 2 * 8)
+                        val iArr = ArrayList<Int>(count * 6)
+                        var sumX = 0f; var sumY = 0f; var sumZ = 0f
+                        for (t in 0..count) {
+                            val idx = (rawA + t + n * 4) % n
+                            val s = samples[idx]
+                            val frac = t.toFloat() / count
+                            // v = 0 is opaque special surface; v = 1 is transparent dirt edge
+                            val vCoord = if (entering) (1f - frac) else frac
+                            val lift = 0.036f * s.uy
+                            vArr.addAll(listOf(s.x - s.rx * halfW, s.y - s.ry * halfW + lift, s.z - s.rz * halfW, s.ux, s.uy, s.uz, 0f, vCoord))
+                            vArr.addAll(listOf(s.x + s.rx * halfW, s.y + s.ry * halfW + lift, s.z + s.rz * halfW, s.ux, s.uy, s.uz, 1f, vCoord))
+                            sumX += s.x; sumY += s.y; sumZ += s.z
+                        }
+                        for (t in 0 until count) {
+                            val a = t * 2; val b = a + 1; val c = a + 2; val d = a + 3
+                            iArr.addAll(listOf(a, c, d, a, d, b))
+                        }
+                        val inv = 1f / (count + 1)
+                        transitionStrips.add(
+                            SurfaceTransitionStrip(
+                                sumX * inv, sumY * inv, sumZ * inv, 48f, kind,
+                                Mesh(vArr.toFloatArray(), iArr.toIntArray(), hasVertexColors = false)
+                            )
+                        )
+                    }
+                }
+            }
+            addTransitionZoneSet(spec.gravelZones, kind = 0, spanSegs = 4)
+            addTransitionZoneSet(spec.mudZones, kind = 1, spanSegs = 4)
+            addTransitionZoneSet(spec.viaductZones, kind = 2, spanSegs = 3)
+        }
+
         return BuiltTrackMeshes(
             trackSpec = spec,
             roadChunks = roadChunks,
@@ -1461,7 +1521,8 @@ class TrackBuilder(private val textures: TextureManager) {
             streetLightPositions = streetLightPositions,
             obstacleDraws = obstacleDraws,
             chevronDraws = chevronDraws,
-            rioGantrySignMatrices = rioGantrySignMatrices
+            rioGantrySignMatrices = rioGantrySignMatrices,
+            surfaceTransitionStrips = transitionStrips
         )
     }
 
@@ -1700,6 +1761,28 @@ class TrackBuilder(private val textures: TextureManager) {
                 GLES30.glEnable(GLES30.GL_CULL_FACE)
             }
             rc.emissiveMesh?.let { drawLit(lit, it, id, viewProj, emissiveX = if (isRio) 0.78f else 0.45f, emissiveY = if (isRio) 0.78f else 0.45f, emissiveZ = if (isRio) 0.72f else 0.52f) }
+        }
+
+        // 2b. Alpha-blended degradê surface transitions (dirt <-> gravel/mud/wooden bridge)
+        if (meshes.surfaceTransitionStrips.isNotEmpty()) {
+            GLES30.glEnable(GLES30.GL_BLEND)
+            GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+            GLES30.glDepthMask(false)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+            for (ts in meshes.surfaceTransitionStrips) {
+                if (hasCamFilter && !isVisible(ts.cx, ts.cy, ts.cz, ts.radius, camX, camY, camZ, fwdX, fwdY, fwdZ, maxDrawDist)) continue
+                val texId = when (ts.kind) {
+                    0 -> textures.gravelFadeTexId
+                    1 -> textures.mudFadeTexId
+                    else -> textures.woodBridgeFadeTexId
+                }
+                val rough = if (ts.kind == 1) 0.14f else 0.86f
+                val metal = if (ts.kind == 1) 0.65f else 0.05f
+                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texId)
+                drawLit(lit, ts.mesh, id, viewProj, useTexture = true, useVertexColor = false, roughness = rough, metalness = metal)
+            }
+            GLES30.glDepthMask(true)
+            GLES30.glDisable(GLES30.GL_BLEND)
         }
 
         // 3. Culled Scenery & Hero Landmark Chunks

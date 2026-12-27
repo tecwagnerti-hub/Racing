@@ -33,6 +33,9 @@ class TextureManager {
     val gravelRoadTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createGravelRoadBitmap(), repeat = true) }
     val mudPuddleTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createMudPuddleBitmap(), repeat = true) }
     val woodBridgeTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createWoodBridgeBitmap(), repeat = true) }
+    val gravelFadeTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(applyVerticalFadeMask(createGravelRoadBitmap(), seed = 1011, strength = 0.24f), repeat = false) }
+    val mudFadeTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(applyVerticalFadeMask(createMudPuddleBitmap(), seed = 1022, strength = 0.30f), repeat = false) }
+    val woodBridgeFadeTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(applyVerticalFadeMask(createWoodBridgeBitmap(), seed = 1033, strength = 0.16f), repeat = false) }
     val herbieDecalTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createHerbieBitmap(), repeat = false) }
     val herbieDoorTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createHerbieDoorBitmap(), repeat = false) }
     val fuscaPlateTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createFuscaPlateBitmap(), repeat = false) }
@@ -2542,6 +2545,52 @@ class TextureManager {
         c.drawRect(0f, 0f, 20f, size.toFloat(), p)
         c.drawRect(size - 20f, 0f, size.toFloat(), size.toFloat(), p)
         return bmp
+    }
+
+    /**
+     * Converts a tileable surface bitmap into a smooth organic degradê fade strip:
+     * y = 0 (v = 0) stays 100% opaque to meet the surface seamlessly, fading with wavy
+     * natural tire/dust tongues down to fully transparent at y = height (v = 1).
+     */
+    private fun applyVerticalFadeMask(src: Bitmap, seed: Int, strength: Float): Bitmap {
+        val w = src.width
+        val h = src.height
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        c.drawBitmap(src, 0f, 0f, null)
+        src.recycle()
+
+        val mask = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val pixels = IntArray(w * h)
+        val rng = Random(seed)
+        val p1 = rng.nextFloat() * 6.283f
+        val p2 = rng.nextFloat() * 6.283f
+        val p3 = rng.nextFloat() * 6.283f
+        for (x in 0 until w) {
+            val u = x.toFloat() / w
+            // Tire tracks reach slightly further out for realistic organic blending
+            val rutBonus = exp(-((u - 0.27f) / 0.10f).pow(2)) * 0.16f +
+                exp(-((u - 0.73f) / 0.10f).pow(2)) * 0.16f
+            val wave = (sin(u * 12.566f + p1) * 0.45f +
+                sin(u * 25.132f + p2) * 0.35f +
+                cos(u * 43.98f + p3) * 0.20f) * strength
+            val fadeEnd = (0.86f + wave + rutBonus).coerceIn(0.45f, 0.99f)
+            val fadeStart = (fadeEnd * 0.12f).coerceIn(0.02f, 0.20f)
+            for (y in 0 until h) {
+                val fy = y.toFloat() / (h - 1)
+                val t = ((fy - fadeStart) / (fadeEnd - fadeStart)).coerceIn(0f, 1f)
+                // Smoothstep curve for buttery degradê with zero harsh cutoff line
+                val alpha = ((1f - t * t * (3f - 2f * t)) * 255f).toInt().coerceIn(0, 255)
+                pixels[y * w + x] = (alpha shl 24) or 0x00FFFFFF
+            }
+        }
+        mask.setPixels(pixels, 0, w, 0, 0, w, h)
+        val maskPaint = Paint().apply {
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+        }
+        c.drawBitmap(mask, 0f, 0f, maskPaint)
+        mask.recycle()
+        return out
     }
 
     private fun createRioAsphaltBitmap(): Bitmap {
