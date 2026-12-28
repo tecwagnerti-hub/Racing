@@ -1110,6 +1110,12 @@ object CarBodyParts {
             }
 
             CarBodyStyle.BEETLE -> {
+                if (spec.id.startsWith("vw-fusca-br")) {
+                    FuscaGeometry.assemble(
+                        spec, bodyParts, trimParts, headParts, tailParts, chromeParts, amberParts,
+                        extraDecals, glassParts, clearLensParts
+                    )
+                } else {
                 val isRat = beetleSkin == BeetleSkin.RAT_ROD
                 val brightCol = if (isRat) darkTrim else chrome
 
@@ -1568,6 +1574,7 @@ object CarBodyParts {
                 } else {
                     CarBlueprint(spec.bodyStyle, wStyle, 0.35f, 0.26f, 0.80f, 1.22f, -1.22f, 1.50f, 0.94f, 3.88f)
                 }
+                }
             }
 
             CarBodyStyle.UNO -> {
@@ -1771,7 +1778,7 @@ object CarBodyParts {
             }
 
             CarBodyStyle.PUNTO_BR -> {
-                BrazukaEuroHatchGeometry.assemble(
+                PuntoGeometry.assemble(
                     spec, bodyParts, trimParts, headParts, tailParts, chromeParts, amberParts,
                     extraDecals, glassParts, clearLensParts
                 )
@@ -1791,8 +1798,15 @@ object CarBodyParts {
                 )
             }
 
-            CarBodyStyle.FIAT147, CarBodyStyle.CHEVETTE -> {
-                BrazukaClassicGeometry.assemble(
+            CarBodyStyle.FIAT147 -> {
+                Fiat147Geometry.assemble(
+                    spec, bodyParts, trimParts, headParts, tailParts, chromeParts, amberParts,
+                    extraDecals, glassParts, clearLensParts
+                )
+            }
+
+            CarBodyStyle.CHEVETTE -> {
+                ChevetteGeometry.assemble(
                     spec, bodyParts, trimParts, headParts, tailParts, chromeParts, amberParts,
                     extraDecals, glassParts, clearLensParts
                 )
@@ -1805,7 +1819,21 @@ object CarBodyParts {
                 )
             }
 
-            CarBodyStyle.VOYAGE, CarBodyStyle.SEDAN_BR, CarBodyStyle.OMEGA_V6 -> {
+            CarBodyStyle.VOYAGE -> {
+                VoyageGeometry.assemble(
+                    spec, bodyParts, trimParts, headParts, tailParts, chromeParts, amberParts,
+                    extraDecals, glassParts, clearLensParts
+                )
+            }
+
+            CarBodyStyle.SEDAN_BR -> {
+                PrismaGeometry.assemble(
+                    spec, bodyParts, trimParts, headParts, tailParts, chromeParts, amberParts,
+                    extraDecals, glassParts, clearLensParts
+                )
+            }
+
+            CarBodyStyle.OMEGA_V6 -> {
                 BrazukaSedanGeometry.assemble(
                     spec, bodyParts, trimParts, headParts, tailParts, chromeParts, amberParts,
                     extraDecals, glassParts, clearLensParts

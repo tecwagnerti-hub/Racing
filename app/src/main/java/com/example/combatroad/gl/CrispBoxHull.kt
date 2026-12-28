@@ -592,12 +592,29 @@ class CrispBoxHull(val p: CrispBoxParams) {
     fun addCrispGreenhouse(c: CarMeshCollector, roofCol: Int) {
         val trimCol = if (p.trimIsChrome) CHROME else RUBBER_BLACK
         val xsNorm = floatArrayOf(-1f, -0.70f, -0.35f, 0f, 0.35f, 0.70f, 1f)
-        val inset = 0.022f
+        val glassInset = 0.018f
+        val endGlassInset = 0.032f
+
+        // Solid dark opaque inner cabin core box recessed safely inside the glass panes
+        // so zero gaps, sky leaks, or inverted faces can ever show through the greenhouse.
+        val coreZMin = p.zRearTop + 0.04f
+        val coreZMax = p.zFrontTop - 0.04f
+        val coreYMin = max(p.yFrontBot, p.yRearBot) - 0.03f
+        val coreYMax = min(p.yFrontTop, p.yRearTopRoof) - 0.04f
+        if (coreZMax - coreZMin > 0.16f && coreYMax - coreYMin > 0.12f) {
+            val coreW = (min(p.wFrontTop, p.wRearTop) - 0.055f).coerceAtLeast(0.45f) * 2f
+            c.addTrim(
+                MeshBuilder.createBox(coreW, coreYMax - coreYMin, coreZMax - coreZMin),
+                WELL_DARK,
+                ty = (coreYMin + coreYMax) * 0.5f,
+                tz = (coreZMin + coreZMax) * 0.5f
+            )
+        }
 
         // Flat crisp roof slab
         val roofZs = (0..4).map { i -> p.zRearTop + (p.zFrontTop - p.zRearTop) * (i / 4f) }
         val roofGrid = roofZs.map { z ->
-            val w = roofWAtZ(z) + 0.006f
+            val w = roofWAtZ(z) + 0.008f
             val yE = roofYAtZ(z) + 0.008f
             xsNorm.map { xn -> floatArrayOf(xn * w, yE + (1f - xn * xn) * p.roofCrownY, z) }
         }
@@ -605,65 +622,95 @@ class CrispBoxHull(val p: CrispBoxParams) {
 
         // Front roof brow
         val fBrow = listOf(
-            xsNorm.map { xn -> floatArrayOf(xn * (p.wFrontTop + 0.006f), p.yFrontTop + 0.008f + (1f - xn * xn) * p.roofCrownY, p.zFrontTop + 0.010f) },
-            xsNorm.map { xn -> floatArrayOf(xn * (p.wFrontTop + 0.004f), p.yFrontTop - 0.022f + (1f - xn * xn) * p.roofCrownY, p.zFrontTop + 0.004f) }
+            xsNorm.map { xn -> floatArrayOf(xn * (p.wFrontTop + 0.008f), p.yFrontTop + 0.008f + (1f - xn * xn) * p.roofCrownY, p.zFrontTop + 0.012f) },
+            xsNorm.map { xn -> floatArrayOf(xn * (p.wFrontTop + 0.006f), p.yFrontTop - 0.026f + (1f - xn * xn) * p.roofCrownY, p.zFrontTop + 0.004f) }
         )
         c.addBody(MeshBuilder.createSmoothGrid(fBrow, outX = 0f, outY = 0.25f, outZ = 1f), roofCol)
 
         // Rear roof brow
         val rBrow = listOf(
-            xsNorm.map { xn -> floatArrayOf(xn * (p.wRearTop + 0.006f), p.yRearTopRoof + 0.008f + (1f - xn * xn) * p.roofCrownY, p.zRearTop - 0.010f) },
-            xsNorm.map { xn -> floatArrayOf(xn * (p.wRearTop + 0.004f), p.yRearTopRoof - 0.022f + (1f - xn * xn) * p.roofCrownY, p.zRearTop - 0.004f) }
+            xsNorm.map { xn -> floatArrayOf(xn * (p.wRearTop + 0.008f), p.yRearTopRoof + 0.008f + (1f - xn * xn) * p.roofCrownY, p.zRearTop - 0.012f) },
+            xsNorm.map { xn -> floatArrayOf(xn * (p.wRearTop + 0.006f), p.yRearTopRoof - 0.026f + (1f - xn * xn) * p.roofCrownY, p.zRearTop - 0.004f) }
         )
         c.addBody(MeshBuilder.createSmoothGrid(rBrow, outX = 0f, outY = 0.25f, outZ = -1f), roofCol)
 
-        // Front opaque smoked windshield
+        // Front opaque smoked windshield (clamped cleanly inside A-pillars and roof brow)
         val frontGlass = (0..2).map { ri ->
             val t = ri / 2f
             val y = p.yFrontBot + (p.yFrontTop - p.yFrontBot) * t
             val z = p.zFrontBot + (p.zFrontTop - p.zFrontBot) * t
-            val w = (p.wFrontBot + (p.wFrontTop - p.wFrontBot) * t) - inset - 0.012f
+            val w = (p.wFrontBot + (p.wFrontTop - p.wFrontBot) * t) - endGlassInset
             xsNorm.map { xn -> floatArrayOf(xn * w, y, z + (1f - xn * xn) * p.wsCrownZ) }
         }
         c.addOpaqueGlass(MeshBuilder.createSmoothGrid(frontGlass, outX = 0f, outY = 0.55f, outZ = 0.84f), GLASS_SMOKE)
 
-        // Rear opaque smoked window (crisp flat rectangle!)
+        // Rear opaque smoked window (crisp flat rectangle clamped cleanly inside C-pillars!)
         val rearGlass = (0..2).map { ri ->
             val t = ri / 2f
             val y = p.yRearBot + (p.yRearTopRoof - p.yRearBot) * t
             val z = p.zRearBot + (p.zRearTop - p.zRearBot) * t
-            val w = (p.wRearBot + (p.wRearTop - p.wRearBot) * t) - inset - 0.014f
+            val w = (p.wRearBot + (p.wRearTop - p.wRearBot) * t) - endGlassInset
             xsNorm.map { xn -> floatArrayOf(xn * w, y, z - (1f - xn * xn) * p.rgCrownZ) }
         }
         c.addOpaqueGlass(MeshBuilder.createSmoothGrid(rearGlass, outX = 0f, outY = 0.45f, outZ = -0.88f), GLASS_SMOKE)
 
-        // Thin top/bottom rear window gaskets
-        c.addTrim(MeshBuilder.createBox((p.wRearBot - 0.04f) * 2f, 0.018f, 0.016f), trimCol, ty = p.yRearBot + 0.004f, tz = p.zRearBot - 0.004f)
-        c.addTrim(MeshBuilder.createBox((p.wRearTop - 0.04f) * 2f, 0.018f, 0.016f), trimCol, ty = p.yRearTopRoof - 0.012f, tz = p.zRearTop - 0.008f)
+        // Thin top/bottom windshield & rear window gaskets
+        c.addTrim(MeshBuilder.createBox((p.wFrontBot - 0.036f) * 2f, 0.018f, 0.018f), trimCol, ty = p.yFrontBot + 0.005f, tz = p.zFrontBot + 0.004f)
+        c.addTrim(MeshBuilder.createBox((p.wFrontTop - 0.036f) * 2f, 0.018f, 0.018f), trimCol, ty = p.yFrontTop - 0.012f, tz = p.zFrontTop + 0.008f)
+        c.addTrim(MeshBuilder.createBox((p.wRearBot - 0.036f) * 2f, 0.018f, 0.018f), trimCol, ty = p.yRearBot + 0.005f, tz = p.zRearBot - 0.004f)
+        c.addTrim(MeshBuilder.createBox((p.wRearTop - 0.036f) * 2f, 0.018f, 0.018f), trimCol, ty = p.yRearTopRoof - 0.012f, tz = p.zRearTop - 0.008f)
+
+        // Exact greenhouse side profile Z stops (prevents triangular diagonal cutoff on A & C pillars!)
+        val sideZs = buildList {
+            add(p.zRearBot + 0.015f)
+            add(p.zRearTop)
+            p.extraMidPillarZ?.let { add(it) }
+            add(p.bPillarZ)
+            add(p.zFrontTop)
+            add(p.zFrontBot - 0.015f)
+        }.distinct().sorted()
+
+        fun sideTopAtZ(z: Float): Pair<Float, Float> = when {
+            z > p.zFrontTop -> {
+                val u = clamp01((z - p.zFrontTop) / max(0.01f, p.zFrontBot - p.zFrontTop))
+                val yT = p.yFrontTop + (p.yFrontBot - p.yFrontTop) * u
+                val wT = (p.wFrontTop + (p.wFrontBot - p.wFrontTop) * u) - glassInset
+                yT to wT
+            }
+            z < p.zRearTop -> {
+                val u = clamp01((p.zRearTop - z) / max(0.01f, p.zRearTop - p.zRearBot))
+                val yT = p.yRearTopRoof + (p.yRearBot - p.yRearTopRoof) * u
+                val wT = (p.wRearTop + (p.wRearBot - p.wRearTop) * u) - glassInset
+                yT to wT
+            }
+            else -> roofYAtZ(z) to (roofWAtZ(z) - glassInset)
+        }
+
+        fun sideBotAtZ(z: Float): Pair<Float, Float> {
+            val u = clamp01((p.zFrontBot - z) / max(0.01f, p.zFrontBot - p.zRearBot))
+            val yB = p.yFrontBot + (p.yRearBot - p.yFrontBot) * u
+            val wB = (p.wFrontBot + (p.wRearBot - p.wFrontBot) * u) - glassInset
+            return yB to wB
+        }
 
         // Flat side windows & crisp thin A / B / (optional mid) / C pillars
         for (side in floatArrayOf(-1f, 1f)) {
-            val sideZs = listOf(p.zRearBot + 0.03f, p.bPillarZ, p.zFrontBot - 0.02f)
             val sGrid = (0..1).map { row ->
                 val fy = row.toFloat()
                 sideZs.map { z ->
-                    val yB = beltYAtZ(z)
-                    val wB = beltGlassWAtZ(z) - inset
-                    val (yT, wT) = when {
-                        z > p.zFrontTop -> {
-                            val u = clamp01((z - p.zFrontTop) / max(0.01f, p.zFrontBot - p.zFrontTop))
-                            (p.yFrontTop + (p.yFrontBot - p.yFrontTop) * u) to ((p.wFrontTop + (p.wFrontBot - p.wFrontTop) * u) - inset)
-                        }
-                        z < p.zRearTop -> {
-                            val u = clamp01((p.zRearTop - z) / max(0.01f, p.zRearTop - p.zRearBot))
-                            (p.yRearTopRoof + (p.yRearBot - p.yRearTopRoof) * u) to ((p.wRearTop + (p.wRearBot - p.wRearTop) * u) - inset)
-                        }
-                        else -> roofYAtZ(z) to (roofWAtZ(z) - inset)
-                    }
-                    floatArrayOf(side * (wB + (wT - wB) * fy), yB + (yT - yB) * fy, z)
+                    val (yB, wB) = sideBotAtZ(z)
+                    val (yT, wT) = sideTopAtZ(z)
+                    val safeYT = max(yT, yB + 0.008f)
+                    floatArrayOf(side * (wB + (wT - wB) * fy), yB + (safeYT - yB) * fy, z)
                 }
             }
-            c.addOpaqueGlass(MeshBuilder.createSmoothGrid(sGrid, outX = side, outY = 0.16f, outZ = 0f), GLASS_SMOKE)
+            c.addOpaqueGlass(
+                MeshBuilder.createSmoothGrid(
+                    if (side > 0f) sGrid else sGrid.map { it.reversed() },
+                    outX = side, outY = 0.16f, outZ = 0f
+                ),
+                GLASS_SMOKE
+            )
 
             // Crisp thin A-pillar (front + side face)
             addPillarPair(
@@ -672,29 +719,41 @@ class CrispBoxHull(val p: CrispBoxParams) {
                 zT = p.zFrontTop, yT = p.yFrontTop, wT = p.wFrontTop, spanT = 0.050f,
                 isFront = true
             )
-            // Crisp slim B-pillar
+            // Crisp slim B-pillar (sits cleanly outside glassInset)
             val bz = p.bPillarZ
+            val (bYB, bWB) = sideBotAtZ(bz)
+            val (bYT, bWT) = sideTopAtZ(bz)
             val bGrid = listOf(
-                listOf(floatArrayOf(side * (beltGlassWAtZ(bz) - 0.008f), beltYAtZ(bz), bz - 0.026f), floatArrayOf(side * (beltGlassWAtZ(bz) - 0.008f), beltYAtZ(bz), bz + 0.026f)),
-                listOf(floatArrayOf(side * (roofWAtZ(bz) - 0.002f), roofYAtZ(bz), bz - 0.022f), floatArrayOf(side * (roofWAtZ(bz) - 0.002f), roofYAtZ(bz), bz + 0.022f))
+                listOf(floatArrayOf(side * (bWB + 0.014f), bYB, bz - 0.026f), floatArrayOf(side * (bWB + 0.014f), bYB, bz + 0.026f)),
+                listOf(floatArrayOf(side * (bWT + 0.016f), bYT + 0.004f, bz - 0.022f), floatArrayOf(side * (bWT + 0.016f), bYT + 0.004f, bz + 0.022f))
             )
-            c.addTrim(MeshBuilder.createSmoothGrid(if (side > 0f) bGrid else bGrid.map { it.reversed() }, outX = side, outY = 0.18f, outZ = 0f), if (p.trimIsChrome) CHROME else DARK_TRIM)
+            c.addTrim(
+                MeshBuilder.createSmoothGrid(if (side > 0f) bGrid else bGrid.map { it.reversed() }, outX = side, outY = 0.18f, outZ = 0f),
+                if (p.trimIsChrome) CHROME else DARK_TRIM
+            )
 
             // Optional mid pillar for 3-window station wagons (Variant, Elba)
             p.extraMidPillarZ?.let { mz ->
+                val (mYB, mWB) = sideBotAtZ(mz)
+                val (mYT, mWT) = sideTopAtZ(mz)
                 val mGrid = listOf(
-                    listOf(floatArrayOf(side * (beltGlassWAtZ(mz) - 0.008f), beltYAtZ(mz), mz - 0.022f), floatArrayOf(side * (beltGlassWAtZ(mz) - 0.008f), beltYAtZ(mz), mz + 0.022f)),
-                    listOf(floatArrayOf(side * (roofWAtZ(mz) - 0.002f), roofYAtZ(mz), mz - 0.020f), floatArrayOf(side * (roofWAtZ(mz) - 0.002f), roofYAtZ(mz), mz + 0.020f))
+                    listOf(floatArrayOf(side * (mWB + 0.014f), mYB, mz - 0.024f), floatArrayOf(side * (mWB + 0.014f), mYB, mz + 0.024f)),
+                    listOf(floatArrayOf(side * (mWT + 0.016f), mYT + 0.004f, mz - 0.022f), floatArrayOf(side * (mWT + 0.016f), mYT + 0.004f, mz + 0.022f))
                 )
-                c.addBody(MeshBuilder.createSmoothGrid(if (side > 0f) mGrid else mGrid.map { it.reversed() }, outX = side, outY = 0.18f, outZ = 0f), roofCol)
+                c.addBody(
+                    MeshBuilder.createSmoothGrid(if (side > 0f) mGrid else mGrid.map { it.reversed() }, outX = side, outY = 0.18f, outZ = 0f),
+                    roofCol
+                )
             }
 
             // Optional classic vent-window ("quebra-vento") divider
             if (p.hasVentWindowBar) {
                 val vz = p.ventBarZ
+                val (vYB, vWB) = sideBotAtZ(vz)
+                val (vYT, vWT) = sideTopAtZ((vz - 0.06f).coerceIn(p.zRearTop, p.zFrontTop))
                 val vGrid = listOf(
-                    listOf(floatArrayOf(side * (beltGlassWAtZ(vz) - 0.014f), beltYAtZ(vz), vz - 0.007f), floatArrayOf(side * (beltGlassWAtZ(vz) - 0.014f), beltYAtZ(vz), vz + 0.007f)),
-                    listOf(floatArrayOf(side * (roofWAtZ(vz - 0.08f) - 0.010f), roofYAtZ(vz - 0.08f) - 0.02f, vz - 0.068f), floatArrayOf(side * (roofWAtZ(vz - 0.08f) - 0.010f), roofYAtZ(vz - 0.08f) - 0.02f, vz - 0.054f))
+                    listOf(floatArrayOf(side * (vWB + 0.006f), vYB, vz - 0.007f), floatArrayOf(side * (vWB + 0.006f), vYB, vz + 0.007f)),
+                    listOf(floatArrayOf(side * (vWT + 0.006f), vYT - 0.006f, vz - 0.068f), floatArrayOf(side * (vWT + 0.006f), vYT - 0.006f, vz - 0.054f))
                 )
                 c.addChrome(MeshBuilder.createSmoothGrid(if (side > 0f) vGrid else vGrid.map { it.reversed() }, outX = side, outY = 0.1f, outZ = 0f), CHROME)
             }
@@ -707,18 +766,18 @@ class CrispBoxHull(val p: CrispBoxParams) {
                 isFront = false
             )
 
-            // Slim window sill & rain gutter trim
-            val sZs = listOf(p.zRearBot + 0.04f, p.bPillarZ, p.zFrontBot - 0.02f)
+            // Slim window sill & rain gutter trim sealing side glass bottom & top
+            val sZs = listOf(p.zRearBot + 0.015f, p.bPillarZ, p.zFrontBot - 0.015f)
             val sill = listOf(
-                sZs.map { z -> floatArrayOf(side * (beltGlassWAtZ(z) - 0.002f), beltYAtZ(z) - 0.012f, z) },
-                sZs.map { z -> floatArrayOf(side * (beltGlassWAtZ(z) - 0.010f), beltYAtZ(z) + 0.010f, z) }
+                sZs.map { z -> val (yB, wB) = sideBotAtZ(z); floatArrayOf(side * (wB + 0.018f), yB - 0.014f, z) },
+                sZs.map { z -> val (yB, wB) = sideBotAtZ(z); floatArrayOf(side * (wB + 0.010f), yB + 0.010f, z) }
             )
             c.addTrim(MeshBuilder.createSmoothGrid(if (side > 0f) sill else sill.map { it.reversed() }, outX = side, outY = 0.25f, outZ = 0f), trimCol)
 
-            val rZs = listOf(p.zRearTop + 0.01f, (p.zRearTop + p.zFrontTop) * 0.5f, p.zFrontTop - 0.01f)
+            val rZs = listOf(p.zRearTop, (p.zRearTop + p.zFrontTop) * 0.5f, p.zFrontTop)
             val rail = listOf(
-                rZs.map { z -> floatArrayOf(side * (roofWAtZ(z) + 0.002f), roofYAtZ(z) + 0.002f, z) },
-                rZs.map { z -> floatArrayOf(side * (roofWAtZ(z) + 0.008f), roofYAtZ(z) + 0.014f, z) }
+                rZs.map { z -> val (yT, wT) = sideTopAtZ(z); floatArrayOf(side * (wT + 0.020f), yT - 0.002f, z) },
+                rZs.map { z -> val (yT, wT) = sideTopAtZ(z); floatArrayOf(side * (wT + 0.026f), yT + 0.014f, z) }
             )
             c.addTrim(MeshBuilder.createSmoothGrid(if (side > 0f) rail else rail.map { it.reversed() }, outX = side, outY = 0.55f, outZ = 0f), trimCol)
         }
@@ -731,18 +790,18 @@ class CrispBoxHull(val p: CrispBoxParams) {
         isFront: Boolean
     ) {
         val dir = if (isFront) -1f else 1f
-        val endZOff = if (isFront) 0.008f else -0.008f
+        val endZOff = if (isFront) 0.010f else -0.010f
         val sideGrid = listOf(
-            listOf(floatArrayOf(side * (wB + 0.002f), yB - 0.006f, zB + endZOff), floatArrayOf(side * (wB + 0.002f), yB - 0.006f, zB + dir * spanB)),
-            listOf(floatArrayOf(side * (wT + 0.002f), yT + 0.006f, zT + endZOff), floatArrayOf(side * (wT + 0.002f), yT + 0.006f, zT + dir * spanT))
+            listOf(floatArrayOf(side * (wB + 0.004f), yB - 0.008f, zB + endZOff), floatArrayOf(side * (wB + 0.004f), yB - 0.008f, zB + dir * spanB)),
+            listOf(floatArrayOf(side * (wT + 0.004f), yT + 0.008f, zT + endZOff), floatArrayOf(side * (wT + 0.004f), yT + 0.008f, zT + dir * spanT))
         )
         c.addBody(
             MeshBuilder.createSmoothGrid(if (side > 0f) sideGrid else sideGrid.map { it.reversed() }, outX = side, outY = 0.16f, outZ = 0f),
             col
         )
         val faceGrid = listOf(
-            listOf(floatArrayOf(side * (wB - 0.044f), yB - 0.006f, zB + endZOff), floatArrayOf(side * (wB + 0.002f), yB - 0.006f, zB + endZOff)),
-            listOf(floatArrayOf(side * (wT - 0.040f), yT + 0.006f, zT + endZOff), floatArrayOf(side * (wT + 0.002f), yT + 0.006f, zT + endZOff))
+            listOf(floatArrayOf(side * (wB - 0.048f), yB - 0.008f, zB + endZOff), floatArrayOf(side * (wB + 0.004f), yB - 0.008f, zB + endZOff)),
+            listOf(floatArrayOf(side * (wT - 0.044f), yT + 0.008f, zT + endZOff), floatArrayOf(side * (wT + 0.004f), yT + 0.008f, zT + endZOff))
         )
         c.addBody(
             MeshBuilder.createSmoothGrid(if (side > 0f) faceGrid else faceGrid.map { it.reversed() }, outX = side * 0.2f, outY = 0.2f, outZ = if (isFront) 1f else -1f),
