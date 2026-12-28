@@ -59,6 +59,8 @@ class TextureManager {
     val streetPlateTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createStreetPlateBitmap(), repeat = false) }
     val autobotEmblemTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createAutobotEmblemBitmap(), repeat = false) }
     val ratPlateTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createRatPlateBitmap(), repeat = false) }
+    val ogroHoodTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createOgroHoodBitmap(), repeat = false) }
+    val ogroDoorTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createOgroDoorBitmap(), repeat = false) }
     val rustPatinaTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createRustPatinaBitmap(), repeat = true) }
     val rubberGrainTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createRubberGrainBitmap(), repeat = true) }
     val ratRimDirtTexId: Int by lazy(LazyThreadSafetyMode.NONE) { uploadBitmap(createRatRimDirtBitmap(), repeat = true) }
@@ -1951,6 +1953,124 @@ class TextureManager {
         c.drawText("TWP-24-90", w * 0.54f + 3f, 121f, p)
         p.color = Color.rgb(214, 221, 232)
         c.drawText("TWP-24-90", w * 0.54f, 118f, p)
+        return bmp
+    }
+
+    /**
+     * Drippy neon-green graffiti "OGRO" hood decal (transparent background) matching the Rat Rod Baja Fusca reference.
+     */
+    private fun createOgroHoodBitmap(): Bitmap {
+        val w = 512
+        val h = 384
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(Color.TRANSPARENT)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val rng = Random(4207)
+
+        // Subtle spray-paint green halo mist
+        p.color = Color.argb(56, 34, 197, 94)
+        c.drawOval(RectF(26f, 88f, w - 26f, 260f), p)
+
+        // Graffiti drip streaks running downward toward the front nose
+        val dripXs = floatArrayOf(78f, 116f, 152f, 206f, 248f, 294f, 336f, 392f, 428f)
+        for (i in dripXs.indices) {
+            val dx = dripXs[i]
+            val startY = 205f + rng.nextFloat() * 18f
+            val len = 34f + rng.nextFloat() * 98f
+            val sw = 5f + rng.nextFloat() * 8f
+            p.color = Color.argb(235, 22, 163, 74)
+            p.strokeWidth = sw
+            p.strokeCap = Paint.Cap.ROUND
+            c.drawLine(dx, startY, dx + (rng.nextFloat() - 0.5f) * 8f, startY + len, p)
+            p.color = Color.argb(245, 74, 222, 128)
+            p.strokeWidth = sw * 0.45f
+            c.drawLine(dx - 1f, startY, dx - 1f + (rng.nextFloat() - 0.5f) * 5f, startY + len * 0.85f, p)
+            c.drawCircle(dx, startY + len, sw * 0.52f, p)
+        }
+
+        // Bold skewed street-art "OGRO" lettering with dark outline and bright toxic-green fill
+        c.save()
+        c.translate(w * 0.5f, 190f)
+        c.rotate(-6f)
+        c.skew(-0.18f, 0f)
+        p.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD_ITALIC)
+        p.textAlign = Paint.Align.CENTER
+        p.textSize = 152f
+
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 22f
+        p.strokeJoin = Paint.Join.ROUND
+        p.color = Color.argb(235, 16, 42, 22)
+        c.drawText("OGRO", 0f, 38f, p)
+
+        p.style = Paint.Style.FILL
+        p.shader = LinearGradient(
+            0f, -86f, 0f, 52f,
+            intArrayOf(Color.rgb(134, 239, 172), Color.rgb(34, 197, 94), Color.rgb(21, 128, 61)),
+            floatArrayOf(0f, 0.55f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        c.drawText("OGRO", 0f, 38f, p)
+        p.shader = null
+        c.restore()
+
+        // Fine weathered speckles & rust chips across lettering for patina integration
+        p.style = Paint.Style.FILL
+        for (i in 0 until 130) {
+            val sx = 35f + rng.nextFloat() * (w - 70f)
+            val sy = 80f + rng.nextFloat() * 185f
+            val r = 2f + rng.nextFloat() * 6f
+            p.color = Color.argb(rng.nextInt(30, 95), 112, 62, 34)
+            c.drawCircle(sx, sy, r, p)
+        }
+        return bmp
+    }
+
+    /**
+     * Weathered faded-white painted door circle patch matching the Rat Rod Baja Fusca reference.
+     */
+    private fun createOgroDoorBitmap(): Bitmap {
+        val size = 384
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(Color.TRANSPARENT)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val cx = size * 0.5f
+        val cy = size * 0.5f
+        val rng = Random(7741)
+
+        // Base off-white distressed circle
+        p.color = Color.argb(232, 224, 214, 198)
+        c.drawCircle(cx, cy, size * 0.42f, p)
+
+        // Inner grime / chipped patina ring
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 6f
+        p.color = Color.argb(115, 130, 92, 62)
+        c.drawCircle(cx, cy, size * 0.41f, p)
+
+        // Heavy rust scuffs & vertical rain streaks peeking through the white circle
+        p.style = Paint.Style.FILL
+        for (i in 0 until 180) {
+            val ang = rng.nextFloat() * 2f * Math.PI.toFloat()
+            val dist = sqrt(rng.nextFloat()) * size * 0.41f
+            val rx = cx + cos(ang) * dist
+            val ry = cy + sin(ang) * dist
+            val rr = 3f + rng.nextFloat() * 16f
+            p.color = if (rng.nextFloat() < 0.68f) {
+                Color.argb(rng.nextInt(45, 145), 124, 72, 38)
+            } else {
+                Color.argb(rng.nextInt(30, 95), 78, 46, 26)
+            }
+            c.drawCircle(rx, ry, rr, p)
+        }
+        for (i in 0 until 18) {
+            val sx = cx - size * 0.34f + rng.nextFloat() * size * 0.68f
+            val sy = cy - size * 0.32f + rng.nextFloat() * size * 0.42f
+            p.color = Color.argb(rng.nextInt(40, 110), 116, 66, 36)
+            c.drawRect(sx, sy, sx + 4f + rng.nextFloat() * 10f, sy + 24f + rng.nextFloat() * 72f, p)
+        }
         return bmp
     }
 

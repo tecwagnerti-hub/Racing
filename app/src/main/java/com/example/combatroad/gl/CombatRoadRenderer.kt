@@ -701,7 +701,7 @@ class CombatRoadRenderer(
             for (i in 0 until racers.size) {
                 val r = racers[i]
                 if (r.radioactiveTimer > 0f || r.fireEffectTimer > 0f) {
-                    val dx = r.x - cam.posX; val dz = r.z - cam.posZ
+                    val dx = r.displayX - cam.posX; val dz = r.displayZ - cam.posZ
                     if (dx * dx + dz * dz <= maxCarDistSq) {
                         visual.drawRadioactiveCarAura(litShader, r, cam.viewProjMatrix, engine.raceTime)
                     }

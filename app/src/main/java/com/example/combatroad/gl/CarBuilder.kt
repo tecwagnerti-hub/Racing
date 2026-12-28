@@ -137,17 +137,22 @@ class CarBuilder(private val textures: TextureManager) {
         for (side in floatArrayOf(-1f, 1f)) {
             parts.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.18f, 0.18f, 0.38f), tx = side * 0.28f, ty = -0.46f, rz = side * 0.22f), beeYellow))
         }
-        // Center Beetle hood sternum plate + radiator vents + chrome collar guard
+        // Center Beetle hood sternum plate + twin matte-black racing stripes + radiator vents
         parts.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createTaperedBox(0.42f, 0.56f, 0.22f, 1.24f, 0.78f), ty = 0.08f, tz = 0.22f, rx = -0.14f), beeYellow))
-        for (vx in -3..3) {
-            parts.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.018f, 0.065f, 0.03f), tx = vx * 0.042f, ty = 0.28f, tz = 0.31f), mechDark))
+        for (side in floatArrayOf(-1f, 1f)) {
+            // Twin racing stripes on chest matching Bumblebee Fusca car mode
+            parts.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.088f, 0.53f, 0.032f), tx = side * 0.072f, ty = 0.08f, tz = 0.318f, rx = -0.14f), mechDark))
         }
-        // Neck hydraulic collar & back spine pack frame
+        for (vx in -3..3) {
+            parts.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.018f, 0.065f, 0.03f), tx = vx * 0.042f, ty = 0.28f, tz = 0.328f), mechDark))
+        }
+        // Neck hydraulic collar & back spine pack frame with twin racing stripes
         parts.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createCylinder(0.15f, 0.18f, 0.18f, 12), ty = 0.42f, tz = 0.02f), mechDark))
         parts.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createTaperedBox(0.70f, 0.62f, 0.32f, 0.88f, 0.85f), ty = 0.08f, tz = -0.26f), beeYellow))
         parts.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.48f, 0.42f, 0.18f), ty = 0.06f, tz = -0.38f), mechSteel))
-        // Twin tucked upper back exhaust/rollbar pipes
         for (side in floatArrayOf(-1f, 1f)) {
+            parts.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createBox(0.085f, 0.56f, 0.036f), tx = side * 0.075f, ty = 0.09f, tz = -0.455f), mechDark))
+            // Twin tucked upper back exhaust/rollbar pipes
             parts.add(MeshBuilder.colorize(MeshBuilder.transformMesh(MeshBuilder.createCylinder(0.042f, 0.042f, 0.28f, 8), tx = side * 0.22f, ty = 0.44f, tz = -0.18f, rx = -0.35f), chrome))
         }
         MeshBuilder.merge(parts, forceColors = true).toMesh()
@@ -646,6 +651,8 @@ class CarBuilder(private val textures: TextureManager) {
                         22 -> textures.audiRingsBadgeTexId
                         23 -> textures.subaruPlateTexId
                         24 -> textures.nsxTenseiPlateTexId
+                        25 -> textures.ogroHoodTexId
+                        26 -> textures.ogroDoorTexId
                         else -> continue
                     }
                     GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texId)

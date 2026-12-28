@@ -69,16 +69,16 @@ data class ViewportCameraSmooth(
     var upX: Float = 0f,
     var upY: Float = 1f,
     var upZ: Float = 0f,
-    var smoothBackDist: Float = 4.25f,
-    var smoothHeight: Float = 2.55f,
-    var smoothLookAhead: Float = 14.5f,
+    var smoothBackDist: Float = 5.45f,
+    var smoothHeight: Float = 2.68f,
+    var smoothLookAhead: Float = 15.0f,
     var smoothLatOffset: Float = 0f,
-    var smoothVertOffset: Float = 2.55f,
+    var smoothVertOffset: Float = 2.68f,
     var smoothLookRelX: Float = 0f,
-    var smoothLookRelY: Float = 0.52f,
-    var smoothLookRelZ: Float = 14.5f,
+    var smoothLookRelY: Float = 0.56f,
+    var smoothLookRelZ: Float = 15.0f,
     var shake: Float = 0f,
-    var currentFov: Float = 66f,
+    var currentFov: Float = 62f,
     var initialized: Boolean = false
 )
 
@@ -4756,14 +4756,14 @@ class CombatRoadEngine(
         val camUpX = smooth.upX; val camUpY = smooth.upY; val camUpZ = smooth.upZ
 
         val spdNorm = (target.speed / 100f).coerceIn(0f, 1.25f)
-        val boostFov = if (target.boostTimer > 0f) 9.5f else 0f
-        val loopFov = if (target.useBasis3D) 5f else 0f
+        val boostFov = if (target.boostTimer > 0f) 9.0f else 0f
+        val loopFov = if (target.useBasis3D) 4.5f else 0f
         val targetFov = (when (mode) {
-            CameraMode.BLUR_CLOSE -> 52f + spdNorm * 8.5f + boostFov + loopFov
-            CameraMode.BLUR_FAR -> 56f + spdNorm * 8.5f + boostFov + loopFov
+            CameraMode.BLUR_CLOSE -> 58f + spdNorm * 10.5f + boostFov + loopFov
+            CameraMode.BLUR_FAR -> 62f + spdNorm * 10.5f + boostFov + loopFov
             CameraMode.BUMPER -> 72f + spdNorm * 10f + boostFov + loopFov * 0.5f
-        }).coerceIn(50f, 92f)
-        val fovStiffness = if (target.boostTimer > 0f) 10.5f else 8f
+        }).coerceIn(54f, 94f)
+        val fovStiffness = if (target.boostTimer > 0f) 7.5f else 6.0f
         smooth.currentFov += (targetFov - smooth.currentFov) * (1f - exp(-fovStiffness * safeDt))
 
         // Always anchor camera to the player's INTERPOLATED 3D pose to eliminate Z-axis jitter
@@ -4799,12 +4799,26 @@ class CombatRoadEngine(
             lookY = carY + camFwdY * 28f + camUpY * 1.15f
             lookZ = carZ + camFwdZ * 28f + camUpZ * 1.15f
         } else {
-            val baseBackDist = (if (mode == CameraMode.BLUR_CLOSE) 4.25f else 5.65f) + (if (target.boostTimer > 0f) 0.42f else 0f)
-            val baseHeight = (if (mode == CameraMode.BLUR_CLOSE) 2.55f else 3.25f) + orbitPitch * 3.0f
-            val targetBackDist = if (target.useBasis3D) baseBackDist * 1.12f else baseBackDist
+            val baseBackDist = (if (mode == CameraMode.BLUR_CLOSE) 5.45f else 6.95f) +
+                spdNorm * (if (mode == CameraMode.BLUR_CLOSE) 0.55f else 0.72f) +
+                (if (target.boostTimer > 0f) (if (mode == CameraMode.BLUR_CLOSE) 0.65f else 0.80f) else 0f)
+            val baseHeight = (if (mode == CameraMode.BLUR_CLOSE) 2.68f else 3.30f) + orbitPitch * 3.0f
+            val targetBackDist = if (target.useBasis3D) baseBackDist * 1.10f else baseBackDist
             val targetHeight = if (target.useBasis3D) baseHeight * 0.96f else baseHeight
-            val targetLookAhead = if (orbiting) 0f else if (target.useBasis3D) 12.0f else 14.5f
-            val lookUpLift = if (target.useBasis3D) 1.55f else 0.52f
+            val targetLookAhead = if (orbiting) 0f else if (target.useBasis3D) 12.5f else 15.0f
+            val lookUpLift = if (target.useBasis3D) 1.55f else 0.56f
+
+            // Right vector in camera plane for natural turn-in sway & corner look-ahead
+            val rightX = camFwdY * camUpZ - camFwdZ * camUpY
+            val rightY = camFwdZ * camUpX - camFwdX * camUpZ
+            val rightZ = camFwdX * camUpY - camFwdY * camUpX
+            val steerSway = if (lookingBack || orbiting) {
+                0f
+            } else {
+                (target.displaySteerAngle * 0.90f + (if (target.drifting) target.driftDir * 0.28f else 0f))
+                    .coerceIn(-0.52f, 0.52f)
+            }
+            val lookLatLead = steerSway * 1.45f
 
             if (!smooth.initialized || lookingBack || orbiting) {
                 smooth.smoothBackDist = targetBackDist
@@ -4816,27 +4830,25 @@ class CombatRoadEngine(
                 smooth.smoothLookRelY = camFwdY * targetLookAhead + camUpY * lookUpLift
                 smooth.smoothLookRelZ = camFwdZ * targetLookAhead + camUpZ * lookUpLift
             } else {
-                // Smooth chase rig parameters exponentially in car-local frame (zero speed-dependent Z lag!)
-                val rigAlpha = 1f - exp(-10f * safeDt)
-                val vertAlpha = 1f - exp(-14f * safeDt)
-                val lookAlpha = 1f - exp(-16f * safeDt)
-                smooth.smoothBackDist += (targetBackDist - smooth.smoothBackDist) * rigAlpha
+                // Smooth chase rig parameters exponentially in car-local frame:
+                // zero Z-axis rubberbanding while keeping airy lateral lightness & turn-in breathing
+                val distAlpha = 1f - exp(-4.8f * safeDt)
+                val latAlpha = 1f - exp(-4.6f * safeDt)
+                val vertAlpha = 1f - exp(-7.5f * safeDt)
+                val lookAlpha = 1f - exp(-9.5f * safeDt)
+                smooth.smoothBackDist += (targetBackDist - smooth.smoothBackDist) * distAlpha
                 smooth.smoothHeight += (targetHeight - smooth.smoothHeight) * vertAlpha
-                smooth.smoothLookAhead += (targetLookAhead - smooth.smoothLookAhead) * rigAlpha
-                smooth.smoothLatOffset += (0f - smooth.smoothLatOffset) * rigAlpha
+                smooth.smoothLookAhead += (targetLookAhead - smooth.smoothLookAhead) * distAlpha
+                smooth.smoothLatOffset += (steerSway - smooth.smoothLatOffset) * latAlpha
                 smooth.smoothVertOffset += (smooth.smoothHeight - smooth.smoothVertOffset) * vertAlpha
-                val targetLookRelX = camFwdX * smooth.smoothLookAhead + camUpX * lookUpLift
-                val targetLookRelY = camFwdY * smooth.smoothLookAhead + camUpY * lookUpLift
-                val targetLookRelZ = camFwdZ * smooth.smoothLookAhead + camUpZ * lookUpLift
+                val targetLookRelX = camFwdX * smooth.smoothLookAhead + camUpX * lookUpLift + rightX * lookLatLead
+                val targetLookRelY = camFwdY * smooth.smoothLookAhead + camUpY * lookUpLift + rightY * lookLatLead
+                val targetLookRelZ = camFwdZ * smooth.smoothLookAhead + camUpZ * lookUpLift + rightZ * lookLatLead
                 smooth.smoothLookRelX += (targetLookRelX - smooth.smoothLookRelX) * lookAlpha
                 smooth.smoothLookRelY += (targetLookRelY - smooth.smoothLookRelY) * lookAlpha
                 smooth.smoothLookRelZ += (targetLookRelZ - smooth.smoothLookRelZ) * lookAlpha
             }
 
-            // Right vector in camera plane
-            val rightX = camFwdY * camUpZ - camFwdZ * camUpY
-            val rightY = camFwdZ * camUpX - camFwdX * camUpZ
-            val rightZ = camFwdX * camUpY - camFwdY * camUpX
             desiredX = carX - camFwdX * smooth.smoothBackDist + camUpX * smooth.smoothVertOffset + rightX * smooth.smoothLatOffset
             desiredY = carY - camFwdY * smooth.smoothBackDist + camUpY * smooth.smoothVertOffset + rightY * smooth.smoothLatOffset
             desiredZ = carZ - camFwdZ * smooth.smoothBackDist + camUpZ * smooth.smoothVertOffset + rightZ * smooth.smoothLatOffset
@@ -4865,10 +4877,11 @@ class CombatRoadEngine(
         }
 
         smooth.shake = max(0f, smooth.shake - safeDt * 1.9f)
-        val boostRumble = if (target.boostTimer > 0f && phase == GamePhase.PLAYING) 0.075f else 0f
-        val totalShake = smooth.shake + boostRumble
-        val sx = (Random.nextFloat() - 0.5f) * totalShake * 0.62f
-        val sy = (Random.nextFloat() - 0.5f) * totalShake * 0.50f
+        val impactSx = (Random.nextFloat() - 0.5f) * smooth.shake * 0.62f
+        val impactSy = (Random.nextFloat() - 0.5f) * smooth.shake * 0.50f
+        val boostVib = if (target.boostTimer > 0f && phase == GamePhase.PLAYING) 0.014f else 0f
+        val sx = impactSx + boostVib * sin(raceTime * 34f)
+        val sy = impactSy + boostVib * cos(raceTime * 27f)
 
         val cam = buildCameraTransform(
             smooth.posX + sx, smooth.posY + sy, smooth.posZ,
