@@ -67,6 +67,23 @@ object CyberShanghaiBuilder {
         val darkSteel = 0xFF0F172A.toInt()
         val frameSteel = 0xFF1E293B.toInt()
         val groundY = -6f
+        val n = samples.size
+        val curbOuter = halfW + 1.45f
+
+        val denom = max(1, n - 1).toFloat()
+
+        // Continuous glowing neon sidewalk decks along ground/non-tunnel/non-loop sections
+        for (i in startIdx until endIdx) {
+            val a = samples[i]
+            val b = samples[(i + 1) % n]
+            val progA = i / denom
+            val progB = ((i + 1) % n) / denom
+            if (a.inLoop || WorldBuilderHelpers.isInZones(progA, spec.tunnelZones) || WorldBuilderHelpers.isInZones(progB, spec.tunnelZones)) continue
+            WorldBuilderHelpers.appendLateralQuad(a, b, curbOuter, curbOuter + 6.5f, -0.02f, -0.02f, frameSteel, structs)
+            WorldBuilderHelpers.appendLateralQuad(a, b, -curbOuter, -(curbOuter + 6.5f), -0.02f, -0.02f, frameSteel, structs)
+            WorldBuilderHelpers.appendLateralQuad(a, b, curbOuter + 6.5f, curbOuter + 7.2f, -0.02f, 0.85f, if ((i / 4) % 2 == 0) cyan else magenta, emissives)
+            WorldBuilderHelpers.appendLateralQuad(a, b, -(curbOuter + 6.5f), -(curbOuter + 7.2f), -0.02f, 0.85f, if ((i / 4) % 2 == 0) magenta else cyan, emissives)
+        }
 
         for (i in startIdx until endIdx) {
             val s = samples[i]
@@ -87,6 +104,21 @@ object CyberShanghaiBuilder {
                     )
                 }
                 continue
+            }
+            val progS = i / denom
+            if (WorldBuilderHelpers.isInZones(progS, spec.viaductZones) && i % 10 == 0) {
+                WorldBuilderHelpers.addViaductPier(structs, s, halfW, groundY, stoneColor = frameSteel, trimColor = darkSteel)
+            }
+            if (!WorldBuilderHelpers.isInZones(progS, spec.tunnelZones) && i % 8 == 0) {
+                for (side in floatArrayOf(-1f, 1f)) {
+                    WorldBuilderHelpers.addStreetLamp(
+                        structs, emissives,
+                        s.x + s.rx * side * (curbOuter + 2.0f), s.y, s.z + s.rz * side * (curbOuter + 2.0f),
+                        inwardX = -s.rx * side, inwardZ = -s.rz * side,
+                        height = 9.2f, poleColor = darkSteel,
+                        bulbColor = if (side > 0f) cyan else magenta
+                    )
+                }
             }
             if (i % 4 != 0) continue
             val yaw = atan2(s.tx, s.tz)
@@ -140,6 +172,29 @@ object CyberShanghaiBuilder {
                         neonCol
                     )
                 )
+                // Grounded podium apron + vertical holographic blade sign facing road
+                structs.add(
+                    MeshBuilder.colorize(
+                        MeshBuilder.transformMesh(
+                            MeshBuilder.createBox(bw + 2.6f, 9.0f, bd + 2.6f),
+                            tx = px, ty = groundY + 4.5f, tz = pz, ry = yaw
+                        ),
+                        frameSteel
+                    )
+                )
+                if (i % 8 == 0) {
+                    val bladeCol = when (neonCol) { cyan -> magenta; magenta -> gold; else -> cyan }
+                    val bladeH = (totalH * 0.38f).coerceIn(10f, 28f)
+                    emissives.add(
+                        MeshBuilder.colorize(
+                            MeshBuilder.transformMesh(
+                                MeshBuilder.createBox(0.75f, bladeH, 2.8f),
+                                tx = px - s.rx * side * (bw * 0.60f), ty = max(s.y + 10f, 18f) + bladeH * 0.4f, tz = pz - s.rz * side * (bw * 0.60f), ry = yaw
+                            ),
+                            bladeCol
+                        )
+                    )
+                }
                 // Rooftop antenna spire on taller towers
                 if (topY > 86f) {
                     val spireH = 18f + rng.nextFloat() * 18f
@@ -407,5 +462,54 @@ object CyberShanghaiBuilder {
         GLES30.glDepthMask(true)
         GLES30.glDisable(GLES30.GL_BLEND)
         GLES30.glEnable(GLES30.GL_CULL_FACE)
+    }
+
+    /**
+     * Closed 360° camera-centered cyberpunk Pudong megacity skyline horizon panorama.
+     */
+    fun buildCyberHorizonPanorama(): Mesh {
+        val parts = mutableListOf<MeshData>()
+        val hY = -2.2f
+        val rng = Random(2077)
+        for (i in 0 until 44) {
+            val az = i * (360f / 44f)
+            val dist = 104f + (i % 3) * 4f
+            val bh = 10f + rng.nextFloat() * 24f
+            val bw = 4.0f + rng.nextFloat() * 4.2f
+            val x = WorldBuilderHelpers.polarX(az, dist)
+            val z = WorldBuilderHelpers.polarZ(az, dist)
+            val bodyCol = when (i % 3) { 0 -> 0xFF0A0F24.toInt(); 1 -> 0xFF150E33.toInt(); else -> 0xFF0E1730.toInt() }
+            val glowCol = when (i % 4) { 0 -> 0xFF22D3EE.toInt(); 1 -> 0xFFEC4899.toInt(); 2 -> 0xFFA855F7.toInt(); else -> 0xFFFACC15.toInt() }
+            parts.add(
+                MeshBuilder.colorize(
+                    MeshBuilder.transformMesh(
+                        MeshBuilder.createBox(bw, bh, 4.0f),
+                        tx = x, ty = hY + bh * 0.45f, tz = z, ry = -az * (PI.toFloat() / 180f)
+                    ),
+                    bodyCol
+                )
+            )
+            parts.add(
+                MeshBuilder.colorize(
+                    MeshBuilder.transformMesh(
+                        MeshBuilder.createBox(bw + 0.35f, 0.75f, 4.2f),
+                        tx = x, ty = hY + bh * 0.90f, tz = z, ry = -az * (PI.toFloat() / 180f)
+                    ),
+                    glowCol
+                )
+            )
+            if (i % 5 == 0) {
+                parts.add(
+                    MeshBuilder.colorize(
+                        MeshBuilder.transformMesh(
+                            MeshBuilder.createCylinder(0.28f, 0.55f, 9f, 5),
+                            tx = x, ty = hY + bh + 3.5f, tz = z
+                        ),
+                        glowCol
+                    )
+                )
+            }
+        }
+        return MeshBuilder.merge(parts, forceColors = true).toMesh()
     }
 }

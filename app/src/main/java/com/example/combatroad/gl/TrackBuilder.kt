@@ -111,6 +111,29 @@ class TrackBuilder(private val textures: TextureManager) {
     val skyDomeMesh: Mesh = MeshBuilder.createSphere(120f, 24, 16).toMesh()
     private val lowPolyCloudRingMesh: Mesh = buildLowPolyCloudRing()
     private val rioHorizonMesh: Mesh = RioWorldBuilder.buildRioHorizonPanorama()
+    private val themeHorizonMeshes = mutableMapOf<TrackTheme, Mesh>()
+
+    private fun getOrBuildHorizonMesh(theme: TrackTheme): Mesh? = when (theme) {
+        TrackTheme.RIO_COAST -> rioHorizonMesh
+        TrackTheme.FARM -> null
+        else -> themeHorizonMeshes.getOrPut(theme) {
+            when (theme) {
+                TrackTheme.COASTAL -> CoastalAndCanyonWorldBuilder.buildMonteCarloHorizonPanorama()
+                TrackTheme.CANYON -> CoastalAndCanyonWorldBuilder.buildCanyonHorizonPanorama()
+                TrackTheme.NATAL_BRIDGE -> CoastalAndCanyonWorldBuilder.buildNatalHorizonPanorama()
+                TrackTheme.INTERLAGOS -> MotorsportWorldBuilder.buildInterlagosHorizonPanorama()
+                TrackTheme.FOREST -> MotorsportWorldBuilder.buildMonzaHorizonPanorama()
+                TrackTheme.VIADUCT -> MotorsportWorldBuilder.buildSpaHorizonPanorama()
+                TrackTheme.NEON -> UrbanAndBrazilWorldBuilder.buildTokyoNeonHorizonPanorama()
+                TrackTheme.PAULISTA -> UrbanAndBrazilWorldBuilder.buildPaulistaHorizonPanorama()
+                TrackTheme.BRASILIA_EIXAO -> UrbanAndBrazilWorldBuilder.buildBrasiliaHorizonPanorama()
+                TrackTheme.ALPINE -> MountainAndSnowWorldBuilder.buildAlpineHorizonPanorama()
+                TrackTheme.SERRA_RASTRO -> MountainAndSnowWorldBuilder.buildSerraRastroHorizonPanorama()
+                TrackTheme.CYBERPUNK -> CyberShanghaiBuilder.buildCyberHorizonPanorama()
+                else -> rioHorizonMesh
+            }
+        }
+    }
 
     private fun buildLowPolyCloudRing(): Mesh {
         val parts = mutableListOf<MeshData>()
@@ -1541,7 +1564,8 @@ class TrackBuilder(private val textures: TextureManager) {
         sunColor: Int, sunIntensity: Float, nightFactor: Float,
         unlitShader: ShaderProgram? = null,
         showLowPolyClouds: Boolean = false,
-        showRioHorizon: Boolean = false
+        showRioHorizon: Boolean = false,
+        horizonTheme: TrackTheme = TrackTheme.RIO_COAST
     ) {
         GLES30.glDisable(GLES30.GL_DEPTH_TEST)
         GLES30.glDepthMask(false)
@@ -1578,8 +1602,9 @@ class TrackBuilder(private val textures: TextureManager) {
             }
             lowPolyCloudRingMesh.draw()
         }
-        // Single distant Rio horizon panorama (1x Pão de Açúcar + Bondinho, 1x Cristo Redentor, distant capes)
-        if (showRioHorizon && unlitShader != null) {
+        // Closed 360° camera-centered far-horizon panorama unique to each track theme (Rio/Farm untouched)
+        val activeHorizon = if (showRioHorizon) rioHorizonMesh else getOrBuildHorizonMesh(horizonTheme)
+        if (activeHorizon != null && unlitShader != null) {
             GLES30.glEnable(GLES30.GL_CULL_FACE)
             GLES30.glEnable(GLES30.GL_DEPTH_TEST)
             GLES30.glDepthMask(true)
@@ -1588,9 +1613,13 @@ class TrackBuilder(private val textures: TextureManager) {
             unlitShader.setInt("uUseTexture", 0)
             unlitShader.setInt("uUseVertexColor", 1)
             unlitShader.setVec2("uUvScale", 1f, 1f)
-            val tint = if (nightFactor > 0.4f) 0.42f else 1f
-            unlitShader.setVec4("uColor", tint, tint, (tint + (if (nightFactor > 0.4f) 0.14f else 0f)).coerceAtMost(1f), 1f)
-            rioHorizonMesh.draw()
+            val tint = when {
+                showRioHorizon -> if (nightFactor > 0.4f) 0.42f else 1f
+                nightFactor > 0.4f -> 0.58f
+                else -> 1f
+            }
+            unlitShader.setVec4("uColor", tint, tint, (tint + (if (nightFactor > 0.4f) 0.12f else 0f)).coerceAtMost(1f), 1f)
+            activeHorizon.draw()
             GLES30.glClear(GLES30.GL_DEPTH_BUFFER_BIT)
         }
         GLES30.glEnable(GLES30.GL_CULL_FACE)
@@ -2101,6 +2130,8 @@ class TrackBuilder(private val textures: TextureManager) {
         skyDomeMesh.dispose()
         lowPolyCloudRingMesh.dispose()
         rioHorizonMesh.dispose()
+        themeHorizonMeshes.values.forEach { it.dispose() }
+        themeHorizonMeshes.clear()
         studioGarageMesh.dispose()
         studioFloorMesh.dispose()
         studioWallsMesh.dispose()

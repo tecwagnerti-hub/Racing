@@ -581,6 +581,7 @@ class CombatRoadRenderer(
     ) {
         bindLightingUniforms(env, cam, activePlayer, quality, isMirrorPass = isMirrorPass)
 
+        val theme = engine.currentTrackSpec.theme
         trackBuilder.drawSky(
             skyShader, cam.viewProjMatrix,
             cam.posX, cam.posY, cam.posZ,
@@ -588,19 +589,24 @@ class CombatRoadRenderer(
             env.sunDirX, env.sunDirY, env.sunDirZ,
             env.sunColorHex, env.sunIntensity, env.nightFactor,
             unlitShader = unlitShader,
-            showLowPolyClouds = engine.currentTrackSpec.theme == TrackTheme.RIO_COAST || engine.currentTrackSpec.theme == TrackTheme.FARM,
-            showRioHorizon = engine.currentTrackSpec.theme == TrackTheme.RIO_COAST
+            showLowPolyClouds = theme in listOf(
+                TrackTheme.RIO_COAST, TrackTheme.FARM, TrackTheme.COASTAL, TrackTheme.INTERLAGOS,
+                TrackTheme.CANYON, TrackTheme.ALPINE, TrackTheme.FOREST, TrackTheme.SERRA_RASTRO,
+                TrackTheme.NATAL_BRIDGE, TrackTheme.BRASILIA_EIXAO
+            ),
+            showRioHorizon = theme == TrackTheme.RIO_COAST,
+            horizonTheme = theme
         )
 
         val baseDrawDist = when {
             isMirrorPass -> 380f
-            engine.currentWeather == WeatherType.FOG -> 340f
-            engine.currentWeather == WeatherType.SANDSTORM || engine.currentWeather == WeatherType.STORM -> 420f
-            engine.currentTrackSpec.theme == TrackTheme.CYBERPUNK -> 1080f
-            engine.currentTrackSpec.theme == TrackTheme.RIO_COAST -> 1360f
-            engine.currentTrackSpec.theme == TrackTheme.FARM -> 980f
-            engine.currentTrackSpec.theme == TrackTheme.NEON -> 840f
-            else -> 760f
+            engine.currentWeather == WeatherType.FOG -> 360f
+            engine.currentWeather == WeatherType.SANDSTORM || engine.currentWeather == WeatherType.STORM -> 440f
+            theme == TrackTheme.CYBERPUNK -> 1120f
+            theme == TrackTheme.RIO_COAST -> 1360f
+            theme == TrackTheme.FARM -> 980f
+            theme in listOf(TrackTheme.COASTAL, TrackTheme.NATAL_BRIDGE, TrackTheme.BRASILIA_EIXAO, TrackTheme.NEON, TrackTheme.PAULISTA) -> 960f
+            else -> 860f
         }
         val maxDrawDist = (baseDrawDist * quality.drawDistScale).coerceIn(220f, 1550f)
 
