@@ -306,31 +306,67 @@ fun OptionsMenuOverlay(
                             )
                         }
                         Row(
-                            modifier = Modifier
-                                .height(48.dp)
-                                .clip(OptionSlantShape)
-                                .background(Color(0xE01A2230))
-                                .border(1.dp, Color.White.copy(alpha = 0.22f), OptionSlantShape)
-                                .clickable(onClick = onBack)
-                                .padding(horizontal = 16.dp)
-                                .testTag("options_back_button"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Voltar",
-                                tint = CombatColors.AmberGold,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = "VOLTAR",
-                                color = Color.White,
-                                fontFamily = RajdhaniFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                letterSpacing = 1.1.sp
-                            )
+                            val quickCtx = LocalContext.current
+                            Row(
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .clip(OptionSlantShape)
+                                    .background(CombatColors.CyanNeon.copy(alpha = 0.16f))
+                                    .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.65f), OptionSlantShape)
+                                    .clickable {
+                                        activeTab = OptionsTab.UPDATES
+                                        GitHubUpdater.checkForUpdates(quickCtx, forceManual = true)
+                                    }
+                                    .padding(horizontal = 12.dp)
+                                    .testTag("options_quick_update_button"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.SystemUpdate,
+                                    contentDescription = "Procurar atualizações",
+                                    tint = CombatColors.CyanNeon,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "ATUALIZAR",
+                                    color = CombatColors.CyanNeon,
+                                    fontFamily = RajdhaniFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
+                                    letterSpacing = 0.8.sp
+                                )
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .clip(OptionSlantShape)
+                                    .background(Color(0xE01A2230))
+                                    .border(1.dp, Color.White.copy(alpha = 0.22f), OptionSlantShape)
+                                    .clickable(onClick = onBack)
+                                    .padding(horizontal = 16.dp)
+                                    .testTag("options_back_button"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Voltar",
+                                    tint = CombatColors.AmberGold,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "VOLTAR",
+                                    color = Color.White,
+                                    fontFamily = RajdhaniFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    letterSpacing = 1.1.sp
+                                )
+                            }
                         }
                     }
 
@@ -460,6 +496,43 @@ fun OptionsMenuOverlay(
                         }
 
                         Spacer(modifier = Modifier.height(8.dp))
+
+                        val sideCtx = LocalContext.current
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .clip(OptionSlantShape)
+                                .background(CombatColors.CyanNeon.copy(alpha = 0.14f))
+                                .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.6f), OptionSlantShape)
+                                .clickable {
+                                    activeTab = OptionsTab.UPDATES
+                                    GitHubUpdater.checkForUpdates(sideCtx, forceManual = true)
+                                }
+                                .padding(horizontal = 16.dp)
+                                .testTag("options_sidebar_update_button"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.SystemUpdate,
+                                contentDescription = "Procurar atualizações",
+                                tint = CombatColors.CyanNeon,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "PROCURAR ATUALIZAÇÕES",
+                                color = CombatColors.CyanNeon,
+                                fontFamily = RajdhaniFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.5.sp,
+                                letterSpacing = 0.9.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
 
                         var backFocused by remember { mutableStateOf(false) }
                         Row(
@@ -2703,10 +2776,12 @@ private fun UpdatesOptionsPane() {
                 Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "VERIFICAR AGORA",
+                    text = if (updateState is UpdateState.Checking) "PROCURANDO..." else "PROCURAR ATUALIZAÇÕES",
                     fontFamily = RajdhaniFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 13.5.sp
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             OutlinedButton(

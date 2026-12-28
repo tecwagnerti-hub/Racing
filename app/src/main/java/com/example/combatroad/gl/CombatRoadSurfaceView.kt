@@ -60,6 +60,16 @@ class CombatRoadSurfaceView(
         return super.onTouchEvent(event)
     }
 
+    fun enterBatterySaver() {
+        renderMode = RENDERMODE_WHEN_DIRTY
+        onPause()
+    }
+
+    fun exitBatterySaver() {
+        onResume()
+        renderMode = RENDERMODE_CONTINUOUSLY
+    }
+
     fun releaseGl() {
         queueEvent {
             renderer.dispose()

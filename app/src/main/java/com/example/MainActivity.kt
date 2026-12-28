@@ -8,6 +8,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -85,6 +86,7 @@ import com.example.combatroad.viewmodel.GameViewModel
 import com.example.combatroad.viewmodel.GamepadNavDirection
 import androidx.credentials.CredentialManager
 import com.example.combatroad.firebase.attemptAutoSignIn
+import com.example.combatroad.firebase.findActivity
 import com.example.combatroad.firebase.safeFirebaseAuth
 import com.example.ui.hud.LanNetworkPingBadge
 import com.example.ui.hud.RacingHudOverlay
@@ -290,6 +292,7 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     var lastCrashReport by remember { mutableStateOf(CrashReporter.consumeLastCrash(context)) }
+    var showExitConfirm by remember { mutableStateOf(false) }
     val updateState by GitHubUpdater.state.collectAsStateWithLifecycle()
     val appScope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
@@ -357,11 +360,13 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
 
     DisposableEffect(lifecycleOwner, surfaceViewRef) {
         var glPaused = false
+        val hostActivity = context.findActivity()
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_RESUME -> {
+                    hostActivity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     if (glPaused) {
-                        surfaceViewRef?.onResume()
+                        surfaceViewRef?.exitBatterySaver()
                         glPaused = false
                     }
                     viewModel.onHostResume()
@@ -369,11 +374,17 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                     GitHubUpdater.checkOnAppOpen(context)
                 }
                 Lifecycle.Event.ON_PAUSE -> {
+                    hostActivity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     viewModel.onHostPause()
-                    surfaceViewRef?.onPause()
+                    surfaceViewRef?.enterBatterySaver()
                     glPaused = true
                 }
                 Lifecycle.Event.ON_STOP -> {
+                    hostActivity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    if (!glPaused) {
+                        surfaceViewRef?.enterBatterySaver()
+                        glPaused = true
+                    }
                     GitHubUpdater.onAppBackgrounded()
                 }
                 Lifecycle.Event.ON_DESTROY -> {
@@ -486,6 +497,7 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                                 onOpenStore = { viewModel.setMenuStep(MenuStep.STORE) },
                                 onOpenOptions = { viewModel.setMenuStep(MenuStep.OPTIONS) },
                                 onOpenCloud = { viewModel.setMenuStep(MenuStep.CLOUD) },
+                                onRequestExit = { showExitConfirm = true },
                                 isCloudSignedIn = currentFirebaseUser != null,
                                 onDismissCheat = { viewModel.dismissCheatNotice() }
                             )
@@ -1246,6 +1258,82 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                 }
                 else -> Unit
             }
+        }
+
+        // Pause active race when pressing Back during gameplay
+        BackHandler(enabled = hud.phase == GamePhase.PLAYING && !showExitConfirm) {
+            if (uiState.raceMode == RaceMode.LAN) viewModel.requestLanPauseToggle()
+            else viewModel.engine.togglePause()
+        }
+
+        // Confirm before exiting from top-level title/boot screens
+        BackHandler(
+            enabled = hud.phase == GamePhase.TITLE &&
+                (uiState.menuStep == MenuStep.TITLE || uiState.menuStep == MenuStep.TAP_TO_START || uiState.menuStep == MenuStep.LOADING) &&
+                !showExitConfirm
+        ) {
+            showExitConfirm = true
+        }
+
+        if (showExitConfirm) {
+            AlertDialog(
+                onDismissRequest = { showExitConfirm = false },
+                containerColor = Color(0xFF0E141F),
+                titleContentColor = Color.White,
+                textContentColor = Color(0xFFCBD5E1),
+                title = {
+                    Text(
+                        text = "SAIR DO JOGO?",
+                        fontFamily = OrbitronFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        letterSpacing = 1.sp
+                    )
+                },
+                text = {
+                    Text(
+                        text = "Tem certeza que deseja sair do Combat Road?",
+                        fontFamily = InterFamily,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            showExitConfirm = false
+                            context.findActivity()?.finish()
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CombatColors.RoseAlert,
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier.testTag("exit_confirm_yes_button")
+                    ) {
+                        Text(
+                            text = "SAIR",
+                            fontFamily = RajdhaniFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            letterSpacing = 1.sp
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { showExitConfirm = false },
+                        modifier = Modifier.testTag("exit_confirm_cancel_button")
+                    ) {
+                        Text(
+                            text = "CANCELAR",
+                            color = Color.White.copy(alpha = 0.85f),
+                            fontFamily = RajdhaniFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
+                    }
+                }
+            )
         }
     }
 }

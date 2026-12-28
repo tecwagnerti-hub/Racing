@@ -240,6 +240,11 @@ class CombatRoadRenderer(
         }
 
         val nowNs = SystemClock.elapsedRealtimeNanos()
+        if (engine.isInBackground) {
+            lastFrameNs = nowNs
+            engine.stepFrame(0f)
+            return
+        }
         val rawDtNs = if (lastFrameNs == 0L) 16_000_000L else (nowNs - lastFrameNs).coerceAtLeast(1L)
         val dt = (rawDtNs / 1_000_000_000f).coerceIn(0.001f, 0.05f)
         lastFrameNs = nowNs

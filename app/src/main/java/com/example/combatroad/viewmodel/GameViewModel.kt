@@ -456,15 +456,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onHostResume() {
+        engine.setInBackground(false, pauseActiveRace = false)
         audio.resume()
     }
 
     fun onHostPause() {
         audio.pause()
         haptics.cancel()
-        if (_uiState.value.raceMode != RaceMode.LAN && _hudSnapshot.value.phase == GamePhase.PLAYING) {
-            engine.togglePause()
-        }
+        val pauseRace = _uiState.value.raceMode != RaceMode.LAN
+        engine.setInBackground(true, pauseActiveRace = pauseRace)
     }
 
     fun selectedCarSpec(): CarSpec {

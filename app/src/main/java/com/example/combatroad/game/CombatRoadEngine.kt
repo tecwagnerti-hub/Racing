@@ -130,6 +130,8 @@ class CombatRoadEngine(
         private set
     @Volatile var pausedByName: String? = null
         private set
+    @Volatile var isInBackground: Boolean = false
+        private set
     @Volatile var lanStatusBanner: String? = null
         private set
     private var lanBannerTimer: Float = 0f
@@ -1002,6 +1004,23 @@ class CombatRoadEngine(
             } else if (phase == GamePhase.PAUSED) {
                 phase = GamePhase.PLAYING
                 hudDirty = true
+            }
+        }
+    }
+
+    fun setInBackground(inBackground: Boolean, pauseActiveRace: Boolean = true) {
+        isInBackground = inBackground
+        if (inBackground) {
+            postCommand {
+                audio.updateEngine(false, 0f, false)
+                audio.updateDriftAudio(false, false, 0f, 0f, false, false, false)
+                audio.updatePoliceSiren(999f, false)
+                haptics?.cancel()
+                if (pauseActiveRace && phase == GamePhase.PLAYING) {
+                    phase = GamePhase.PAUSED
+                    pausedByName = null
+                    hudDirty = true
+                }
             }
         }
     }
@@ -2699,6 +2718,14 @@ class CombatRoadEngine(
         while (true) {
             val cmd = commandQueue.poll() ?: break
             cmd()
+        }
+
+        if (isInBackground) {
+            if (hudDirty) {
+                hudDirty = false
+                onHudUpdate(buildHudSnapshot())
+            }
+            return
         }
 
         val dt = rawDt.coerceIn(0.001f, MAX_FRAME_DT)

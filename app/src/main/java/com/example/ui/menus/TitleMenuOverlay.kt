@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CloudDone
@@ -84,6 +85,7 @@ fun TitleMenuOverlay(
     onOpenStore: () -> Unit,
     onOpenOptions: () -> Unit,
     onOpenCloud: () -> Unit = {},
+    onRequestExit: () -> Unit = {},
     isCloudSignedIn: Boolean = false,
     onDismissCheat: () -> Unit,
     modifier: Modifier = Modifier
@@ -273,50 +275,91 @@ fun TitleMenuOverlay(
             }
         }
 
-        // Top-right Google Cloud Sync cockpit pill (non-blocking, preserves offline play)
+        // Top-right Google Cloud Sync + Exit pills (non-blocking, preserves offline play)
         Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .statusBarsPadding()
-                .padding(top = 12.dp, end = if (isCompactWindow) 14.dp else 22.dp)
-                .defaultMinSize(minHeight = 48.dp)
-                .aaaCarbonGlassPanel(
-                    accent = if (isCloudSignedIn) CombatColors.EmeraldGo else CombatColors.CyanNeon,
-                    shape = AaaCompactShape,
-                    baseAlpha = 0.86f,
-                    borderWidth = 1.2.dp,
-                    showCornerTicks = true
-                )
-                .clickable(onClick = onOpenCloud)
-                .padding(horizontal = if (isCompactWindow) 12.dp else 14.dp, vertical = 8.dp)
-                .testTag("title_cloud_button"),
+                .padding(top = 12.dp, end = if (isCompactWindow) 14.dp else 22.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(
-                imageVector = if (isCloudSignedIn) Icons.Filled.CloudDone else Icons.Filled.CloudOff,
-                contentDescription = "Nuvem e conta Google",
-                tint = if (isCloudSignedIn) CombatColors.EmeraldGo else CombatColors.CyanNeon,
-                modifier = Modifier.size(19.dp)
-            )
-            Column {
-                Text(
-                    text = if (isCloudSignedIn) "NUVEM ATIVA" else "CONTA GOOGLE",
-                    color = Color.White,
-                    fontFamily = OrbitronFamily,
-                    fontSize = 8.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp,
-                    maxLines = 1
+            Row(
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 48.dp)
+                    .aaaCarbonGlassPanel(
+                        accent = if (isCloudSignedIn) CombatColors.EmeraldGo else CombatColors.CyanNeon,
+                        shape = AaaCompactShape,
+                        baseAlpha = 0.86f,
+                        borderWidth = 1.2.dp,
+                        showCornerTicks = true
+                    )
+                    .clickable(onClick = onOpenCloud)
+                    .padding(horizontal = if (isCompactWindow) 12.dp else 14.dp, vertical = 8.dp)
+                    .testTag("title_cloud_button"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = if (isCloudSignedIn) Icons.Filled.CloudDone else Icons.Filled.CloudOff,
+                    contentDescription = "Nuvem e conta Google",
+                    tint = if (isCloudSignedIn) CombatColors.EmeraldGo else CombatColors.CyanNeon,
+                    modifier = Modifier.size(19.dp)
                 )
-                Text(
-                    text = if (isCloudSignedIn) "Sincronizar backup" else "Salvar progresso",
-                    color = if (isCloudSignedIn) CombatColors.EmeraldGo else CombatColors.SlateMuted,
-                    fontFamily = RajdhaniFamily,
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1
+                Column {
+                    Text(
+                        text = if (isCloudSignedIn) "NUVEM ATIVA" else "CONTA GOOGLE",
+                        color = Color.White,
+                        fontFamily = OrbitronFamily,
+                        fontSize = 8.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = if (isCloudSignedIn) "Sincronizar backup" else "Salvar progresso",
+                        color = if (isCloudSignedIn) CombatColors.EmeraldGo else CombatColors.SlateMuted,
+                        fontFamily = RajdhaniFamily,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    .aaaCarbonGlassPanel(
+                        accent = CombatColors.RoseAlert,
+                        shape = AaaCompactShape,
+                        baseAlpha = 0.86f,
+                        borderWidth = 1.1.dp,
+                        showCornerTicks = true
+                    )
+                    .clickable(onClick = onRequestExit)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .testTag("title_exit_button"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                    contentDescription = "Sair do jogo",
+                    tint = CombatColors.RoseAlert,
+                    modifier = Modifier.size(18.dp)
                 )
+                if (!isCompactWindow) {
+                    Text(
+                        text = "SAIR",
+                        color = Color.White,
+                        fontFamily = OrbitronFamily,
+                        fontSize = 8.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp,
+                        maxLines = 1
+                    )
+                }
             }
         }
 

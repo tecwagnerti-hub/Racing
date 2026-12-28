@@ -12,6 +12,7 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.GetCredentialProviderConfigurationException
 import androidx.credentials.exceptions.NoCredentialException
 import com.example.BuildConfig
 import com.example.R
@@ -24,6 +25,7 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.auth.OAuthProvider
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -73,10 +75,16 @@ private fun formatGoogleSignInHint(rawDetail: String, sha1: String?): String {
             "developer_error" in lower ||
             "api_exception: 10" in lower ||
             "status code: 10" in lower
-    val hint = if (looksLikeShaOrOauth) {
-        "Possível diferença de assinatura SHA-1 entre este APK e o Firebase."
-    } else {
-        null
+    val looksLikeMissingProvider =
+        "provider_configuration" in lower ||
+            "no provider dependencies" in lower ||
+            "play services" in lower
+    val hint = when {
+        looksLikeMissingProvider ->
+            "O Google Play Services deste aparelho não expõe o Credential Manager (comum no Retroid Pocket 5 / Android 13 desatualizado). Atualize o Google Play Services na Play Store; no Retroid, verifique também Configurações > Handheld Settings > Google > Register Google Services e reinicie."
+        looksLikeShaOrOauth ->
+            "Possível diferença de assinatura SHA-1 entre este APK e o Firebase."
+        else -> null
     }
     return buildString {
         if (hint != null) {
@@ -229,6 +237,40 @@ fun onGoogleSignInClicked(
                 "Nenhuma conta Google disponível para este APK.\n" +
                     formatGoogleSignInHint("${e.type}: $rawMsg", sha1)
             )
+            return@launch
+        } catch (e: GetCredentialProviderConfigurationException) {
+            val rawMsg = e.errorMessage?.toString() ?: e.message.orEmpty()
+            Log.w("Auth", "Credential Manager provider unavailable (trying Google OAuth web fallback): type=${e.type}, msg=$rawMsg", e)
+            try {
+                val pending = auth.pendingAuthResult
+                if (pending != null) {
+                    pending.await()
+                } else {
+                    val provider = OAuthProvider.newBuilder("google.com")
+                        .setScopes(listOf("email", "profile"))
+                        .build()
+                    auth.startActivityForSignInWithProvider(activity, provider).await()
+                }
+                onAuthSuccess()
+            } catch (fe: CancellationException) {
+                throw fe
+            } catch (fe: FirebaseAuthException) {
+                Log.e("Auth", "Google OAuth web fallback failed: code=${fe.errorCode}, msg=${fe.message}", fe)
+                if (fe.errorCode == "ERROR_WEB_CONTEXT_CANCELED") {
+                    onAuthCancelled("O login Google foi cancelado pelo usuário.")
+                } else {
+                    onAuthError(
+                        "Este aparelho não suporta o login nativo do Google (Credential Manager) e o login pelo navegador falhou.\n" +
+                            formatGoogleSignInHint("${e.type}: $rawMsg | [${fe.errorCode}] ${fe.localizedMessage ?: fe.message.orEmpty()}", sha1)
+                    )
+                }
+            } catch (fe: Exception) {
+                Log.e("Auth", "Google OAuth web fallback unexpected error", fe)
+                onAuthError(
+                    "Este aparelho não suporta o login nativo do Google (Credential Manager) e o login pelo navegador falhou.\n" +
+                        formatGoogleSignInHint("${e.type}: $rawMsg | ${fe.localizedMessage ?: fe::class.java.simpleName}", sha1)
+                )
+            }
             return@launch
         } catch (e: GetCredentialException) {
             val rawMsg = e.errorMessage?.toString() ?: e.message.orEmpty()
