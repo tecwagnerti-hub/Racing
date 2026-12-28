@@ -24,6 +24,9 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 
 data class GitHubReleaseInfo(
     val versionTag: String,
@@ -34,7 +37,8 @@ data class GitHubReleaseInfo(
     val apkFileName: String?,
     val expectedSha256: String?,
     val buildNumber: Int? = null,
-    val apkSizeBytes: Long = -1L
+    val apkSizeBytes: Long = -1L,
+    val publishedAtMillis: Long = 0L
 )
 
 sealed interface UpdateState {
@@ -54,11 +58,11 @@ sealed interface UpdateState {
 }
 
 /**
- * Checks public GitHub releases for tecwagnerti-hub/Racing over HTTPS on app launch,
- * supports both semver tags (e.g. v0.5.3) and GitHub Actions build tags (e.g. v0.5.2-build.35),
- * prompts the player when a newer version is available, downloads the APK in-app with
- * strict host/redirect/size/format/SHA-256 verification, and launches Android's official
- * Package Installer via FileProvider.
+ * Checks public GitHub releases for tecwagnerti-hub/Racing over HTTPS every time the app opens,
+ * supports semver tags (e.g. v0.5.3), GitHub Actions build tags (e.g. v0.5.2-build.35), and
+ * published_at timestamps when local versionCode differs from workflow run_number.
+ * Downloads the APK with HTTPS/host/redirect/size/ZIP/SHA-256 verification and launches
+ * Android's official Package Installer via FileProvider.
  */
 object GitHubUpdater {
 
@@ -66,11 +70,13 @@ object GitHubUpdater {
     private const val REPO_OWNER = "tecwagnerti-hub"
     private const val REPO_NAME = "Racing"
     private const val LATEST_RELEASE_API = "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases/latest"
-    private const val ALL_RELEASES_API = "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases?per_page=5"
+    private const val ALL_RELEASES_API = "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases?per_page=10"
     private const val RELEASES_PAGE_URL = "https://github.com/$REPO_OWNER/$REPO_NAME/releases"
     private const val UPDATE_APK_NAME = "combatroad-update.apk"
     private const val MAX_APK_BYTES = 260L * 1024L * 1024L
-    private const val MAX_REDIRECTS = 5
+    private const val MAX_REDIRECTS = 6
+    private const val AUTO_CHECK_COOLDOWN_MS = 10_000L
+    private const val PROGRESS_EMIT_INTERVAL_MS = 80L
 
     private const val PREFS_NAME = "combatroad_updater"
     private const val KEY_INSTALLED_VERSION = "installed_version_name"
@@ -80,11 +86,9 @@ object GitHubUpdater {
     private const val KEY_PENDING_BUILD = "pending_build"
     private const val KEY_PENDING_LAUNCH_UPDATE_TIME = "pending_launch_update_time"
 
-    private val ALLOWED_HOSTS = setOf(
+    private val EXACT_ALLOWED_HOSTS = setOf(
         "api.github.com",
-        "github.com",
-        "objects.githubusercontent.com",
-        "release-assets.githubusercontent.com"
+        "github.com"
     )
 
     private val BUILD_TAG_REGEX = Regex("""(?i)(?:[-_. ]build[-_. ]|\(build\s+)(\d+)""")
@@ -95,7 +99,13 @@ object GitHubUpdater {
     val state: StateFlow<UpdateState> = _state.asStateFlow()
 
     @Volatile
-    private var autoCheckTriggered = false
+    private var lastAutoCheckMs = 0L
+
+    @Volatile
+    private var needsScanOnNextResume = true
+
+    @Volatile
+    private var ignoredTagForSession: String? = null
 
     @Volatile
     private var waitingForInstallPermission = false
@@ -118,12 +128,38 @@ object GitHubUpdater {
         }
     }
 
-    fun checkForUpdates(context: Context, forceManual: Boolean = false) {
-        if (!forceManual && autoCheckTriggered) return
-        autoCheckTriggered = true
+    /**
+     * Marks the app as having gone to background so the next app open scans GitHub again
+     * and clears the per-session ignore decision.
+     */
+    fun onAppBackgrounded() {
+        if (!waitingForInstallPermission) {
+            needsScanOnNextResume = true
+            ignoredTagForSession = null
+        }
+    }
 
+    /**
+     * Called on every app resume/open. Scans GitHub immediately whenever the app is opened
+     * anew, while avoiding redundant checks during permission prompts or screen rotations.
+     */
+    fun checkOnAppOpen(context: Context) {
+        if (!needsScanOnNextResume) return
+        val now = System.currentTimeMillis()
+        if (now - lastAutoCheckMs < AUTO_CHECK_COOLDOWN_MS) return
+        val cur = _state.value
+        if (cur is UpdateState.Downloading || cur is UpdateState.ReadyToInstall) return
+        needsScanOnNextResume = false
+        checkForUpdates(context, forceManual = false)
+    }
+
+    fun checkForUpdates(context: Context, forceManual: Boolean = false) {
         val current = _state.value
         if (current is UpdateState.Checking || current is UpdateState.Downloading) return
+        if (forceManual) {
+            ignoredTagForSession = null
+        }
+        lastAutoCheckMs = System.currentTimeMillis()
 
         val appCtx = context.applicationContext
         updaterScope.launch {
@@ -136,37 +172,39 @@ object GitHubUpdater {
                 is FetchResult.NoRelease -> {
                     Log.d(TAG, "No published releases found.")
                     _state.value = if (forceManual) {
-                        UpdateState.UpToDate("Nenhuma release publicada no GitHub ainda.")
+                        UpdateState.UpToDate("Nenhuma release com APK encontrada no GitHub ainda.")
                     } else {
                         UpdateState.Idle
                     }
                 }
                 is FetchResult.Failure -> {
                     Log.w(TAG, "Release check failed: ${result.message}")
-                    _state.value = if (forceManual) {
-                        UpdateState.Error(result.message)
-                    } else {
-                        UpdateState.Idle
-                    }
+                    _state.value = UpdateState.Error(result.message, release = null)
                 }
                 is FetchResult.Success -> {
                     val rel = result.release
                     val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                     val installedTag = prefs.getString(KEY_INSTALLED_TAG, null).orEmpty()
                     val installedBuild = prefs.getInt(KEY_INSTALLED_BUILD, 0)
+                    val lastUpdateTime = getLastUpdateTime(appCtx)
                     val newer = isNewerRelease(
                         release = rel,
                         localVersion = BuildConfig.VERSION_NAME,
                         localVersionCode = BuildConfig.VERSION_CODE,
                         installedTag = installedTag,
-                        installedBuild = installedBuild
+                        installedBuild = installedBuild,
+                        packageLastUpdateTime = lastUpdateTime
                     )
                     Log.d(
                         TAG,
-                        "Latest=${rel.versionTag} (build=${rel.buildNumber}), local=${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}), installedTag=$installedTag, newer=$newer"
+                        "Latest=${rel.versionTag} (build=${rel.buildNumber}, published=${rel.publishedAtMillis}), local=${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}), installedTag=$installedTag, installedBuild=$installedBuild, lastUpdate=$lastUpdateTime, newer=$newer"
                     )
                     if (newer) {
-                        _state.value = UpdateState.Available(rel)
+                        if (!forceManual && ignoredTagForSession.equals(rel.versionTag, ignoreCase = true)) {
+                            _state.value = UpdateState.Idle
+                        } else {
+                            _state.value = UpdateState.Available(rel)
+                        }
                     } else {
                         _state.value = UpdateState.UpToDate(
                             message = "Você já está na versão mais recente ($currentVersionLabel).",
@@ -175,6 +213,13 @@ object GitHubUpdater {
                     }
                 }
             }
+        }
+    }
+
+    fun ignoreRelease(release: GitHubReleaseInfo) {
+        ignoredTagForSession = release.versionTag
+        if (_state.value is UpdateState.Available) {
+            _state.value = UpdateState.Idle
         }
     }
 
@@ -196,7 +241,13 @@ object GitHubUpdater {
                 totalBytes = release.apkSizeBytes,
                 inBackground = false
             )
+            var lastEmitMs = 0L
             val dlResult = downloadVerifiedApk(appCtx, release) { downloaded, total ->
+                val now = System.currentTimeMillis()
+                if (now - lastEmitMs < PROGRESS_EMIT_INTERVAL_MS && downloaded < total) {
+                    return@downloadVerifiedApk
+                }
+                lastEmitMs = now
                 val cur = _state.value
                 val inBg = (cur as? UpdateState.Downloading)?.inBackground ?: false
                 val prog = if (total > 0L) (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
@@ -213,8 +264,10 @@ object GitHubUpdater {
                     pendingApkFile = dlResult.file
                     recordPendingInstall(appCtx, release)
                     _state.value = UpdateState.ReadyToInstall(release, dlResult.file)
-                    withContext(Dispatchers.Main) {
-                        launchApkInstaller(appCtx, dlResult.file)
+                    if (!needsInstallPermission(appCtx)) {
+                        withContext(Dispatchers.Main) {
+                            launchApkInstaller(appCtx, dlResult.file)
+                        }
                     }
                 }
                 is DownloadResult.Failure -> {
@@ -241,7 +294,10 @@ object GitHubUpdater {
 
     fun dismissNotice() {
         val s = _state.value
-        if (s is UpdateState.ReadyToInstall || s is UpdateState.Available || s is UpdateState.UpToDate || s is UpdateState.Error) {
+        if (s is UpdateState.Available) {
+            ignoredTagForSession = s.release.versionTag
+            _state.value = UpdateState.Idle
+        } else if (s is UpdateState.ReadyToInstall || s is UpdateState.UpToDate || s is UpdateState.Error) {
             _state.value = UpdateState.Idle
         }
     }
@@ -385,21 +441,30 @@ object GitHubUpdater {
     private fun isAllowedHttpsUrl(rawUrl: String): Boolean {
         return runCatching {
             val url = URL(rawUrl)
-            url.protocol.equals("https", ignoreCase = true) &&
-                url.host.lowercase() in ALLOWED_HOSTS
+            if (!url.protocol.equals("https", ignoreCase = true)) return@runCatching false
+            val host = url.host.lowercase(Locale.ROOT)
+            host in EXACT_ALLOWED_HOSTS || host.endsWith(".githubusercontent.com")
         }.getOrDefault(false)
     }
 
     private fun openSafeConnection(rawUrl: String, acceptHeader: String): HttpURLConnection? {
         var currentUrl = rawUrl
         repeat(MAX_REDIRECTS) {
-            if (!isAllowedHttpsUrl(currentUrl)) return null
+            if (!isAllowedHttpsUrl(currentUrl)) {
+                Log.w(TAG, "Blocked redirect/URL host: $currentUrl")
+                return null
+            }
             val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
                 instanceFollowRedirects = false
-                connectTimeout = 10000
-                readTimeout = 20000
+                useCaches = false
+                connectTimeout = 10_000
+                readTimeout = 20_000
                 setRequestProperty("Accept", acceptHeader)
+                setRequestProperty("Cache-Control", "no-cache")
                 setRequestProperty("User-Agent", "CombatRoad-Android/${BuildConfig.VERSION_NAME}")
+                if (URL(currentUrl).host.equals("api.github.com", ignoreCase = true)) {
+                    setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+                }
             }
             val code = conn.responseCode
             if (code in listOf(301, 302, 303, 307, 308)) {
@@ -414,6 +479,16 @@ object GitHubUpdater {
         return null
     }
 
+    private fun parsePublishedAtMillis(raw: String): Long {
+        if (raw.isBlank()) return 0L
+        return runCatching {
+            val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
+            }
+            fmt.parse(raw.trim())?.time ?: 0L
+        }.getOrDefault(0L)
+    }
+
     private fun parseReleaseJson(json: JSONObject): GitHubReleaseInfo? {
         val tag = json.optString("tag_name", "").trim()
         if (tag.isEmpty()) return null
@@ -421,6 +496,7 @@ object GitHubUpdater {
         val notes = json.optString("body", "").take(1200)
         val htmlUrl = json.optString("html_url", RELEASES_PAGE_URL)
             .takeIf { isAllowedHttpsUrl(it) } ?: RELEASES_PAGE_URL
+        val publishedAt = parsePublishedAtMillis(json.optString("published_at", ""))
 
         var apkUrl: String? = null
         var apkName: String? = null
@@ -438,7 +514,7 @@ object GitHubUpdater {
                     apkSize = asset.optLong("size", -1L)
                     val digest = asset.optString("digest", "")
                     if (digest.startsWith("sha256:", ignoreCase = true)) {
-                        sha256 = digest.substringAfter(":").trim().lowercase()
+                        sha256 = digest.substringAfter(":").trim().lowercase(Locale.ROOT)
                     }
                     break
                 }
@@ -453,7 +529,8 @@ object GitHubUpdater {
             apkFileName = apkName,
             expectedSha256 = sha256,
             buildNumber = extractBuildNumber(tag, name),
-            apkSizeBytes = apkSize
+            apkSizeBytes = apkSize,
+            publishedAtMillis = publishedAt
         )
     }
 
@@ -475,7 +552,7 @@ object GitHubUpdater {
                     fetchFirstReleaseFromList()
                 }
                 HttpURLConnection.HTTP_FORBIDDEN -> {
-                    FetchResult.Failure("Limite temporário de consultas do GitHub atingido (HTTP 403). Tente novamente em instantes.")
+                    FetchResult.Failure("Limite temporário de consultas do GitHub atingido (HTTP 403).")
                 }
                 else -> FetchResult.Failure("GitHub respondeu HTTP ${conn.responseCode}.")
             }
@@ -496,15 +573,20 @@ object GitHubUpdater {
                 HttpURLConnection.HTTP_OK -> {
                     val body = conn.inputStream.bufferedReader().use { it.readText() }
                     val arr = JSONArray(body)
+                    // Prefer the newest non-draft release that includes an APK asset
+                    var fallbackRelease: GitHubReleaseInfo? = null
                     for (i in 0 until arr.length()) {
                         val obj = arr.optJSONObject(i) ?: continue
                         if (obj.optBoolean("draft", false)) continue
-                        val parsed = parseReleaseJson(obj)
-                        if (parsed != null) return FetchResult.Success(parsed)
+                        val parsed = parseReleaseJson(obj) ?: continue
+                        if (parsed.apkDownloadUrl != null) return FetchResult.Success(parsed)
+                        if (fallbackRelease == null) fallbackRelease = parsed
                     }
-                    FetchResult.NoRelease
+                    if (fallbackRelease != null) FetchResult.Success(fallbackRelease) else FetchResult.NoRelease
                 }
-                HttpURLConnection.HTTP_NOT_FOUND -> FetchResult.NoRelease
+                HttpURLConnection.HTTP_NOT_FOUND -> {
+                    FetchResult.Failure("Repositório $REPO_OWNER/$REPO_NAME não acessível (privado ou sem Releases públicas, HTTP 404).")
+                }
                 HttpURLConnection.HTTP_FORBIDDEN -> FetchResult.Failure("Limite temporário do GitHub atingido (HTTP 403).")
                 else -> FetchResult.Failure("GitHub respondeu HTTP ${conn.responseCode}.")
             }
@@ -614,7 +696,8 @@ object GitHubUpdater {
         localVersion: String,
         localVersionCode: Int,
         installedTag: String,
-        installedBuild: Int
+        installedBuild: Int,
+        packageLastUpdateTime: Long = 0L
     ): Boolean {
         if (installedTag.isNotBlank() && release.versionTag.equals(installedTag, ignoreCase = true)) {
             return false
@@ -631,11 +714,13 @@ object GitHubUpdater {
         }
         val remoteBuild = release.buildNumber ?: extractBuildNumber(release.versionTag, release.releaseName)
         if (remoteBuild != null) {
-            return if (installedBuild > 0) {
-                remoteBuild > installedBuild
-            } else {
-                remoteBuild > localVersionCode
+            if (installedBuild > 0) {
+                return remoteBuild > installedBuild
             }
+            if (installedTag.isBlank() && release.publishedAtMillis > 0L && packageLastUpdateTime > 0L) {
+                return release.publishedAtMillis > (packageLastUpdateTime + 60_000L)
+            }
+            return remoteBuild > localVersionCode
         }
         return false
     }

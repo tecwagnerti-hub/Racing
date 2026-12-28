@@ -764,33 +764,34 @@ class CarBuilder(private val textures: TextureManager) {
                 drawLitMesh(lit, policeBarBlueMesh, barMat, viewProj, emissiveX = 0.1f, emissiveY = 0.38f, emissiveZ = blueE)
             }
 
-            // Saveiro Paredao animated speakers & RGB bar
+            // Saveiro Paredao animated speakers & RGB bar aligned to SaveiroParedaoGeometry cabinet
             if (tmpl.hasParedaoRig) {
                 val beat = 0.5f + 0.5f * sin(raceTime * 15f)
-                val bassScale = 1f + beat * 0.22f
+                val bassScale = 1f + beat * 0.16f
                 val wallMat = FloatArray(16)
                 Matrix.setIdentityM(wallMat, 0)
                 Matrix.multiplyMM(wallMat, 0, chassisMat, 0, FloatArray(16).apply { Matrix.setIdentityM(this, 0) }, 0)
                 Matrix.translateM(wallMat, 0, 0f, 1.24f, -1.25f)
-                drawLitMesh(lit, paredaoWallMesh, wallMat, viewProj, roughness = 0.42f, metalness = 0.3f)
-                for (sx in floatArrayOf(-0.44f, 0.44f)) {
-                    for (sy in floatArrayOf(-0.18f, 0.18f)) {
+                for (sx in floatArrayOf(-0.35f, 0.35f)) {
+                    for (sy in floatArrayOf(-0.32f, 0.20f)) {
                         val spMat = FloatArray(16)
                         Matrix.setIdentityM(spMat, 0)
                         Matrix.multiplyMM(spMat, 0, wallMat, 0, FloatArray(16).apply { Matrix.setIdentityM(this, 0) }, 0)
-                        Matrix.translateM(spMat, 0, sx, sy, -0.26f)
-                        Matrix.scaleM(spMat, 0, bassScale, bassScale, bassScale)
-                        drawLitMesh(lit, paredaoSpeakerConeMesh, spMat, viewProj, emissiveX = 0.15f, emissiveY = 0.45f * beat, emissiveZ = 0.65f * beat)
+                        Matrix.translateM(spMat, 0, sx, sy, -0.64f)
+                        Matrix.rotateM(spMat, 0, 180f, 0f, 1f, 0f)
+                        Matrix.scaleM(spMat, 0, bassScale * 0.90f, bassScale * 0.90f, bassScale)
+                        drawLitMesh(lit, paredaoSpeakerConeMesh, spMat, viewProj, emissiveX = 0.10f, emissiveY = 0.28f * beat, emissiveZ = 0.44f * beat)
                     }
                 }
                 val ledMat = FloatArray(16)
                 Matrix.setIdentityM(ledMat, 0)
                 Matrix.multiplyMM(ledMat, 0, wallMat, 0, FloatArray(16).apply { Matrix.setIdentityM(this, 0) }, 0)
-                Matrix.translateM(ledMat, 0, 0f, 0.47f, -0.24f)
+                Matrix.translateM(ledMat, 0, 0f, 0.72f, -0.58f)
+                Matrix.scaleM(ledMat, 0, 0.92f, 0.34f, 0.65f)
                 val lr = 0.5f + 0.5f * sin(raceTime * 5f)
                 val lg = 0.5f + 0.5f * sin(raceTime * 5f + 2.1f)
                 val lb = 0.5f + 0.5f * sin(raceTime * 5f + 4.2f)
-                drawLitMesh(lit, paredaoLedBarMesh, ledMat, viewProj, emissiveX = lr * 1.5f, emissiveY = lg * 1.5f, emissiveZ = lb * 1.5f, useVertexColor = false, baseR = lr, baseG = lg, baseB = lb)
+                drawLitMesh(lit, paredaoLedBarMesh, ledMat, viewProj, emissiveX = lr * 1.4f, emissiveY = lg * 1.4f, emissiveZ = lb * 1.4f, useVertexColor = false, baseR = lr, baseG = lg, baseB = lb)
             }
         }
 

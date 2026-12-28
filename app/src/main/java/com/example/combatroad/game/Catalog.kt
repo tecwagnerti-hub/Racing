@@ -226,7 +226,7 @@ object Catalog {
         CarSpec("renault-clio-br", "Renault Clio 1.0 (2001)", CarCategoryId.BRAZUKA, "1.0 16V", CarBodyStyle.CLIO_BR,
             "O Esperto",
             hex("#CBD5E1"), hex("#0F172A"), hex("#22D3EE"), gearCount = 5, stats = CarStats(53, 52, 86, 58), codename = "O Esperto"),
-        CarSpec("peugeot-206-br", "Peugeot 206 1.4 (2002)", CarCategoryId.BRAZUKA, "1.4 Hatch", CarBodyStyle.PEUGEOT_206,
+        CarSpec("peugeot-206-br", "Peugeot 205 1.4 (1992)", CarCategoryId.BRAZUKA, "1.4 Hatch", CarBodyStyle.PEUGEOT_206,
             "O Francês",
             hex("#1D4ED8"), hex("#090D16"), hex("#F8FAFC"), gearCount = 5, stats = CarStats(54, 52, 90, 51), codename = "O Francês"),
         CarSpec("chevy-celta-br", "Chevrolet Celta 1.0 (2001)", CarCategoryId.BRAZUKA, "1.0 VHC", CarBodyStyle.CELTA_BR,

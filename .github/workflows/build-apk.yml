@@ -94,6 +94,7 @@ jobs:
           UNIQUE_TAG="v${VERSION_NAME}-build.${{ github.run_number }}"
           APK_FILENAME="${REPO_NAME}-v${VERSION_NAME}-build${{ github.run_number }}.apk"
           cp app/build/outputs/apk/debug/app-debug.apk "$APK_FILENAME"
+          APK_SHA256=$(sha256sum "$APK_FILENAME" | awk '{print $1}')
           LAST_COMMIT_MSG=$(git log -1 --pretty=%B)
           {
             echo "notes<<EOF"
@@ -102,6 +103,8 @@ jobs:
             echo ""
             echo "### 📝 Resumo desta Atualização"
             echo "${LAST_COMMIT_MSG}"
+            echo ""
+            echo "SHA-256: \`${APK_SHA256}\`"
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
           echo "version=$VERSION_NAME" >> "$GITHUB_OUTPUT"
@@ -115,7 +118,7 @@ jobs:
           name: Versão ${{ steps.release_data.outputs.version }} (Build ${{ github.run_number }})
           body: ${{ steps.release_data.outputs.notes }}
           generate_release_notes: true
-          make_latest: true
+          make_latest: 'true'
           files: ${{ steps.release_data.outputs.apk_file }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

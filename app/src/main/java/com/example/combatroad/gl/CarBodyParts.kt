@@ -1654,9 +1654,16 @@ object CarBodyParts {
                 )
             }
 
-            CarBodyStyle.PICKUP, CarBodyStyle.OFFROAD, CarBodyStyle.SUV, CarBodyStyle.RANGER_POLICE, CarBodyStyle.SAVEIRO_PAREDAO -> {
+            CarBodyStyle.PICKUP, CarBodyStyle.OFFROAD, CarBodyStyle.SUV, CarBodyStyle.RANGER_POLICE -> {
                 OffroadAndRatGeometry.assembleOffroadUtility(
                     spec, bodyParts, trimParts, headParts, tailParts, chromeParts, amberParts, glassParts, clearLensParts
+                )
+            }
+
+            CarBodyStyle.SAVEIRO_PAREDAO -> {
+                SaveiroParedaoGeometry.assemble(
+                    spec, bodyParts, trimParts, headParts, tailParts, chromeParts, amberParts,
+                    extraDecals, glassParts, clearLensParts
                 )
             }
 
@@ -1700,8 +1707,15 @@ object CarBodyParts {
                 )
             }
 
-            CarBodyStyle.ELBA, CarBodyStyle.VARIANT -> {
-                ClassicWagonGeometry.assembleClassicWagon(
+            CarBodyStyle.ELBA -> {
+                ElbaGeometry.assemble(
+                    spec, bodyParts, trimParts, headParts, tailParts, chromeParts, amberParts,
+                    extraDecals, glassParts, clearLensParts
+                )
+            }
+
+            CarBodyStyle.VARIANT -> {
+                VariantGeometry.assemble(
                     spec, bodyParts, trimParts, headParts, tailParts, chromeParts, amberParts,
                     extraDecals, glassParts, clearLensParts
                 )
@@ -1714,28 +1728,84 @@ object CarBodyParts {
                 )
             }
 
-            CarBodyStyle.CORSA_WIND, CarBodyStyle.PALIO_BR, CarBodyStyle.CELTA_BR -> {
-                BrazukaModernHatchGeometry.assemble(
+            CarBodyStyle.CLIO_BR -> {
+                ClioGeometry.assemble(
                     spec, bodyParts, trimParts, headParts, tailParts, chromeParts, amberParts,
                     extraDecals, glassParts, clearLensParts
                 )
             }
 
-            CarBodyStyle.CLIO_BR, CarBodyStyle.PEUGEOT_206, CarBodyStyle.FIESTA_CHORAO, CarBodyStyle.PUNTO_BR -> {
+            CarBodyStyle.PEUGEOT_206 -> {
+                Peugeot205Geometry.assemble(
+                    spec, bodyParts, trimParts, headParts, tailParts, chromeParts, amberParts,
+                    extraDecals, glassParts, clearLensParts
+                )
+            }
+
+            CarBodyStyle.PALIO_BR -> {
+                PalioGeometry.assemble(
+                    spec, bodyParts, trimParts, headParts, tailParts, chromeParts, amberParts,
+                    extraDecals, glassParts, clearLensParts
+                )
+            }
+
+            CarBodyStyle.FIESTA_CHORAO -> {
+                FiestaGeometry.assemble(
+                    spec, bodyParts, trimParts, headParts, tailParts, chromeParts, amberParts,
+                    extraDecals, glassParts, clearLensParts
+                )
+            }
+
+            CarBodyStyle.CELTA_BR -> {
+                CeltaGeometry.assemble(
+                    spec, bodyParts, trimParts, headParts, tailParts, chromeParts, amberParts,
+                    extraDecals, glassParts, clearLensParts
+                )
+            }
+
+            CarBodyStyle.CORSA_WIND -> {
+                CorsaWindGeometry.assemble(
+                    spec, bodyParts, trimParts, headParts, tailParts, chromeParts, amberParts,
+                    extraDecals, glassParts, clearLensParts
+                )
+            }
+
+            CarBodyStyle.PUNTO_BR -> {
                 BrazukaEuroHatchGeometry.assemble(
                     spec, bodyParts, trimParts, headParts, tailParts, chromeParts, amberParts,
                     extraDecals, glassParts, clearLensParts
                 )
             }
 
-            CarBodyStyle.FIAT147, CarBodyStyle.CHEVETTE, CarBodyStyle.BRASILIA, CarBodyStyle.CORCEL -> {
+            CarBodyStyle.BRASILIA -> {
+                BrasiliaGeometry.assemble(
+                    spec, bodyParts, trimParts, headParts, tailParts, chromeParts, amberParts,
+                    extraDecals, glassParts, clearLensParts
+                )
+            }
+
+            CarBodyStyle.CORCEL -> {
+                CorcelIIGeometry.assemble(
+                    spec, bodyParts, trimParts, headParts, tailParts, chromeParts, amberParts,
+                    extraDecals, glassParts, clearLensParts
+                )
+            }
+
+            CarBodyStyle.FIAT147, CarBodyStyle.CHEVETTE -> {
                 BrazukaClassicGeometry.assemble(
                     spec, bodyParts, trimParts, headParts, tailParts, chromeParts, amberParts,
                     extraDecals, glassParts, clearLensParts
                 )
             }
 
-            CarBodyStyle.PREMIO_BR, CarBodyStyle.VOYAGE, CarBodyStyle.SEDAN_BR, CarBodyStyle.OMEGA_V6 -> {
+            CarBodyStyle.PREMIO_BR -> {
+                PremioGeometry.assemble(
+                    spec, bodyParts, trimParts, headParts, tailParts, chromeParts, amberParts,
+                    extraDecals, glassParts, clearLensParts
+                )
+            }
+
+            CarBodyStyle.VOYAGE, CarBodyStyle.SEDAN_BR, CarBodyStyle.OMEGA_V6 -> {
                 BrazukaSedanGeometry.assemble(
                     spec, bodyParts, trimParts, headParts, tailParts, chromeParts, amberParts,
                     extraDecals, glassParts, clearLensParts

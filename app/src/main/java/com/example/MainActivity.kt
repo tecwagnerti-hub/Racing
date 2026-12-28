@@ -25,6 +25,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +39,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -56,6 +59,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -315,7 +319,7 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
     }
 
     LaunchedEffect(Unit) {
-        GitHubUpdater.checkForUpdates(context, forceManual = false)
+        GitHubUpdater.checkOnAppOpen(context)
     }
 
     val portraitMode = uiState.graphicsSettings.portraitMode
@@ -362,11 +366,15 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                     }
                     viewModel.onHostResume()
                     GitHubUpdater.resumePendingInstallIfAllowed(context)
+                    GitHubUpdater.checkOnAppOpen(context)
                 }
                 Lifecycle.Event.ON_PAUSE -> {
                     viewModel.onHostPause()
                     surfaceViewRef?.onPause()
                     glPaused = true
+                }
+                Lifecycle.Event.ON_STOP -> {
+                    GitHubUpdater.onAppBackgrounded()
                 }
                 Lifecycle.Event.ON_DESTROY -> {
                     surfaceViewRef?.releaseGl()
@@ -917,7 +925,7 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
             )
         }
 
-        // 6. GitHub in-app updater (checks immediately on open, notifies user, downloads & installs in-app)
+        // 6. GitHub in-app updater (scans on every app open, notifies immediately, downloads & installs in-app)
         val canShowUpdateUi = hud.phase == GamePhase.TITLE &&
             uiState.menuStep != MenuStep.LOADING &&
             uiState.menuStep != MenuStep.RACE_LOADING &&
@@ -953,7 +961,7 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                 is UpdateState.Available -> {
                     val hasApk = s.release.apkDownloadUrl != null
                     AlertDialog(
-                        onDismissRequest = { GitHubUpdater.dismissNotice() },
+                        onDismissRequest = { GitHubUpdater.ignoreRelease(s.release) },
                         containerColor = Color(0xFF0E1522),
                         titleContentColor = CombatColors.AmberGold,
                         textContentColor = Color.White,
@@ -1007,23 +1015,27 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                                         GitHubUpdater.startDownloadAndInstall(context, s.release)
                                     } else {
                                         GitHubUpdater.openReleaseInBrowser(context, s.release.htmlUrl)
-                                        GitHubUpdater.dismissNotice()
+                                        GitHubUpdater.ignoreRelease(s.release)
                                     }
                                 },
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = CombatColors.AmberGold,
                                     contentColor = Color(0xFF06080C)
-                                )
+                                ),
+                                modifier = Modifier.testTag("update_dialog_accept_button")
                             ) {
                                 Text(
-                                    text = if (hasApk) "BAIXAR E ATUALIZAR" else "ABRIR GITHUB",
+                                    text = "ATUALIZAR",
                                     fontWeight = FontWeight.Bold
                                 )
                             }
                         },
                         dismissButton = {
-                            TextButton(onClick = { GitHubUpdater.dismissNotice() }) {
-                                Text("DEPOIS", color = Color.White.copy(alpha = 0.8f))
+                            TextButton(
+                                onClick = { GitHubUpdater.ignoreRelease(s.release) },
+                                modifier = Modifier.testTag("update_dialog_ignore_button")
+                            ) {
+                                Text("IGNORAR", color = Color.White.copy(alpha = 0.85f))
                             }
                         }
                     )
@@ -1206,6 +1218,30 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                                 }
                             }
                         )
+                    } else {
+                        // Subtle non-blocking notice so auto-check failures (e.g. 404/offline) aren't hidden
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(end = 14.dp, bottom = 12.dp)
+                                .widthIn(max = 320.dp)
+                                .minimumInteractiveComponentSize()
+                                .background(Color(0xD81B0E14), RoundedCornerShape(10.dp))
+                                .border(1.dp, CombatColors.RoseAlert.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                                .clickable { GitHubUpdater.dismissNotice() }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                .testTag("update_error_banner"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = s.message,
+                                color = Color(0xFFFFD6DC),
+                                fontFamily = InterFamily,
+                                fontSize = 10.5.sp,
+                                maxLines = 2
+                            )
+                        }
                     }
                 }
                 else -> Unit
