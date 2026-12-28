@@ -771,11 +771,18 @@ class PowerUpVisualBuilder(private val textures: TextureManager) {
     private val scratchBagEmptyOffsets = floatArrayOf(-0.33f, 0.0f, 0.33f)
     private val scratchBagLoadedOffsets = floatArrayOf(-0.50f, 0.0f, 0.50f)
     private val scratchBagDrawOrder = IntArray(3)
+    private val bagSmoothFwdX = FloatArray(4) { 0f }
+    private val bagSmoothFwdY = FloatArray(4) { 0f }
+    private val bagSmoothFwdZ = FloatArray(4) { 1f }
+    private val bagSmoothDist = FloatArray(4) { 2.40f }
+    private val bagLastRaceTime = FloatArray(4) { -1f }
+    private val bagLastRacerId = arrayOfNulls<String>(4)
 
     /**
      * Renders 3 floating translucent rounded-square neon glass power-up slots behind the rear bumper,
      * faithfully matching the Blur HUD reference (active slot enlarged & glowing brightly; secondary smaller; empty faint outline).
-     * Anchored strictly to the racer's INTERPOLATED display pose so it never trembles or lags behind at high speed.
+     * Anchored strictly to the racer's INTERPOLATED display pose while trailing gracefully along corners
+     * so it glides softly with zero jitter and zero bolted stiffness.
      */
     fun drawBlur3DBag(
         unlit: ShaderProgram,
@@ -787,15 +794,41 @@ class PowerUpVisualBuilder(private val textures: TextureManager) {
         raceTime: Float,
         updateScreenAnchors: Boolean
     ) {
-        val fwdX: Float; val fwdY: Float; val fwdZ: Float
+        val targetFwdX: Float; val targetFwdY: Float; val targetFwdZ: Float
         val upX: Float; val upY: Float; val upZ: Float
         if (racer.useBasis3D) {
-            fwdX = racer.displayFwdX; fwdY = racer.displayFwdY; fwdZ = racer.displayFwdZ
+            targetFwdX = racer.displayFwdX; targetFwdY = racer.displayFwdY; targetFwdZ = racer.displayFwdZ
             upX = racer.displayUpX; upY = racer.displayUpY; upZ = racer.displayUpZ
         } else {
-            fwdX = sin(racer.displayHeading); fwdY = 0f; fwdZ = cos(racer.displayHeading)
+            targetFwdX = sin(racer.displayHeading); targetFwdY = 0f; targetFwdZ = cos(racer.displayHeading)
             upX = 0f; upY = 1f; upZ = 0f
         }
+
+        val pIdx = racer.playerIndex.coerceIn(0, 3)
+        val dtBag = if (bagLastRaceTime[pIdx] < 0f || raceTime < bagLastRaceTime[pIdx] || bagLastRacerId[pIdx] != racer.id) {
+            bagSmoothFwdX[pIdx] = targetFwdX
+            bagSmoothFwdY[pIdx] = targetFwdY
+            bagSmoothFwdZ[pIdx] = targetFwdZ
+            bagSmoothDist[pIdx] = 2.40f
+            0f
+        } else {
+            (raceTime - bagLastRaceTime[pIdx]).coerceIn(0f, 0.05f)
+        }
+        bagLastRaceTime[pIdx] = raceTime
+        bagLastRacerId[pIdx] = racer.id
+
+        if (dtBag > 0f) {
+            val yawAlpha = 1f - exp(-(if (racer.drifting) 5.2f else 7.2f) * dtBag)
+            val nfx = bagSmoothFwdX[pIdx] + (targetFwdX - bagSmoothFwdX[pIdx]) * yawAlpha
+            val nfy = bagSmoothFwdY[pIdx] + (targetFwdY - bagSmoothFwdY[pIdx]) * yawAlpha
+            val nfz = bagSmoothFwdZ[pIdx] + (targetFwdZ - bagSmoothFwdZ[pIdx]) * yawAlpha
+            val fLen = sqrt(nfx * nfx + nfy * nfy + nfz * nfz).coerceAtLeast(0.001f)
+            bagSmoothFwdX[pIdx] = nfx / fLen; bagSmoothFwdY[pIdx] = nfy / fLen; bagSmoothFwdZ[pIdx] = nfz / fLen
+
+            val targetDist = 2.38f + (if (racer.boostTimer > 0f) 0.24f else 0f)
+            bagSmoothDist[pIdx] += (targetDist - bagSmoothDist[pIdx]) * (1f - exp(-4.8f * dtBag))
+        }
+
         val m = scratchBagMat
         val mvp = scratchBagMvp
         val clip = scratchBagClip
@@ -804,15 +837,14 @@ class PowerUpVisualBuilder(private val textures: TextureManager) {
 
         val bagIsEmpty = racer.slots[0] == null && racer.slots[1] == null && racer.slots[2] == null
 
-        // Anchor strictly to interpolated car pose behind the rear bumper, pulling gently toward camera
+        // Anchor strictly to interpolated car pose behind the rear bumper along smoothed trailing heading
         val lift = racer.displayAirHeight + racer.displayHopY
-        val rearDist = 2.28f
-        val rearX = racer.displayX + upX * (lift + 0.56f) - fwdX * rearDist
-        val rearY = racer.displayY + upY * (lift + 0.56f) - fwdY * rearDist
-        val rearZ = racer.displayZ + upZ * (lift + 0.56f) - fwdZ * rearDist
-        val pullT = 0.24f
+        val rearX = racer.displayX + upX * (lift + 0.58f) - bagSmoothFwdX[pIdx] * bagSmoothDist[pIdx]
+        val rearY = racer.displayY + upY * (lift + 0.58f) - bagSmoothFwdY[pIdx] * bagSmoothDist[pIdx]
+        val rearZ = racer.displayZ + upZ * (lift + 0.58f) - bagSmoothFwdZ[pIdx] * bagSmoothDist[pIdx]
+        val pullT = 0.18f
         val baseX = rearX + (camPos[0] - rearX) * pullT
-        val baseY = rearY + (camPos[1] - rearY) * pullT * 0.34f
+        val baseY = rearY + (camPos[1] - rearY) * pullT * 0.30f
         val baseZ = rearZ + (camPos[2] - rearZ) * pullT
 
         // Fixed left-to-right order [0, 1, 2]; tighter cluster when bag is empty
@@ -840,7 +872,7 @@ class PowerUpVisualBuilder(private val textures: TextureManager) {
             val slotIdx = scratchBagDrawOrder[oi]
             val type = racer.slots[slotIdx]
             val isActive = slotIdx == activeSlot
-            val bob = sin(raceTime * 2.2f + slotIdx * 0.9f) * 0.008f
+            val bob = sin(raceTime * 2.5f + slotIdx * 0.85f) * (if (!bagIsEmpty && isActive) 0.022f else 0.014f)
             val horizOff = slotOffsets[slotIdx]
             val vertOff = (if (!bagIsEmpty && isActive) 0.055f else if (!bagIsEmpty) -0.015f else 0f) + bob
             val wx = baseX + camRight[0] * horizOff + camUp[0] * vertOff
@@ -861,7 +893,7 @@ class PowerUpVisualBuilder(private val textures: TextureManager) {
                 }
             }
 
-            // Equal compact size when bag is completely empty; steady subtle breathing when loaded
+            // Equal compact size when bag is completely empty; pleasant gentle breathing when loaded
             val baseSc = when {
                 bagIsEmpty -> 0.34f
                 isActive && type != null -> 0.70f
@@ -869,7 +901,7 @@ class PowerUpVisualBuilder(private val textures: TextureManager) {
                 type != null -> 0.48f
                 else -> 0.36f
             }
-            val sc = baseSc * (if (!bagIsEmpty && isActive && type != null) 1.0f + 0.015f * sin(raceTime * 3.0f) else 1.0f)
+            val sc = baseSc * (if (!bagIsEmpty && isActive && type != null) 1.0f + 0.022f * sin(raceTime * 3.2f) else 1.0f)
 
             // True right-handed camera-aligned billboard matrix (no yaw skew or mirroring)
             m[0] = camRight[0] * sc; m[1] = camRight[1] * sc; m[2] = camRight[2] * sc; m[3] = 0f
