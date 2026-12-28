@@ -6,6 +6,8 @@ import com.example.combatroad.lan.*
 import com.example.combatroad.model.*
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.*
 import kotlin.random.Random
 
@@ -67,6 +69,14 @@ data class ViewportCameraSmooth(
     var upX: Float = 0f,
     var upY: Float = 1f,
     var upZ: Float = 0f,
+    var smoothBackDist: Float = 4.25f,
+    var smoothHeight: Float = 2.55f,
+    var smoothLookAhead: Float = 14.5f,
+    var smoothLatOffset: Float = 0f,
+    var smoothVertOffset: Float = 2.55f,
+    var smoothLookRelX: Float = 0f,
+    var smoothLookRelY: Float = 0.52f,
+    var smoothLookRelZ: Float = 14.5f,
     var shake: Float = 0f,
     var currentFov: Float = 66f,
     var initialized: Boolean = false
@@ -120,10 +130,20 @@ class CombatRoadEngine(
         private set
     private var lanBannerTimer: Float = 0f
     private val remoteLanInputs = ConcurrentHashMap<Int, LanInputFrame>()
+    private val remoteLanInputRefs = ConcurrentHashMap<Int, AtomicReference<LanInputFrame>>()
     private val clientLerpTargets = ConcurrentHashMap<String, LanRacerSnapshot>()
     private val clientSnapshotTimeMs = ConcurrentHashMap<String, Long>()
     private val clientVisualSpeedMap = HashMap<String, Float>()
     @Volatile private var clientLastPoseSeq: Long = 0L
+    private var physicsAccumulator: Float = 0f
+    private val lanWorldInterpolator = LanWorldInterpolator(LanEntityInterpolationBuffer.DEFAULT_INTERP_DELAY_MS)
+    private val scratchInterpPose = LanInterpolatedPose()
+    private val incomingBinaryPoses = ConcurrentLinkedQueue<Pair<Long, LanCodec.BinaryPosePacket>>()
+    private val incomingRaceSnapshots = ConcurrentLinkedQueue<Pair<Long, LanRaceSnapshot>>()
+    private val latestHostLanSnapshot = AtomicReference<LanRaceSnapshot?>(null)
+    private val hostSnapshotRequestWorld = AtomicBoolean(false)
+    private val hostSnapshotPending = AtomicBoolean(false)
+    private var hostSnapshotAccum: Float = 0f
     private var lanSnapshotSeq: Long = 0L
     private var lastSentLanBanner: String? = null
     private var lastSentLanPhase: GamePhase = GamePhase.TITLE
@@ -347,10 +367,19 @@ class CombatRoadEngine(
         lanStatusBanner = null
         lanBannerTimer = 0f
         remoteLanInputs.clear()
+        remoteLanInputRefs.clear()
         clientLerpTargets.clear()
         clientSnapshotTimeMs.clear()
         clientVisualSpeedMap.clear()
         clientLastPoseSeq = 0L
+        physicsAccumulator = 0f
+        lanWorldInterpolator.clear()
+        incomingBinaryPoses.clear()
+        incomingRaceSnapshots.clear()
+        latestHostLanSnapshot.set(null)
+        hostSnapshotRequestWorld.set(false)
+        hostSnapshotPending.set(false)
+        hostSnapshotAccum = 0f
         lastSentLanBanner = null
         lastSentLanPhase = GamePhase.TITLE
         lastSentLanProjCount = 0
@@ -610,6 +639,7 @@ class CombatRoadEngine(
                 cameraModes[i] = CameraMode.BLUR_CLOSE
             }
             resetTouchInputsInPlace(resetAutoAccel = false)
+            physicsAccumulator = 0f
             VehiclePhysics.resetPoliceBoostState()
 
             // Build Grid
@@ -1002,6 +1032,7 @@ class CombatRoadEngine(
     }
 
     fun setRemoteLanInput(slot: Int, input: LanInputFrame) {
+        remoteLanInputRefs.getOrPut(slot) { AtomicReference(input) }.set(input)
         remoteLanInputs[slot] = input
     }
 
@@ -1103,10 +1134,19 @@ class CombatRoadEngine(
             lanStatusBanner = null
             lanBannerTimer = 0f
             remoteLanInputs.clear()
+            remoteLanInputRefs.clear()
             clientLerpTargets.clear()
             clientSnapshotTimeMs.clear()
             clientVisualSpeedMap.clear()
             clientLastPoseSeq = 0L
+            physicsAccumulator = 0f
+            lanWorldInterpolator.clear()
+            incomingBinaryPoses.clear()
+            incomingRaceSnapshots.clear()
+            latestHostLanSnapshot.set(null)
+            hostSnapshotRequestWorld.set(false)
+            hostSnapshotPending.set(false)
+            hostSnapshotAccum = 0f
             lastSentLanBanner = null
             lastSentLanPhase = GamePhase.TITLE
             lastSentLanProjCount = 0
@@ -1227,6 +1267,7 @@ class CombatRoadEngine(
                 if (animalsEnabled) spawnRuralAnimals()
             }
 
+            racers.forEach { it.snapRenderPose() }
             TrackMath.computeRaceRankings(racers)
             audio.setMusicTheme(currentTrackSpec.id)
             audio.setPlayerCar(racers.firstOrNull { it.playerIndex == localPlayerIndex && !it.isPolice }?.carSpec)
@@ -1272,6 +1313,17 @@ class CombatRoadEngine(
                 onBuilt(buildLanRaceSnapshot(includeWorld))
             }
         }
+    }
+
+    /**
+     * Lock-free snapshot handoff for the IO sync coroutine so it never blocks waiting on GLThread.
+     */
+    fun requestLatestHostLanSnapshot(includeWorld: Boolean): LanRaceSnapshot? {
+        if (includeWorld) {
+            hostSnapshotRequestWorld.set(true)
+        }
+        hostSnapshotPending.set(true)
+        return latestHostLanSnapshot.getAndSet(null)
     }
 
     fun buildLanRaceSnapshot(includeWorld: Boolean = true): LanRaceSnapshot {
@@ -1379,133 +1431,115 @@ class CombatRoadEngine(
     fun applyLanBinaryPose(pose: LanCodec.BinaryPosePacket) {
         if (!isLanClientMode || raceMode != RaceMode.LAN) return
         val nowMs = android.os.SystemClock.elapsedRealtime()
-        postCommand {
-            if (!isLanClientMode || raceMode != RaceMode.LAN) return@postCommand
-            if (pose.seq <= clientLastPoseSeq && clientLastPoseSeq - pose.seq < 10_000L) return@postCommand
-            clientLastPoseSeq = pose.seq
-            var importantChange = false
-            if (phase != pose.phase) {
-                phase = pose.phase
+        incomingBinaryPoses.offer(nowMs to pose)
+        while (incomingBinaryPoses.size > 48) {
+            incomingBinaryPoses.poll()
+        }
+    }
+
+    private fun processLanBinaryPose(arrivalNowMs: Long, pose: LanCodec.BinaryPosePacket) {
+        if (!isLanClientMode || raceMode != RaceMode.LAN) return
+        val mappedTimeMs = lanWorldInterpolator.mapServerPacketTimeMs(
+            seq = pose.seq,
+            serverTimeSec = pose.raceTime,
+            arrivalNowMs = arrivalNowMs
+        ) ?: return
+        clientLastPoseSeq = pose.seq
+        var importantChange = false
+        if (phase != pose.phase) {
+            phase = pose.phase
+            importantChange = true
+        }
+        raceTime = pose.raceTime
+        if (countdownStep != pose.countdownStep) {
+            val prev = countdownStep
+            countdownStep = pose.countdownStep
+            countdownLabel = when {
+                countdownStep > 0 -> countdownStep.toString()
+                prev > 0 -> "VAI!"
+                else -> countdownLabel
+            }
+            importantChange = true
+        } else if (countdownStep == 0 && raceTime > 4.2f && countdownLabel == "VAI!") {
+            countdownLabel = ""
+        }
+        val prevSec = ceil(finishCountdownTimer).toInt()
+        finishCountdownTimer = pose.finishCountdown
+        if (ceil(finishCountdownTimer).toInt() != prevSec && pose.finishCountdown > 0f && pose.finishCountdown <= 30f) {
+            importantChange = true
+        }
+        val pCount = minOf(pickups.size, 64)
+        for (i in 0 until pCount) {
+            val alive = ((pose.pickupMaskLong ushr i) and 1L) != 0L
+            pickups[i].respawnTimer = if (alive) 0f else 6f
+        }
+        val overrideActive = clientSlotOverride != null && arrivalNowMs < clientSlotOverrideUntilMs
+        pose.racers.forEach { bp ->
+            val r = racers.firstOrNull { it.id.hashCode() == bp.idHash } ?: return@forEach
+            lanWorldInterpolator.pushEntityPose(
+                entityId = r.id,
+                seq = pose.seq,
+                serverTimeSec = pose.raceTime,
+                mappedTimeMs = mappedTimeMs,
+                x = bp.x, y = bp.y, z = bp.z,
+                vx = bp.vx, vz = bp.vz,
+                heading = bp.heading, pitch = bp.pitch, roll = bp.roll,
+                speed = bp.speed, steerVisual = bp.steerVisual,
+                airHeight = bp.airHeight
+            )
+            r.isPlayer = bp.isPlayer
+            r.isRemoteLanHuman = false
+            r.aiReplacedDisconnected = bp.aiReplaced
+            r.lap = bp.lap
+            r.rank = bp.rank
+            r.progress = bp.progress
+            r.finished = bp.finished
+            if (bp.wreckTimer > 0f && r.wreckTimer <= 0f) {
+                r.wreckMaxTimer = max(1.6f, bp.wreckTimer)
+                if (r.playerIndex == localPlayerIndex) importantChange = true
+            } else if (bp.wreckTimer <= 0f && r.wreckTimer > 0f && r.playerIndex == localPlayerIndex) {
                 importantChange = true
             }
-            raceTime = pose.raceTime
-            if (countdownStep != pose.countdownStep) {
-                val prev = countdownStep
-                countdownStep = pose.countdownStep
-                countdownLabel = when {
-                    countdownStep > 0 -> countdownStep.toString()
-                    prev > 0 -> "VAI!"
-                    else -> countdownLabel
+            r.wreckTimer = bp.wreckTimer
+            r.gear = bp.gear
+            r.rpmRatio = bp.rpmRatio
+            r.onCurb = bp.onCurb
+            r.inDraft = bp.inDraft
+            r.drifting = bp.drifting
+            r.vx = bp.vx
+            r.vz = bp.vz
+            r.hp = bp.hpRatio * r.maxHp
+            r.boostTimer = if (bp.boosting) max(r.boostTimer, 0.25f) else 0f
+            r.shieldTimer = if (bp.shielded) max(r.shieldTimer, 0.25f) else 0f
+            if (!(r.playerIndex == localPlayerIndex && overrideActive)) {
+                r.activeSlot = bp.activeSlot.coerceIn(0, 2)
+                if (r.playerIndex == localPlayerIndex) {
+                    localLanActiveSlot = r.activeSlot
                 }
-                importantChange = true
-            } else if (countdownStep == 0 && raceTime > 4.2f && countdownLabel == "VAI!") {
-                countdownLabel = ""
             }
-            val prevSec = ceil(finishCountdownTimer).toInt()
-            finishCountdownTimer = pose.finishCountdown
-            if (ceil(finishCountdownTimer).toInt() != prevSec && pose.finishCountdown > 0f && pose.finishCountdown <= 30f) {
-                importantChange = true
-            }
-            val pCount = minOf(pickups.size, 64)
-            for (i in 0 until pCount) {
-                val alive = ((pose.pickupMaskLong ushr i) and 1L) != 0L
-                pickups[i].respawnTimer = if (alive) 0f else 6f
-            }
-            val overrideActive = clientSlotOverride != null && nowMs < clientSlotOverrideUntilMs
-            pose.racers.forEach { bp ->
-                val r = racers.firstOrNull { it.id.hashCode() == bp.idHash } ?: return@forEach
-                val prevTarget = clientLerpTargets[r.id]
-                val target = if (prevTarget != null) {
-                    prevTarget.copy(
-                        x = bp.x, y = bp.y, z = bp.z,
-                        vx = bp.vx, vz = bp.vz,
-                        heading = bp.heading, pitch = bp.pitch, roll = bp.roll,
-                        speed = bp.speed, steerVisual = bp.steerVisual,
-                        airHeight = bp.airHeight
-                    )
-                } else {
-                    LanRacerSnapshot(
-                        id = r.id,
-                        name = r.name,
-                        isPlayer = bp.isPlayer,
-                        playerIndex = r.playerIndex,
-                        isRemoteLanHuman = false,
-                        aiReplacedDisconnected = bp.aiReplaced,
-                        carId = r.carSpec.id,
-                        paletteId = r.carSpec.paletteId,
-                        colorHex = r.colorHex,
-                        x = bp.x, y = bp.y, z = bp.z,
-                        vx = bp.vx, vz = bp.vz,
-                        heading = bp.heading, pitch = bp.pitch, roll = bp.roll,
-                        speed = bp.speed, steerVisual = bp.steerVisual,
-                        airHeight = bp.airHeight,
-                        drifting = bp.drifting, driftDir = r.driftDir,
-                        boostTimer = if (bp.boosting) max(r.boostTimer, 0.25f) else 0f,
-                        shieldTimer = if (bp.shielded) max(r.shieldTimer, 0.25f) else 0f,
-                        hp = bp.hpRatio * r.maxHp, maxHp = r.maxHp,
-                        lap = bp.lap, rank = bp.rank,
-                        progress = bp.progress, totalDistance = r.totalDistance,
-                        finished = bp.finished, finishTime = r.finishTime,
-                        bestLapTime = r.bestLapTime,
-                        wreckTimer = bp.wreckTimer,
-                        fanScore = r.fanScore,
-                        rpmRatio = bp.rpmRatio, gear = bp.gear,
-                        onCurb = bp.onCurb, inDraft = bp.inDraft,
-                        activeSlot = bp.activeSlot,
-                        slots = listOf(bp.slot0, bp.slot1, bp.slot2),
-                        slotCharges = listOf(bp.charge0, bp.charge1, bp.charge2)
-                    )
-                }
-                clientLerpTargets[r.id] = target
-                clientSnapshotTimeMs[r.id] = nowMs
-                r.isPlayer = bp.isPlayer
-                r.isRemoteLanHuman = false
-                r.aiReplacedDisconnected = bp.aiReplaced
-                r.lap = bp.lap
-                r.rank = bp.rank
-                r.progress = bp.progress
-                r.finished = bp.finished
-                if (bp.wreckTimer > 0f && r.wreckTimer <= 0f) {
-                    r.wreckMaxTimer = max(1.6f, bp.wreckTimer)
-                    if (r.playerIndex == localPlayerIndex) importantChange = true
-                } else if (bp.wreckTimer <= 0f && r.wreckTimer > 0f && r.playerIndex == localPlayerIndex) {
-                    importantChange = true
-                }
-                r.wreckTimer = bp.wreckTimer
-                r.gear = bp.gear
-                r.rpmRatio = bp.rpmRatio
-                r.onCurb = bp.onCurb
-                r.inDraft = bp.inDraft
-                r.drifting = bp.drifting
-                r.vx = bp.vx
-                r.vz = bp.vz
-                r.hp = bp.hpRatio * r.maxHp
-                r.boostTimer = if (bp.boosting) max(r.boostTimer, 0.25f) else 0f
-                r.shieldTimer = if (bp.shielded) max(r.shieldTimer, 0.25f) else 0f
-                if (!(r.playerIndex == localPlayerIndex && overrideActive)) {
-                    r.activeSlot = bp.activeSlot.coerceIn(0, 2)
-                    if (r.playerIndex == localPlayerIndex) {
-                        localLanActiveSlot = r.activeSlot
-                    }
-                }
-                r.slots[0] = bp.slot0
-                r.slots[1] = bp.slot1
-                r.slots[2] = bp.slot2
-                r.slotCharges[0] = bp.charge0
-                r.slotCharges[1] = bp.charge1
-                r.slotCharges[2] = bp.charge2
-            }
-            if (importantChange) {
-                hudDirty = true
-            }
+            r.slots[0] = bp.slot0
+            r.slots[1] = bp.slot1
+            r.slots[2] = bp.slot2
+            r.slotCharges[0] = bp.charge0
+            r.slotCharges[1] = bp.charge1
+            r.slotCharges[2] = bp.charge2
+        }
+        if (importantChange) {
+            hudDirty = true
         }
     }
 
     fun applyLanRaceSnapshot(snap: LanRaceSnapshot) {
         if (!isLanClientMode || raceMode != RaceMode.LAN) return
         val nowMs = android.os.SystemClock.elapsedRealtime()
-        postCommand {
-            if (!isLanClientMode || raceMode != RaceMode.LAN) return@postCommand
+        incomingRaceSnapshots.offer(nowMs to snap)
+        while (incomingRaceSnapshots.size > 16) {
+            incomingRaceSnapshots.poll()
+        }
+    }
+
+    private fun processLanRaceSnapshot(nowMs: Long, snap: LanRaceSnapshot) {
+            if (!isLanClientMode || raceMode != RaceMode.LAN) return
             var importantChange = false
             if (phase != snap.phase) {
                 phase = snap.phase
@@ -1533,8 +1567,12 @@ class CombatRoadEngine(
             } else if (!snap.statusBanner.isNullOrEmpty()) {
                 lanBannerTimer = max(lanBannerTimer, 1.5f)
             }
-            val poseIsNewer = snap.seq > clientLastPoseSeq || (clientLastPoseSeq - snap.seq > 10_000L)
-            if (poseIsNewer) {
+            val mappedSnapTimeMs = lanWorldInterpolator.mapServerPacketTimeMs(
+                seq = snap.seq,
+                serverTimeSec = snap.raceTime,
+                arrivalNowMs = nowMs
+            )
+            if (mappedSnapTimeMs != null) {
                 clientLastPoseSeq = snap.seq
                 raceTime = snap.raceTime
                 for (i in pickups.indices) {
@@ -1543,9 +1581,18 @@ class CombatRoadEngine(
                 }
                 val overrideActive = clientSlotOverride != null && nowMs < clientSlotOverrideUntilMs
                 snap.racers.forEach { rs ->
-                    clientLerpTargets[rs.id] = rs
-                    clientSnapshotTimeMs[rs.id] = nowMs
                     val r = racers.firstOrNull { it.id == rs.id } ?: return@forEach
+                    lanWorldInterpolator.pushEntityPose(
+                        entityId = rs.id,
+                        seq = snap.seq,
+                        serverTimeSec = snap.raceTime,
+                        mappedTimeMs = mappedSnapTimeMs,
+                        x = rs.x, y = rs.y, z = rs.z,
+                        vx = rs.vx, vz = rs.vz,
+                        heading = rs.heading, pitch = rs.pitch, roll = rs.roll,
+                        speed = rs.speed, steerVisual = rs.steerVisual,
+                        airHeight = rs.airHeight
+                    )
                     r.isPlayer = rs.isPlayer
                     r.isRemoteLanHuman = false
                     r.aiReplacedDisconnected = rs.aiReplacedDisconnected
@@ -1727,6 +1774,16 @@ class CombatRoadEngine(
             if (importantChange) {
                 hudDirty = true
             }
+    }
+
+    private fun drainIncomingLanPackets() {
+        while (true) {
+            val pair = incomingBinaryPoses.poll() ?: break
+            processLanBinaryPose(pair.first, pair.second)
+        }
+        while (true) {
+            val pair = incomingRaceSnapshots.poll() ?: break
+            processLanRaceSnapshot(pair.first, pair.second)
         }
     }
 
@@ -2632,7 +2689,7 @@ class CombatRoadEngine(
             cmd()
         }
 
-        val dt = rawDt.coerceIn(0.001f, 0.05f)
+        val dt = rawDt.coerceIn(0.001f, MAX_FRAME_DT)
         if (showcaseMode) {
             showcaseTime += dt
             if (showcaseDragPauseTimer > 0f) {
@@ -2656,7 +2713,17 @@ class CombatRoadEngine(
             }
             return
         }
+
+        // Drain incoming Wi-Fi packets before PAUSED check so unpause snapshots take effect immediately
+        if (isLanClientMode && raceMode == RaceMode.LAN) {
+            drainIncomingLanPackets()
+        }
+
         if (phase == GamePhase.PAUSED || phase == GamePhase.GAMEOVER) {
+            if (raceMode == RaceMode.LAN && !isLanClientMode && hostSnapshotPending.getAndSet(false)) {
+                val wantWorld = hostSnapshotRequestWorld.getAndSet(false)
+                latestHostLanSnapshot.set(buildLanRaceSnapshot(wantWorld))
+            }
             if (hudDirty) {
                 hudDirty = false
                 onHudUpdate(buildHudSnapshot())
@@ -2677,46 +2744,52 @@ class CombatRoadEngine(
             clearLanRuntimeState()
         }
 
-        // LAN Client: smooth dead-reckoning extrapolation with velocity damping (eliminates mini-teleports)
+        // LAN Client: timestamped 3D entity interpolation buffer (~70ms delay) with mild late-packet extrapolation
         if (isLanClientMode) {
             val nowMs = android.os.SystemClock.elapsedRealtime()
-            val posAlpha = 1f - exp(-12.5f * dt)
-            val fastAlpha = 1f - exp(-20f * dt)
-            val visualAlpha = 1f - exp(-15f * dt)
+            val wheelAlpha = 1f - exp(-15f * dt)
             racers.forEach { r ->
-                val tgt = clientLerpTargets[r.id] ?: return@forEach
-                val snapTime = clientSnapshotTimeMs[r.id] ?: nowMs
-                val rawAgeSec = ((nowMs - snapTime) / 1000f).coerceIn(0f, 0.22f)
-                // Extrapolate smoothly up to 140ms, gently damping past 55ms so Wi-Fi hiccups never freeze & snap
-                val dampedLead = if (rawAgeSec <= 0.055f) {
-                    rawAgeSec
-                } else {
-                    0.055f + (rawAgeSec - 0.055f) * exp(-6.0f * (rawAgeSec - 0.055f))
-                }.coerceIn(0f, 0.14f)
-                val predX = tgt.x + tgt.vx * dampedLead
-                val predZ = tgt.z + tgt.vz * dampedLead
-                val errDist = hypot(predX - r.x, predZ - r.z)
-                val alpha = if (errDist > 3.0f) fastAlpha else posAlpha
-                if (errDist > 22f) {
-                    r.x = predX; r.y = tgt.y; r.z = predZ
-                } else {
-                    r.x += (predX - r.x) * alpha
-                    r.y += (tgt.y - r.y) * alpha
-                    r.z += (predZ - r.z) * alpha
+                if (!lanWorldInterpolator.sampleEntity(r.id, nowMs, scratchInterpPose)) {
+                    return@forEach
                 }
-                var dh = tgt.heading - r.heading
-                while (dh > PI.toFloat()) dh -= 2f * PI.toFloat()
-                while (dh < -PI.toFloat()) dh += 2f * PI.toFloat()
-                r.heading += dh * alpha
-                r.steerAngle += (tgt.steerVisual - r.steerAngle) * visualAlpha
-                r.bumpPitchX += (tgt.pitch - r.bumpPitchX) * visualAlpha
-                r.bumpTiltZ += (tgt.roll - r.bumpTiltZ) * visualAlpha
-                r.airHeight += (tgt.airHeight - r.airHeight) * visualAlpha
-                val prevVisSpd = clientVisualSpeedMap[r.id] ?: tgt.speed
-                val nextVisSpd = prevVisSpd + (tgt.speed - prevVisSpd) * visualAlpha
+                r.x = scratchInterpPose.x
+                r.y = scratchInterpPose.y
+                r.z = scratchInterpPose.z
+                r.vx = scratchInterpPose.vx
+                r.vz = scratchInterpPose.vz
+                r.heading = scratchInterpPose.heading
+                r.bumpPitchX = scratchInterpPose.pitch
+                r.bumpTiltZ = scratchInterpPose.roll
+                r.steerAngle = scratchInterpPose.steerVisual
+                r.airHeight = scratchInterpPose.airHeight
+
+                val prevVisSpd = clientVisualSpeedMap[r.id] ?: scratchInterpPose.speed
+                val nextVisSpd = prevVisSpd + (scratchInterpPose.speed - prevVisSpd) * wheelAlpha
                 clientVisualSpeedMap[r.id] = nextVisSpd
                 r.speed = nextVisSpd
                 r.wheelSpin = (r.wheelSpin + (nextVisSpd / 0.36f) * dt) % (2f * PI.toFloat())
+
+                r.renderX = r.x
+                r.renderY = r.y
+                r.renderZ = r.z
+                r.renderHeading = r.heading
+                r.renderAirHeight = r.airHeight
+                r.renderHopY = r.hopY
+                r.renderBumpPitchX = r.bumpPitchX
+                r.renderBumpTiltZ = r.bumpTiltZ
+                r.renderSteerAngle = r.steerAngle
+                r.renderWheelSpin = r.wheelSpin
+                r.renderFwdX = r.fwdX
+                r.renderFwdY = r.fwdY
+                r.renderFwdZ = r.fwdZ
+                r.renderUpX = r.upX
+                r.renderUpY = r.upY
+                r.renderUpZ = r.upZ
+                r.hasRenderPose = true
+
+                if (scratchInterpPose.snapped && r.playerIndex == localPlayerIndex) {
+                    camSmooth[0].initialized = false
+                }
             }
             // Extrapolate traffic, projectiles & animals smoothly between snapshots
             trafficCars.forEach { tc ->
@@ -2847,6 +2920,57 @@ class CombatRoadEngine(
             return
         }
 
+        // Fixed timestep accumulator (60 Hz physics) decoupled from rendering FPS
+        physicsAccumulator = (physicsAccumulator + dt).coerceAtMost(MAX_FRAME_DT * 2f)
+        var fixedSteps = 0
+        var keepRunning = true
+        while (physicsAccumulator >= FIXED_DT && fixedSteps < MAX_FIXED_STEPS) {
+            for (r in racers) {
+                r.snapshotPrevPose()
+            }
+            if (!stepFixedPhysics(FIXED_DT)) {
+                keepRunning = false
+                break
+            }
+            physicsAccumulator -= FIXED_DT
+            fixedSteps++
+        }
+        if (!keepRunning) {
+            return
+        }
+
+        // Interpolate 3D render poses between previous and current fixed physics steps
+        val renderAlpha = (physicsAccumulator / FIXED_DT).coerceIn(0f, 1f)
+        for (r in racers) {
+            r.interpolateRenderPose(renderAlpha)
+        }
+
+        // Publish latest Host LAN snapshot non-blockingly for the IO sync coroutine
+        if (raceMode == RaceMode.LAN && !isLanClientMode) {
+            hostSnapshotAccum += dt
+            if (hostSnapshotPending.getAndSet(false) || hostSnapshotAccum >= 0.025f) {
+                hostSnapshotAccum = 0f
+                val wantWorld = hostSnapshotRequestWorld.getAndSet(false)
+                latestHostLanSnapshot.set(buildLanRaceSnapshot(wantWorld))
+            }
+        }
+
+        // VFX run smoothly once per render frame
+        stepVfx(dt)
+
+        // Engine + Continuous Tire Drift / Braking / Gravel / Curb / Wind + Rival Fly-by audio
+        updateAudioAndHaptics(dt)
+
+        // Emit HUD snapshot ~20Hz (immediate on discrete hudDirty events)
+        hudEmitAccum += dt
+        if (hudDirty || hudEmitAccum >= 0.050f) {
+            hudEmitAccum = 0f
+            hudDirty = false
+            onHudUpdate(buildHudSnapshot())
+        }
+    }
+
+    private fun stepFixedPhysics(dt: Float): Boolean {
         // Active race or FINISHING celebration
         raceTime += dt
         stepWeatherAndStorm(dt)
@@ -2873,7 +2997,7 @@ class CombatRoadEngine(
             finishCountdownTimer = max(0f, finishCountdownTimer - dt)
             if (finishCountdownTimer == 0f) {
                 finalizeRaceToGameOver()
-                return
+                return false
             }
         }
 
@@ -2906,14 +3030,14 @@ class CombatRoadEngine(
             splitTimeLimitRemaining = max(0f, splitTimeLimitRemaining - dt)
             if (splitTimeLimitRemaining == 0f) {
                 finalizeRaceToGameOver()
-                return
+                return false
             }
         }
         if (splitGraceRemaining > 0f) {
             splitGraceRemaining = max(0f, splitGraceRemaining - dt)
             if (splitGraceRemaining == 0f) {
                 finalizeRaceToGameOver()
-                return
+                return false
             }
         }
 
@@ -3511,14 +3635,14 @@ class CombatRoadEngine(
         // Projectiles
         stepProjectiles(dt)
 
-        // Particles & SkidMarks & Shockwaves
-        stepVfx(dt)
-
         // Rankings & Police radar check + Career mission snapshot
         TrackMath.computeRaceRankings(racers)
         updatePoliceRadarAndAudio(dt)
         updateCareerMissionSnapshot()
+        return true
+    }
 
+    private fun updateAudioAndHaptics(dt: Float) {
         // Engine + Continuous Tire Drift / Braking / Gravel / Curb / Wind + Rival Fly-by audio
         val listenerSlot = if (raceMode == RaceMode.LAN) localPlayerIndex else 0
         val p0 = racers.firstOrNull { it.isPlayer && it.playerIndex == listenerSlot }
@@ -3565,14 +3689,14 @@ class CombatRoadEngine(
             if (phase == GamePhase.PLAYING && countdownTimer <= 0f && p0.wreckTimer <= 0f) {
                 for (other in racers) {
                     if (other === p0 || other.isPolice || other.wreckTimer > 0f) continue
-                    val dx = other.x - p0.x
-                    val dz = other.z - p0.z
+                    val dx = other.displayX - p0.displayX
+                    val dz = other.displayZ - p0.displayZ
                     val distSq = dx * dx + dz * dz
                     if (distSq in 4f..196f) {
                         val relSpeed = abs(other.speed - p0.speed)
                         if (relSpeed > 9.5f || other.speed > 44f) {
                             val dist = kotlin.math.sqrt(distSq)
-                            val (gain, pan) = spatialGainAndPan(other.x, other.z, 22f)
+                            val (gain, pan) = spatialGainAndPan(other.displayX, other.displayZ, 22f)
                             if (gain > 0.18f && dist < 13.5f) {
                                 val rivalPower = EngineSoundProfiles.forCar(other.carSpec).powerNorm
                                 audio.playRivalFlyby(pan, gain, rivalPower)
@@ -3583,20 +3707,12 @@ class CombatRoadEngine(
                 }
             }
         }
-
-        // Emit HUD snapshot ~20Hz (immediate on discrete hudDirty events)
-        hudEmitAccum += dt
-        if (hudDirty || hudEmitAccum >= 0.050f) {
-            hudEmitAccum = 0f
-            hudDirty = false
-            onHudUpdate(buildHudSnapshot())
-        }
     }
 
     private fun readHumanInput(racer: RacerState, dt: Float): DriverInput {
         val pIdx = racer.playerIndex.coerceIn(0, 3)
         if (racer.isRemoteLanHuman) {
-            val remote = remoteLanInputs[pIdx] ?: return DriverInput()
+            val remote = remoteLanInputRefs[pIdx]?.get() ?: remoteLanInputs[pIdx] ?: return DriverInput()
             return DriverInput(
                 throttle = remote.throttle.coerceIn(0f, 1f),
                 brake = remote.brake.coerceIn(0f, 1f),
@@ -4574,6 +4690,7 @@ class CombatRoadEngine(
         val smooth = camSmooth[viewportIdx.coerceIn(0, 3)]
         val mode = cameraModes[viewportIdx.coerceIn(0, 3)]
 
+        val safeDt = dt.coerceIn(0.001f, MAX_FRAME_DT)
         val tfx: Float
         val tfy: Float
         val tfz: Float
@@ -4581,14 +4698,14 @@ class CombatRoadEngine(
         val tuy: Float
         val tuz: Float
         if (target.useBasis3D) {
-            val fLen = sqrt(target.fwdX * target.fwdX + target.fwdY * target.fwdY + target.fwdZ * target.fwdZ).coerceAtLeast(0.001f)
-            tfx = target.fwdX / fLen; tfy = target.fwdY / fLen; tfz = target.fwdZ / fLen
-            val uLen = sqrt(target.upX * target.upX + target.upY * target.upY + target.upZ * target.upZ).coerceAtLeast(0.001f)
-            tux = target.upX / uLen; tuy = target.upY / uLen; tuz = target.upZ / uLen
+            val fLen = sqrt(target.displayFwdX * target.displayFwdX + target.displayFwdY * target.displayFwdY + target.displayFwdZ * target.displayFwdZ).coerceAtLeast(0.001f)
+            tfx = target.displayFwdX / fLen; tfy = target.displayFwdY / fLen; tfz = target.displayFwdZ / fLen
+            val uLen = sqrt(target.displayUpX * target.displayUpX + target.displayUpY * target.displayUpY + target.displayUpZ * target.displayUpZ).coerceAtLeast(0.001f)
+            tux = target.displayUpX / uLen; tuy = target.displayUpY / uLen; tuz = target.displayUpZ / uLen
         } else {
             val slopeBias = (target.slopeGrade * 0.55f).coerceIn(-0.35f, 0.35f)
-            val rawFx = sin(target.heading)
-            val rawFz = cos(target.heading)
+            val rawFx = sin(target.displayHeading)
+            val rawFz = cos(target.displayHeading)
             val fLen = sqrt(rawFx * rawFx + slopeBias * slopeBias + rawFz * rawFz).coerceAtLeast(0.001f)
             tfx = rawFx / fLen; tfy = slopeBias / fLen; tfz = rawFz / fLen
             tux = 0f; tuy = 1f; tuz = 0f
@@ -4599,7 +4716,7 @@ class CombatRoadEngine(
             smooth.upX = tux; smooth.upY = tuy; smooth.upZ = tuz
         } else {
             val basisRate = if (target.useBasis3D) 11f else 13f
-            val basisAlpha = 1f - exp(-basisRate * dt)
+            val basisAlpha = 1f - exp(-basisRate * safeDt)
             val nfx = smooth.fwdX + (tfx - smooth.fwdX) * basisAlpha
             val nfy = smooth.fwdY + (tfy - smooth.fwdY) * basisAlpha
             val nfz = smooth.fwdZ + (tfz - smooth.fwdZ) * basisAlpha
@@ -4646,12 +4763,14 @@ class CombatRoadEngine(
             CameraMode.BLUR_FAR -> 56f + spdNorm * 8.5f + boostFov + loopFov
             CameraMode.BUMPER -> 72f + spdNorm * 10f + boostFov + loopFov * 0.5f
         }).coerceIn(50f, 92f)
-        smooth.currentFov += (targetFov - smooth.currentFov) * min(1f, (if (target.boostTimer > 0f) 10.5f else 8f) * dt)
+        val fovStiffness = if (target.boostTimer > 0f) 10.5f else 8f
+        smooth.currentFov += (targetFov - smooth.currentFov) * (1f - exp(-fovStiffness * safeDt))
 
-        val lift = target.airHeight + target.hopY
-        val carX = target.x + camUpX * lift
-        val carY = target.y + camUpY * lift
-        val carZ = target.z + camUpZ * lift
+        // Always anchor camera to the player's INTERPOLATED 3D pose to eliminate Z-axis jitter
+        val lift = target.displayAirHeight + target.displayHopY
+        val carX = target.displayX + camUpX * lift
+        val carY = target.displayY + camUpY * lift
+        val carZ = target.displayZ + camUpZ * lift
 
         val desiredX: Float
         val desiredY: Float
@@ -4665,12 +4784,12 @@ class CombatRoadEngine(
 
         if (phase == GamePhase.FINISHING || phase == GamePhase.GAMEOVER) {
             val orbit = raceTime * 1.15f
-            desiredX = target.x + sin(orbit) * 8.5f
-            desiredY = target.y + target.airHeight + 3.2f
-            desiredZ = target.z + cos(orbit) * 8.5f
-            lookX = target.x
-            lookY = target.y + target.airHeight + 1.0f
-            lookZ = target.z
+            desiredX = target.displayX + sin(orbit) * 8.5f
+            desiredY = target.displayY + target.displayAirHeight + 3.2f
+            desiredZ = target.displayZ + cos(orbit) * 8.5f
+            lookX = target.displayX
+            lookY = target.displayY + target.displayAirHeight + 1.0f
+            lookZ = target.displayZ
             activeUpX = 0f; activeUpY = 1f; activeUpZ = 0f
         } else if (mode == CameraMode.BUMPER && !orbiting) {
             desiredX = carX + camFwdX * 1.15f + camUpX * 1.48f
@@ -4682,36 +4801,70 @@ class CombatRoadEngine(
         } else {
             val baseBackDist = (if (mode == CameraMode.BLUR_CLOSE) 4.25f else 5.65f) + (if (target.boostTimer > 0f) 0.42f else 0f)
             val baseHeight = (if (mode == CameraMode.BLUR_CLOSE) 2.55f else 3.25f) + orbitPitch * 3.0f
-            val backDist = if (target.useBasis3D) baseBackDist * 1.12f else baseBackDist
-            val height = if (target.useBasis3D) baseHeight * 0.96f else baseHeight
-            val lookAheadDist = if (orbiting) 0f else if (target.useBasis3D) 12.0f else 14.5f
+            val targetBackDist = if (target.useBasis3D) baseBackDist * 1.12f else baseBackDist
+            val targetHeight = if (target.useBasis3D) baseHeight * 0.96f else baseHeight
+            val targetLookAhead = if (orbiting) 0f else if (target.useBasis3D) 12.0f else 14.5f
             val lookUpLift = if (target.useBasis3D) 1.55f else 0.52f
-            desiredX = carX - camFwdX * backDist + camUpX * height
-            desiredY = carY - camFwdY * backDist + camUpY * height
-            desiredZ = carZ - camFwdZ * backDist + camUpZ * height
-            lookX = carX + camFwdX * lookAheadDist + camUpX * lookUpLift
-            lookY = carY + camFwdY * lookAheadDist + camUpY * lookUpLift
-            lookZ = carZ + camFwdZ * lookAheadDist + camUpZ * lookUpLift
+
+            if (!smooth.initialized || lookingBack || orbiting) {
+                smooth.smoothBackDist = targetBackDist
+                smooth.smoothHeight = targetHeight
+                smooth.smoothLookAhead = targetLookAhead
+                smooth.smoothLatOffset = 0f
+                smooth.smoothVertOffset = targetHeight
+                smooth.smoothLookRelX = camFwdX * targetLookAhead + camUpX * lookUpLift
+                smooth.smoothLookRelY = camFwdY * targetLookAhead + camUpY * lookUpLift
+                smooth.smoothLookRelZ = camFwdZ * targetLookAhead + camUpZ * lookUpLift
+            } else {
+                // Smooth chase rig parameters exponentially in car-local frame (zero speed-dependent Z lag!)
+                val rigAlpha = 1f - exp(-10f * safeDt)
+                val vertAlpha = 1f - exp(-14f * safeDt)
+                val lookAlpha = 1f - exp(-16f * safeDt)
+                smooth.smoothBackDist += (targetBackDist - smooth.smoothBackDist) * rigAlpha
+                smooth.smoothHeight += (targetHeight - smooth.smoothHeight) * vertAlpha
+                smooth.smoothLookAhead += (targetLookAhead - smooth.smoothLookAhead) * rigAlpha
+                smooth.smoothLatOffset += (0f - smooth.smoothLatOffset) * rigAlpha
+                smooth.smoothVertOffset += (smooth.smoothHeight - smooth.smoothVertOffset) * vertAlpha
+                val targetLookRelX = camFwdX * smooth.smoothLookAhead + camUpX * lookUpLift
+                val targetLookRelY = camFwdY * smooth.smoothLookAhead + camUpY * lookUpLift
+                val targetLookRelZ = camFwdZ * smooth.smoothLookAhead + camUpZ * lookUpLift
+                smooth.smoothLookRelX += (targetLookRelX - smooth.smoothLookRelX) * lookAlpha
+                smooth.smoothLookRelY += (targetLookRelY - smooth.smoothLookRelY) * lookAlpha
+                smooth.smoothLookRelZ += (targetLookRelZ - smooth.smoothLookRelZ) * lookAlpha
+            }
+
+            // Right vector in camera plane
+            val rightX = camFwdY * camUpZ - camFwdZ * camUpY
+            val rightY = camFwdZ * camUpX - camFwdX * camUpZ
+            val rightZ = camFwdX * camUpY - camFwdY * camUpX
+            desiredX = carX - camFwdX * smooth.smoothBackDist + camUpX * smooth.smoothVertOffset + rightX * smooth.smoothLatOffset
+            desiredY = carY - camFwdY * smooth.smoothBackDist + camUpY * smooth.smoothVertOffset + rightY * smooth.smoothLatOffset
+            desiredZ = carZ - camFwdZ * smooth.smoothBackDist + camUpZ * smooth.smoothVertOffset + rightZ * smooth.smoothLatOffset
+            lookX = carX + smooth.smoothLookRelX
+            lookY = carY + smooth.smoothLookRelY
+            lookZ = carZ + smooth.smoothLookRelZ
         }
 
         if (!smooth.initialized || mode == CameraMode.BUMPER || lookingBack || orbiting) {
             smooth.posX = desiredX; smooth.posY = desiredY; smooth.posZ = desiredZ
             smooth.lookX = lookX; smooth.lookY = lookY; smooth.lookZ = lookZ
             smooth.initialized = true
+        } else if (phase == GamePhase.FINISHING || phase == GamePhase.GAMEOVER) {
+            val orbitAlpha = 1f - exp(-10f * safeDt)
+            smooth.posX += (desiredX - smooth.posX) * orbitAlpha
+            smooth.posY += (desiredY - smooth.posY) * orbitAlpha
+            smooth.posZ += (desiredZ - smooth.posZ) * orbitAlpha
+            smooth.lookX += (lookX - smooth.lookX) * orbitAlpha
+            smooth.lookY += (lookY - smooth.lookY) * orbitAlpha
+            smooth.lookZ += (lookZ - smooth.lookZ) * orbitAlpha
         } else {
-            val posRate = if (target.useBasis3D) 14f else 15f
-            val lookRate = if (target.useBasis3D) 16f else 18f
-            val posAlpha = 1f - exp(-posRate * dt)
-            val lookAlpha = 1f - exp(-lookRate * dt)
-            smooth.posX += (desiredX - smooth.posX) * posAlpha
-            smooth.posY += (desiredY - smooth.posY) * posAlpha
-            smooth.posZ += (desiredZ - smooth.posZ) * posAlpha
-            smooth.lookX += (lookX - smooth.lookX) * lookAlpha
-            smooth.lookY += (lookY - smooth.lookY) * lookAlpha
-            smooth.lookZ += (lookZ - smooth.lookZ) * lookAlpha
+            // Eye & lookAt are already exponentially smoothed relative to the interpolated car pose,
+            // preventing forward/backward Z-axis rubberbanding at high speeds and FPS fluctuations.
+            smooth.posX = desiredX; smooth.posY = desiredY; smooth.posZ = desiredZ
+            smooth.lookX = lookX; smooth.lookY = lookY; smooth.lookZ = lookZ
         }
 
-        smooth.shake = max(0f, smooth.shake - dt * 1.9f)
+        smooth.shake = max(0f, smooth.shake - safeDt * 1.9f)
         val boostRumble = if (target.boostTimer > 0f && phase == GamePhase.PLAYING) 0.075f else 0f
         val totalShake = smooth.shake + boostRumble
         val sx = (Random.nextFloat() - 0.5f) * totalShake * 0.62f
@@ -4734,16 +4887,16 @@ class CombatRoadEngine(
         val fx: Float; val fy: Float; val fz: Float
         val ux: Float; val uy: Float; val uz: Float
         if (player.useBasis3D) {
-            fx = player.fwdX; fy = player.fwdY; fz = player.fwdZ
-            ux = player.upX; uy = player.upY; uz = player.upZ
+            fx = player.displayFwdX; fy = player.displayFwdY; fz = player.displayFwdZ
+            ux = player.displayUpX; uy = player.displayUpY; uz = player.displayUpZ
         } else {
-            fx = sin(player.heading); fy = 0f; fz = cos(player.heading)
+            fx = sin(player.displayHeading); fy = 0f; fz = cos(player.displayHeading)
             ux = 0f; uy = 1f; uz = 0f
         }
-        val lift = player.airHeight + player.hopY
-        val px = player.x + ux * lift
-        val py = player.y + uy * lift
-        val pz = player.z + uz * lift
+        val lift = player.displayAirHeight + player.displayHopY
+        val px = player.displayX + ux * lift
+        val py = player.displayY + uy * lift
+        val pz = player.displayZ + uz * lift
         val camX = px - fx * 1.6f + ux * 1.95f
         val camY = py - fy * 1.6f + uy * 1.95f
         val camZ = pz - fz * 1.6f + uz * 1.95f
@@ -4754,6 +4907,12 @@ class CombatRoadEngine(
             camX, camY, camZ, lookX, lookY, lookZ, 68f, aspect,
             flipped180 = false, farClip = 420f, upX = ux, upY = uy, upZ = uz
         )
+    }
+
+    companion object {
+        const val FIXED_DT: Float = 1f / 60f
+        const val MAX_FRAME_DT: Float = 0.05f
+        const val MAX_FIXED_STEPS: Int = 5
     }
 
     private fun buildCameraTransform(

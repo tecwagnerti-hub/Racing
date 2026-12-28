@@ -2807,11 +2807,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         }
                     } else if (engine.phase == GamePhase.PLAYING || engine.phase == GamePhase.PAUSED || engine.phase == GamePhase.FINISHING) {
                         val includeWorld = engine.shouldSendLanWorldSnapshot(hostTick)
-                        val snapDeferred = kotlinx.coroutines.CompletableDeferred<com.example.combatroad.lan.LanRaceSnapshot?>()
-                        engine.requestLanRaceSnapshot(includeWorld = includeWorld) { built ->
-                            snapDeferred.complete(built)
-                        }
-                        val snap = kotlinx.coroutines.withTimeoutOrNull(80L) { snapDeferred.await() }
+                        val snap = engine.requestLatestHostLanSnapshot(includeWorld = includeWorld)
                         if (snap != null) {
                             if (isInternetMode()) onlineManager.broadcastRaceSnapshot(snap, includeWorld = includeWorld)
                             else lanManager.broadcastRaceSnapshot(snap, includeWorld = includeWorld)
@@ -2819,7 +2815,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         hostTick++
                     }
                 }
-                delay(25L) // ~40Hz low-latency binary sync
+                delay(20L) // ~50Hz non-blocking async binary sync
             }
         }
     }

@@ -11,10 +11,17 @@ import androidx.annotation.RequiresApi
 import com.example.combatroad.game.Catalog
 import com.example.combatroad.model.CarCategoryId
 import com.example.combatroad.model.PowerUpType
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.BufferedWriter
@@ -102,6 +109,29 @@ class LanNetworkManager(
     @Volatile private var scanProbeExec: ExecutorService? = null
     private val discoveredMap = ConcurrentHashMap<String, LanDiscoveredRoom>()
     private val lastTcpFallbackMs = ConcurrentHashMap<Int, Long>()
+
+    // Dedicated IO coroutine scope for low-latency non-blocking UDP pose & input traffic
+    private val netIoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private data class PendingUdpPose(
+        val slot: Int,
+        val conn: ClientConn,
+        val bytes: ByteArray,
+        val ep: InetSocketAddress,
+        val fallbackJson: () -> JSONObject
+    )
+    private val pendingHostUdpPoses = ConcurrentLinkedQueue<PendingUdpPose>()
+    private val hostUdpSendSignal = Channel<Unit>(Channel.CONFLATED)
+    @Volatile private var hostUdpSendJob: Job? = null
+
+    private data class PendingClientUdpInput(
+        val seq: Long,
+        val slot: Int,
+        val token: String,
+        val input: LanInputFrame
+    )
+    private val latestClientUdpInput = AtomicReference<PendingClientUdpInput?>(null)
+    private val clientUdpSendSignal = Channel<Unit>(Channel.CONFLATED)
+    @Volatile private var clientUdpSendJob: Job? = null
 
     // Client in-memory reconnect session (never persisted to disk)
     @Volatile private var savedReconnectIp: String = ""
@@ -1436,12 +1466,22 @@ class LanNetworkManager(
             val seenMs = lastClientUdpSeenMs[slot] ?: 0L
             val udpAlive = ep != null && (now - seenMs) <= 3_500L
             if (udpAlive && udpSock != null && binaryPose != null) {
-                // Single-MTU binary UDP pose frame (~542 bytes for 12 cars, zero fragmentation!)
-                runCatching {
-                    udpSock.send(DatagramPacket(binaryPose, binaryPose.size, ep.address, ep.port))
-                }.onFailure {
-                    conn.sendSnapshotAsync(json())
+                // Coalesced non-blocking single-MTU binary UDP pose frame (~542 bytes, zero fragmentation!)
+                pendingHostUdpPoses.offer(
+                    PendingUdpPose(
+                        slot = slot,
+                        conn = conn,
+                        bytes = binaryPose,
+                        ep = ep,
+                        fallbackJson = { json() }
+                    )
+                )
+                // Keep queue bounded so stale pose packets never pile up on Wi-Fi hiccups
+                val maxQueued = (clientHandlers.size * 2).coerceAtLeast(4)
+                while (pendingHostUdpPoses.size > maxQueued) {
+                    pendingHostUdpPoses.poll()
                 }
+                hostUdpSendSignal.trySend(Unit)
             } else if (udpAlive && includeWorld) {
                 // World/events packet over TCP so fragmented Wi-Fi frames never drop mines/feed/banners
                 conn.sendSnapshotAsync(json())
@@ -1459,6 +1499,22 @@ class LanNetworkManager(
     private fun startHostGameUdpLoop() {
         runCatching { hostGameUdpSocket?.close() }
         hostGameUdpSocket = null
+        hostUdpSendJob?.cancel()
+        pendingHostUdpPoses.clear()
+        hostUdpSendJob = netIoScope.launch(Dispatchers.IO) {
+            while (isActive && running.get()) {
+                hostUdpSendSignal.receiveCatching().getOrNull() ?: break
+                while (isActive && running.get()) {
+                    val item = pendingHostUdpPoses.poll() ?: break
+                    val sock = hostGameUdpSocket ?: continue
+                    runCatching {
+                        sock.send(DatagramPacket(item.bytes, item.bytes.size, item.ep.address, item.ep.port))
+                    }.onFailure {
+                        item.conn.sendSnapshotAsync(item.fallbackJson())
+                    }
+                }
+            }
+        }
         Thread({
             try {
                 val udp = DatagramSocket(null).apply {
@@ -1932,6 +1988,21 @@ class LanNetworkManager(
     private fun startClientGameUdpLoop(hostIp: String, udpPort: Int, myGen: Long) {
         runCatching { clientGameUdpSocket?.close() }
         clientGameUdpSocket = null
+        clientUdpSendJob?.cancel()
+        latestClientUdpInput.set(null)
+        clientUdpSendJob = netIoScope.launch(Dispatchers.IO) {
+            while (isActive && running.get() && clientSessionGen.get() == myGen) {
+                clientUdpSendSignal.receiveCatching().getOrNull() ?: break
+                val item = latestClientUdpInput.getAndSet(null) ?: continue
+                val sock = clientGameUdpSocket ?: continue
+                runCatching {
+                    val bytes = LanCodec.encodeBinaryInput(item.slot, item.token, item.seq, item.input)
+                    sock.send(DatagramPacket(bytes, bytes.size))
+                }.onFailure {
+                    sendClientJsonAsync(LanCodec.encodeInput(item.input))
+                }
+            }
+        }
         lastHostUdpSeq.set(0L)
         lastHostUdpRecvMs.set(0L)
         clientUdpSeq.set(0L)
@@ -2233,22 +2304,9 @@ class LanNetworkManager(
         val token = savedReconnectToken
         if (udpSock != null && slot > 0 && token.isNotEmpty()) {
             val seq = clientUdpSeq.incrementAndGet()
-            val exec = getOrCreateClientUdpSendExec()
-            if (exec != null) {
-                runCatching {
-                    exec.execute {
-                        runCatching {
-                            val bytes = LanCodec.encodeBinaryInput(slot, token, seq, input)
-                            val ok = runCatching { udpSock.send(DatagramPacket(bytes, bytes.size)) }.isSuccess
-                            if (!ok) {
-                                sendClientJsonAsync(LanCodec.encodeInput(input))
-                            }
-                        }.onFailure {
-                            sendClientJsonAsync(LanCodec.encodeInput(input))
-                        }
-                    }
-                }
-            }
+            // Coalesce latest input via AtomicReference on Dispatchers.IO so stale frames drop cleanly
+            latestClientUdpInput.set(PendingClientUdpInput(seq, slot, token, input))
+            clientUdpSendSignal.trySend(Unit)
             // If host UDP snapshots haven't arrived yet, also mirror intermittently over TCP
             val udpRecvMs = lastHostUdpRecvMs.get()
             if (udpRecvMs == 0L && (seq % 4L == 1L)) {
@@ -2389,6 +2447,13 @@ class LanNetworkManager(
         val oldClientUdpSock = clientGameUdpSocket.also { clientGameUdpSocket = null }
         val oldClientSock = clientSocket.also { clientSocket = null }
         clientWriter = null
+
+        hostUdpSendJob?.cancel()
+        hostUdpSendJob = null
+        pendingHostUdpPoses.clear()
+        clientUdpSendJob?.cancel()
+        clientUdpSendJob = null
+        latestClientUdpInput.set(null)
 
         clientUdpEndpoints.clear()
         lastClientUdpSeq.clear()

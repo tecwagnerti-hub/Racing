@@ -670,7 +670,7 @@ class CombatRoadRenderer(
             if (!isMirrorPass && activePlayer != null && r.id == activePlayer.id &&
                 engine.cameraModes[camSlotIdx] == CameraMode.BUMPER
             ) continue
-            val dx = r.x - cam.posX; val dz = r.z - cam.posZ
+            val dx = r.displayX - cam.posX; val dz = r.displayZ - cam.posZ
             if (dx * dx + dz * dz > maxCarDistSq) continue
             val pTouchIdx = r.playerIndex.coerceIn(0, 3)
             val braking = r.isPlayer && (engine.touchStates[pTouchIdx].brake || engine.splitTouchButtons[pTouchIdx].brake)
@@ -686,7 +686,7 @@ class CombatRoadRenderer(
             } else 0f
             carBuilder.drawCar(
                 litShader, unlitShader, r, cam.viewProjMatrix, braking,
-                r.wheelSpin, r.steerAngle, engine.raceTime, r.bumblebeeBotRatio,
+                r.displayWheelSpin, r.displaySteerAngle, engine.raceTime, r.bumblebeeBotRatio,
                 isInTunnelOrNight = darkRoad && r.wreckTimer <= 0f,
                 isBumblebeeDashing = isBeeDashing,
                 headlightFlash = beeFlash,
@@ -793,11 +793,11 @@ class CombatRoadRenderer(
             else -> 36f
         }
         val forwardBias = if (engine.raceMode == RaceMode.SPLIT) 14f else 22f
-        val fwdX = if (focusRacer.useBasis3D) focusRacer.fwdX else sin(focusRacer.heading)
-        val fwdZ = if (focusRacer.useBasis3D) focusRacer.fwdZ else cos(focusRacer.heading)
-        val centerX = focusRacer.x + fwdX * forwardBias
-        val centerY = focusRacer.y
-        val centerZ = focusRacer.z + fwdZ * forwardBias
+        val fwdX = if (focusRacer.useBasis3D) focusRacer.displayFwdX else sin(focusRacer.displayHeading)
+        val fwdZ = if (focusRacer.useBasis3D) focusRacer.displayFwdZ else cos(focusRacer.displayHeading)
+        val centerX = focusRacer.displayX + fwdX * forwardBias
+        val centerY = focusRacer.displayY
+        val centerZ = focusRacer.displayZ + fwdZ * forwardBias
 
         val sunLen = kotlin.math.sqrt(
             env.sunDirX * env.sunDirX + env.sunDirY * env.sunDirY + env.sunDirZ * env.sunDirZ
@@ -974,17 +974,17 @@ class CombatRoadRenderer(
             engine.racers.firstOrNull { it.isPlayer && it.playerIndex == 0 }
         }
         if (pLight != null && env.headlightStrength > 0.01f) {
-            val fx = if (pLight.useBasis3D) pLight.fwdX else sin(pLight.heading)
-            val fy = if (pLight.useBasis3D) (pLight.fwdY - 0.03f) else -0.055f
-            val fz = if (pLight.useBasis3D) pLight.fwdZ else cos(pLight.heading)
-            val ux = if (pLight.useBasis3D) pLight.upX else 0f
-            val uy = if (pLight.useBasis3D) pLight.upY else 1f
-            val uz = if (pLight.useBasis3D) pLight.upZ else 0f
+            val fx = if (pLight.useBasis3D) pLight.displayFwdX else sin(pLight.displayHeading)
+            val fy = if (pLight.useBasis3D) (pLight.displayFwdY - 0.03f) else -0.055f
+            val fz = if (pLight.useBasis3D) pLight.displayFwdZ else cos(pLight.displayHeading)
+            val ux = if (pLight.useBasis3D) pLight.displayUpX else 0f
+            val uy = if (pLight.useBasis3D) pLight.displayUpY else 1f
+            val uz = if (pLight.useBasis3D) pLight.displayUpZ else 0f
             litShader.setVec3(
                 "uHeadlightPos",
-                pLight.x + fx * 1.9f + ux * 0.85f,
-                pLight.y + fy * 1.9f + uy * 0.85f,
-                pLight.z + fz * 1.9f + uz * 0.85f
+                pLight.displayX + fx * 1.9f + ux * 0.85f,
+                pLight.displayY + fy * 1.9f + uy * 0.85f,
+                pLight.displayZ + fz * 1.9f + uz * 0.85f
             )
             litShader.setVec3("uHeadlightDir", fx, fy, fz)
             litShader.setFloat("uHeadlightStrength", env.headlightStrength)

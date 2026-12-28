@@ -931,8 +931,121 @@ data class RacerState(
     var aiCommittedPassSide: Int = 0,
     var aiPassCommitTimer: Float = 0f,
     var terrainSlowLoss: Float = 0f,
-    val bagScreenSlots: Array<BagSlotScreenAnchor> = Array(3) { BagSlotScreenAnchor() }
-)
+    val bagScreenSlots: Array<BagSlotScreenAnchor> = Array(3) { BagSlotScreenAnchor() },
+    // Fixed-timestep & network render-interpolation pose (never alters physics coordinates)
+    var hasPrevPose: Boolean = false,
+    var prevX: Float = 0f,
+    var prevY: Float = 0f,
+    var prevZ: Float = 0f,
+    var prevHeading: Float = 0f,
+    var prevAirHeight: Float = 0f,
+    var prevHopY: Float = 0f,
+    var prevBumpPitchX: Float = 0f,
+    var prevBumpTiltZ: Float = 0f,
+    var prevSteerAngle: Float = 0f,
+    var prevWheelSpin: Float = 0f,
+    var prevFwdX: Float = 0f,
+    var prevFwdY: Float = 0f,
+    var prevFwdZ: Float = 1f,
+    var prevUpX: Float = 0f,
+    var prevUpY: Float = 1f,
+    var prevUpZ: Float = 0f,
+    var hasRenderPose: Boolean = false,
+    var renderX: Float = 0f,
+    var renderY: Float = 0f,
+    var renderZ: Float = 0f,
+    var renderHeading: Float = 0f,
+    var renderAirHeight: Float = 0f,
+    var renderHopY: Float = 0f,
+    var renderBumpPitchX: Float = 0f,
+    var renderBumpTiltZ: Float = 0f,
+    var renderSteerAngle: Float = 0f,
+    var renderWheelSpin: Float = 0f,
+    var renderFwdX: Float = 0f,
+    var renderFwdY: Float = 0f,
+    var renderFwdZ: Float = 1f,
+    var renderUpX: Float = 0f,
+    var renderUpY: Float = 1f,
+    var renderUpZ: Float = 0f
+) {
+    val displayX: Float get() = if (hasRenderPose) renderX else x
+    val displayY: Float get() = if (hasRenderPose) renderY else y
+    val displayZ: Float get() = if (hasRenderPose) renderZ else z
+    val displayHeading: Float get() = if (hasRenderPose) renderHeading else heading
+    val displayAirHeight: Float get() = if (hasRenderPose) renderAirHeight else airHeight
+    val displayHopY: Float get() = if (hasRenderPose) renderHopY else hopY
+    val displayBumpPitchX: Float get() = if (hasRenderPose) renderBumpPitchX else bumpPitchX
+    val displayBumpTiltZ: Float get() = if (hasRenderPose) renderBumpTiltZ else bumpTiltZ
+    val displaySteerAngle: Float get() = if (hasRenderPose) renderSteerAngle else steerAngle
+    val displayWheelSpin: Float get() = if (hasRenderPose) renderWheelSpin else wheelSpin
+    val displayFwdX: Float get() = if (hasRenderPose) renderFwdX else fwdX
+    val displayFwdY: Float get() = if (hasRenderPose) renderFwdY else fwdY
+    val displayFwdZ: Float get() = if (hasRenderPose) renderFwdZ else fwdZ
+    val displayUpX: Float get() = if (hasRenderPose) renderUpX else upX
+    val displayUpY: Float get() = if (hasRenderPose) renderUpY else upY
+    val displayUpZ: Float get() = if (hasRenderPose) renderUpZ else upZ
+
+    fun snapshotPrevPose() {
+        prevX = x; prevY = y; prevZ = z
+        prevHeading = heading
+        prevAirHeight = airHeight; prevHopY = hopY
+        prevBumpPitchX = bumpPitchX; prevBumpTiltZ = bumpTiltZ
+        prevSteerAngle = steerAngle; prevWheelSpin = wheelSpin
+        prevFwdX = fwdX; prevFwdY = fwdY; prevFwdZ = fwdZ
+        prevUpX = upX; prevUpY = upY; prevUpZ = upZ
+        hasPrevPose = true
+    }
+
+    fun snapRenderPose() {
+        snapshotPrevPose()
+        renderX = x; renderY = y; renderZ = z
+        renderHeading = heading
+        renderAirHeight = airHeight; renderHopY = hopY
+        renderBumpPitchX = bumpPitchX; renderBumpTiltZ = bumpTiltZ
+        renderSteerAngle = steerAngle; renderWheelSpin = wheelSpin
+        renderFwdX = fwdX; renderFwdY = fwdY; renderFwdZ = fwdZ
+        renderUpX = upX; renderUpY = upY; renderUpZ = upZ
+        hasRenderPose = true
+    }
+
+    fun interpolateRenderPose(alpha: Float) {
+        if (!hasPrevPose) {
+            snapRenderPose()
+            return
+        }
+        val dx = x - prevX
+        val dz = z - prevZ
+        // On spawn / respawn / huge jump, snap cleanly instead of streaking across the map
+        if (dx * dx + dz * dz > 18f * 18f) {
+            snapRenderPose()
+            return
+        }
+        val t = alpha.coerceIn(0f, 1f)
+        renderX = prevX + dx * t
+        renderY = prevY + (y - prevY) * t
+        renderZ = prevZ + dz * t
+        var dh = (heading - prevHeading) % (2f * kotlin.math.PI.toFloat())
+        if (dh > kotlin.math.PI.toFloat()) dh -= 2f * kotlin.math.PI.toFloat()
+        if (dh < -kotlin.math.PI.toFloat()) dh += 2f * kotlin.math.PI.toFloat()
+        renderHeading = prevHeading + dh * t
+        renderAirHeight = prevAirHeight + (airHeight - prevAirHeight) * t
+        renderHopY = prevHopY + (hopY - prevHopY) * t
+        renderBumpPitchX = prevBumpPitchX + (bumpPitchX - prevBumpPitchX) * t
+        renderBumpTiltZ = prevBumpTiltZ + (bumpTiltZ - prevBumpTiltZ) * t
+        renderSteerAngle = prevSteerAngle + (steerAngle - prevSteerAngle) * t
+        var dw = (wheelSpin - prevWheelSpin) % (2f * kotlin.math.PI.toFloat())
+        if (dw > kotlin.math.PI.toFloat()) dw -= 2f * kotlin.math.PI.toFloat()
+        if (dw < -kotlin.math.PI.toFloat()) dw += 2f * kotlin.math.PI.toFloat()
+        renderWheelSpin = prevWheelSpin + dw * t
+        renderFwdX = prevFwdX + (fwdX - prevFwdX) * t
+        renderFwdY = prevFwdY + (fwdY - prevFwdY) * t
+        renderFwdZ = prevFwdZ + (fwdZ - prevFwdZ) * t
+        renderUpX = prevUpX + (upX - prevUpX) * t
+        renderUpY = prevUpY + (upY - prevUpY) * t
+        renderUpZ = prevUpZ + (upZ - prevUpZ) * t
+        hasRenderPose = true
+    }
+}
 
 data class PowerUpPickup(
     val id: Int,
