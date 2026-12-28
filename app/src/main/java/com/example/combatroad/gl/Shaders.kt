@@ -624,6 +624,7 @@ in vec2 vUv;
 uniform sampler2D uTexture;
 uniform vec2 uTexelSize;
 uniform int uUseFxaa;
+uniform float uSpeedBlur;
 
 out vec4 fragColor;
 
@@ -631,10 +632,26 @@ float lumaOf(vec3 c) {
     return dot(c, vec3(0.299, 0.587, 0.114));
 }
 
+vec3 applyPeripheralSpeedBlur(vec3 baseCol) {
+    if (uSpeedBlur <= 0.01) return baseCol;
+    vec2 center = vec2(0.5, 0.52);
+    vec2 toEdge = vUv - center;
+    float dist = length(toEdge * vec2(1.0, 0.85));
+    float mask = smoothstep(0.18, 0.62, dist) * uSpeedBlur;
+    if (mask <= 0.005) return baseCol;
+    vec2 dir = toEdge * (0.028 * mask);
+    vec3 acc = baseCol * 0.40;
+    acc += texture(uTexture, clamp(vUv - dir * 0.35, 0.002, 0.998)).rgb * 0.24;
+    acc += texture(uTexture, clamp(vUv - dir * 0.72, 0.002, 0.998)).rgb * 0.18;
+    acc += texture(uTexture, clamp(vUv - dir * 1.10, 0.002, 0.998)).rgb * 0.11;
+    acc += texture(uTexture, clamp(vUv - dir * 1.50, 0.002, 0.998)).rgb * 0.07;
+    return acc;
+}
+
 void main() {
     vec3 rgbM = texture(uTexture, vUv).rgb;
     if (uUseFxaa == 0) {
-        fragColor = vec4(rgbM, 1.0);
+        fragColor = vec4(applyPeripheralSpeedBlur(rgbM), 1.0);
         return;
     }
 
@@ -658,7 +675,7 @@ void main() {
 
     // Skip smooth flat areas for crisp detail and speed
     if (lumaRange < max(0.0312, lumaMax * 0.125)) {
-        fragColor = vec4(rgbM, 1.0);
+        fragColor = vec4(applyPeripheralSpeedBlur(rgbM), 1.0);
         return;
     }
 
@@ -681,7 +698,7 @@ void main() {
 
     float lumaB = lumaOf(rgbB);
     vec3 outRgb = (lumaB < lumaMin || lumaB > lumaMax) ? rgbA : rgbB;
-    fragColor = vec4(outRgb, 1.0);
+    fragColor = vec4(applyPeripheralSpeedBlur(outRgb), 1.0);
 }
 """
 }

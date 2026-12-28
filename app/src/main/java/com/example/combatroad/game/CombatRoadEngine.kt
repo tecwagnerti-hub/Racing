@@ -4859,14 +4859,16 @@ class CombatRoadEngine(
         val camFwdZ = -baseFwdX * sinY + baseFwdZ * cosY
         val camUpX = smooth.upX; val camUpY = smooth.upY; val camUpZ = smooth.upZ
 
-        val boostFov = if (target.boostTimer > 0f) 11.0f else 0f
+        // Quadratic speed warp creates unmistakable separation between 100, 200, 300, and 400 km/h
+        val speedWarp = (spdNorm * spdNorm).coerceIn(0f, 1.65f)
+        val boostFov = if (target.boostTimer > 0f) 11.5f else 0f
         val loopFov = if (target.useBasis3D) 4.5f else 0f
         val targetFov = (when (mode) {
-            CameraMode.BLUR_CLOSE -> 59f + spdNorm * 11.5f + boostFov + loopFov
-            CameraMode.BLUR_FAR -> 63f + spdNorm * 11.5f + boostFov + loopFov
-            CameraMode.BUMPER -> 72f + spdNorm * 10f + boostFov + loopFov * 0.5f
-        }).coerceIn(55f, 96f)
-        val fovStiffness = if (target.boostTimer > 0f) 5.5f else 4.2f
+            CameraMode.BLUR_CLOSE -> 58f + spdNorm * 9.0f + speedWarp * 14.0f + boostFov + loopFov
+            CameraMode.BLUR_FAR -> 62f + spdNorm * 9.0f + speedWarp * 13.5f + boostFov + loopFov
+            CameraMode.BUMPER -> 70f + spdNorm * 10.0f + speedWarp * 14.0f + boostFov + loopFov * 0.5f
+        }).coerceIn(55f, 108f)
+        val fovStiffness = if (target.boostTimer > 0f) 6.2f else 4.6f
         smooth.currentFov += (targetFov - smooth.currentFov) * (1f - exp(-fovStiffness * safeDt))
 
         // Always anchor camera boom origin to the player's INTERPOLATED 3D pose (zero Z-axis jitter!)
@@ -4895,31 +4897,32 @@ class CombatRoadEngine(
             lookZ = target.displayZ
             activeUpX = 0f; activeUpY = 1f; activeUpZ = 0f
         } else if (mode == CameraMode.BUMPER && !orbiting) {
-            desiredX = carX + camFwdX * 1.15f + camUpX * 1.48f
-            desiredY = carY + camFwdY * 1.15f + camUpY * 1.48f
-            desiredZ = carZ + camFwdZ * 1.15f + camUpZ * 1.48f
-            lookX = carX + camFwdX * 28f + camUpX * 1.15f
-            lookY = carY + camFwdY * 28f + camUpY * 1.15f
-            lookZ = carZ + camFwdZ * 28f + camUpZ * 1.15f
+            desiredX = carX + camFwdX * 1.15f + camUpX * 1.38f
+            desiredY = carY + camFwdY * 1.15f + camUpY * 1.38f
+            desiredZ = carZ + camFwdZ * 1.15f + camUpZ * 1.38f
+            lookX = carX + camFwdX * (28f + spdNorm * 8f) + camUpX * 1.08f
+            lookY = carY + camFwdY * (28f + spdNorm * 8f) + camUpY * 1.08f
+            lookZ = carZ + camFwdZ * (28f + spdNorm * 8f) + camUpZ * 1.08f
         } else {
             // Smooth longitudinal G so the car genuinely lunges forward on accel/nitro
             // and tucks gently back on braking (pure scalar boom length -> ZERO Z jitter!)
             val clampedLongG = target.longitudinalG.coerceIn(-1.4f, 1.8f)
             smooth.smoothLongG += (clampedLongG - smooth.smoothLongG) * (1f - exp(-3.4f * safeDt))
             val accelPullBack = if (lookingBack || orbiting) 0f else {
-                (smooth.smoothLongG * 0.56f).coerceIn(-0.48f, 0.95f)
+                (smooth.smoothLongG * 0.62f).coerceIn(-0.48f, 1.05f)
             }
-            val boostPullBack = if (target.boostTimer > 0f && !lookingBack && !orbiting) 1.25f else 0f
+            val boostPullBack = if (target.boostTimer > 0f && !lookingBack && !orbiting) 1.35f else 0f
             val baseBackDist = (if (mode == CameraMode.BLUR_CLOSE) 5.65f else 7.10f) +
                 spdNorm * (if (mode == CameraMode.BLUR_CLOSE) 0.72f else 0.92f) +
                 accelPullBack + boostPullBack
-            // Slightly drop camera height at top speed so the car feels sleeker, lower & faster
-            val baseHeight = (if (mode == CameraMode.BLUR_CLOSE) 2.52f else 3.12f) -
-                spdNorm * 0.14f + orbitPitch * 3.0f
+            // Crouch closer to the asphalt at high speed so lane stripes & curbs whip fiercely past the lens
+            val speedCrouch = (speedWarp * 0.42f).coerceAtMost(0.58f)
+            val baseHeight = (if (mode == CameraMode.BLUR_CLOSE) 2.48f else 3.04f) -
+                speedCrouch + orbitPitch * 3.0f
             val targetBackDist = if (target.useBasis3D) baseBackDist * 1.08f else baseBackDist
             val targetHeight = if (target.useBasis3D) baseHeight * 0.96f else baseHeight
-            val targetLookAhead = if (orbiting) 0f else if (target.useBasis3D) 11.5f else 13.8f
-            val lookUpLift = if (target.useBasis3D) 1.48f else 0.68f
+            val targetLookAhead = if (orbiting) 0f else if (target.useBasis3D) 11.5f else (13.8f + spdNorm * 4.2f)
+            val lookUpLift = if (target.useBasis3D) 1.48f else (0.68f - speedCrouch * 0.25f)
 
             // Subtle natural arcade camera roll/bank into turns & drifts for effortless 3D sensation
             val targetBank = if (target.useBasis3D || lookingBack || orbiting) {
@@ -5012,9 +5015,15 @@ class CombatRoadEngine(
         smooth.shake = max(0f, smooth.shake - safeDt * 1.9f)
         val impactSx = (Random.nextFloat() - 0.5f) * smooth.shake * 0.62f
         val impactSy = (Random.nextFloat() - 0.5f) * smooth.shake * 0.50f
-        val boostVib = if (target.boostTimer > 0f && phase == GamePhase.PLAYING) 0.012f else 0f
-        val sx = impactSx + boostVib * sin(raceTime * 34f)
-        val sy = impactSy + smooth.camDip + boostVib * cos(raceTime * 27f)
+        // Organic asphalt speed rumble starting above ~145 km/h so 200 vs 300 vs 400 km/h feel raw & distinct
+        val highSpeedFrac = ((target.speed - 42f) / 76f).coerceIn(0f, 1.35f)
+        val roadRumble = if (phase == GamePhase.PLAYING && target.airHeight < 0.2f) {
+            (highSpeedFrac * highSpeedFrac) * 0.026f + (if (target.onCurb) 0.014f else 0f)
+        } else 0f
+        val boostVib = if (target.boostTimer > 0f && phase == GamePhase.PLAYING) 0.024f else 0f
+        val totalVib = roadRumble + boostVib
+        val sx = impactSx + totalVib * (sin(raceTime * 38f) * 0.65f + sin(raceTime * 71f) * 0.35f)
+        val sy = impactSy + smooth.camDip + totalVib * (cos(raceTime * 31f) * 0.70f + sin(raceTime * 59f) * 0.30f)
 
         val cam = buildCameraTransform(
             smooth.posX + sx, smooth.posY + sy, smooth.posZ,

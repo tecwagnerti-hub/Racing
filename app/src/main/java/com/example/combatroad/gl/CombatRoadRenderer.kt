@@ -421,7 +421,13 @@ class CombatRoadRenderer(
             val st = sceneTarget
             if (st != null) {
                 st.resolveIfNeeded()
-                presentSceneTexture(st.resolveColorTexId, st.width, st.height, useFxaa = aa.usesFxaa)
+                val speedBlur = if (!engine.showcaseMode && engine.phase == GamePhase.PLAYING && p0 != null && engine.raceMode != RaceMode.SPLIT) {
+                    val baseFrac = ((p0.speed - 42f) / 76f).coerceIn(0f, 1.15f)
+                    val curved = (baseFrac * baseFrac) * 0.72f
+                    val boostAdd = if (p0.boostTimer > 0f) 0.38f else 0f
+                    (curved + boostAdd).coerceIn(0f, 1.0f)
+                } else 0f
+                presentSceneTexture(st.resolveColorTexId, st.width, st.height, useFxaa = aa.usesFxaa, speedBlur = speedBlur)
             }
         }
 
@@ -431,7 +437,7 @@ class CombatRoadRenderer(
         }
     }
 
-    private fun presentSceneTexture(texId: Int, srcW: Int, srcH: Int, useFxaa: Boolean) {
+    private fun presentSceneTexture(texId: Int, srcW: Int, srcH: Int, useFxaa: Boolean, speedBlur: Float = 0f) {
         val shader = presentShader ?: return
         val qMesh = screenQuad ?: ScreenQuad().also { screenQuad = it }
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
@@ -446,6 +452,7 @@ class CombatRoadRenderer(
         shader.setInt("uTexture", 0)
         shader.setVec2("uTexelSize", 1f / srcW.coerceAtLeast(1), 1f / srcH.coerceAtLeast(1))
         shader.setInt("uUseFxaa", if (useFxaa) 1 else 0)
+        shader.setFloat("uSpeedBlur", speedBlur)
         qMesh.draw()
         GLES30.glEnable(GLES30.GL_CULL_FACE)
         GLES30.glEnable(GLES30.GL_DEPTH_TEST)

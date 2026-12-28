@@ -101,7 +101,8 @@ fun RacingHudOverlay(
         // 0. Blur-style peripheral speed lines, Nitro green/cyan warp glow & low-armor edge pulse
         if (hud.phase == GamePhase.PLAYING) {
             val hpRatio = if (hud.maxHp > 0f) (hud.hp / hud.maxHp).coerceIn(0f, 1f) else 1f
-            val speedFactor = ((hud.speedKmh - 195f) / 140f).coerceIn(0f, 1f)
+            val rawSpeedNorm = ((hud.speedKmh - 145f) / 255f).coerceIn(0f, 1.15f)
+            val speedFactor = (rawSpeedNorm * 0.35f + rawSpeedNorm * rawSpeedNorm * 0.65f).coerceIn(0f, 1f)
             val showSpeedFx = hud.boostActive || speedFactor > 0.02f
             val showLowHp = hpRatio < 0.34f && !hud.wrecked
             if (showSpeedFx || showLowHp) {
@@ -1123,9 +1124,13 @@ private fun BlurSpeedAndDamageVfx(
         val diag = hypot(w, h) * 0.55f
 
         if (boostActive || speedFactor > 0.02f) {
-            val intensity = if (boostActive) 1.0f else speedFactor * 0.72f
-            val edgeAlpha = if (boostActive) 0.24f else speedFactor * 0.12f
-            val edgeColor = if (boostActive) Color(0xFF18F268) else Color(0xFF66E4FF)
+            val intensity = if (boostActive) 1.0f else speedFactor * 0.90f
+            val edgeAlpha = if (boostActive) 0.28f else speedFactor * 0.16f
+            val edgeColor = when {
+                boostActive -> Color(0xFF18F268)
+                speedFactor > 0.72f -> Color(0xFFFFB547)
+                else -> Color(0xFF66E4FF)
+            }
 
             drawRect(
                 brush = Brush.radialGradient(
@@ -1135,22 +1140,23 @@ private fun BlurSpeedAndDamageVfx(
                 )
             )
 
-            val streakCount = if (boostActive) 22 else 14
+            val streakCount = if (boostActive) 34 else (12 + (speedFactor * 16f).toInt())
+            val cycleSpeed = if (boostActive) 8.4f else (3.6f + speedFactor * 4.4f)
             val baseColor = if (boostActive) Color(0xFF7CFFB2) else Color.White
             for (i in 0 until streakCount) {
                 val seed = (i * 1.6180339f)
-                val angle = (i.toFloat() / streakCount) * (2f * PI.toFloat()) + sin(phaseTime * 9f + seed) * 0.06f
-                val pulse = ((phaseTime * (if (boostActive) 6.5f else 4.2f) + seed * 3.1f) % 1f)
-                val innerR = diag * (0.52f + pulse * 0.20f)
-                val outerR = innerR + diag * (0.14f + (if (boostActive) 0.16f else 0.10f) * intensity)
-                val alpha = (1f - pulse) * intensity * (if (boostActive) 0.46f else 0.26f)
+                val angle = (i.toFloat() / streakCount) * (2f * PI.toFloat()) + sin(phaseTime * 11f + seed) * 0.05f
+                val pulse = ((phaseTime * cycleSpeed + seed * 3.1f) % 1f)
+                val innerR = diag * (0.48f + pulse * 0.22f)
+                val outerR = innerR + diag * (0.14f + (if (boostActive) 0.22f else 0.18f) * intensity)
+                val alpha = (1f - pulse) * intensity * (if (boostActive) 0.56f else (0.16f + speedFactor * 0.34f))
                 val dx = cos(angle)
                 val dy = sin(angle)
                 drawLine(
                     color = baseColor.copy(alpha = alpha),
                     start = Offset(cx + dx * innerR, cy + dy * innerR),
                     end = Offset(cx + dx * outerR, cy + dy * outerR),
-                    strokeWidth = if (boostActive) 3.2f else 2.1f,
+                    strokeWidth = if (boostActive) 3.4f else (1.8f + speedFactor * 1.6f),
                     cap = StrokeCap.Round
                 )
             }
