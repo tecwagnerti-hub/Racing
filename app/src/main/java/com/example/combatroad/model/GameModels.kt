@@ -892,6 +892,8 @@ data class RacerState(
     var bumpPitchX: Float = 0f,
     var bumpPitchVel: Float = 0f,
     var bumpCooldown: Float = 0f,
+    var suspDip: Float = 0f,
+    var suspDipVel: Float = 0f,
     var hp: Float = 100f,
     var maxHp: Float = 100f,
     var ghostHp: Float = 100f,
@@ -945,6 +947,7 @@ data class RacerState(
     var prevHopY: Float = 0f,
     var prevBumpPitchX: Float = 0f,
     var prevBumpTiltZ: Float = 0f,
+    var prevSuspDip: Float = 0f,
     var prevSteerAngle: Float = 0f,
     var prevWheelSpin: Float = 0f,
     var prevFwdX: Float = 0f,
@@ -962,6 +965,7 @@ data class RacerState(
     var renderHopY: Float = 0f,
     var renderBumpPitchX: Float = 0f,
     var renderBumpTiltZ: Float = 0f,
+    var renderSuspDip: Float = 0f,
     var renderSteerAngle: Float = 0f,
     var renderWheelSpin: Float = 0f,
     var renderFwdX: Float = 0f,
@@ -979,6 +983,7 @@ data class RacerState(
     val displayHopY: Float get() = if (hasRenderPose) renderHopY else hopY
     val displayBumpPitchX: Float get() = if (hasRenderPose) renderBumpPitchX else bumpPitchX
     val displayBumpTiltZ: Float get() = if (hasRenderPose) renderBumpTiltZ else bumpTiltZ
+    val displaySuspDip: Float get() = if (hasRenderPose) renderSuspDip else suspDip
     val displaySteerAngle: Float get() = if (hasRenderPose) renderSteerAngle else steerAngle
     val displayWheelSpin: Float get() = if (hasRenderPose) renderWheelSpin else wheelSpin
     val displayFwdX: Float get() = if (hasRenderPose) renderFwdX else fwdX
@@ -993,6 +998,7 @@ data class RacerState(
         prevHeading = heading
         prevAirHeight = airHeight; prevHopY = hopY
         prevBumpPitchX = bumpPitchX; prevBumpTiltZ = bumpTiltZ
+        prevSuspDip = suspDip
         prevSteerAngle = steerAngle; prevWheelSpin = wheelSpin
         prevFwdX = fwdX; prevFwdY = fwdY; prevFwdZ = fwdZ
         prevUpX = upX; prevUpY = upY; prevUpZ = upZ
@@ -1005,6 +1011,7 @@ data class RacerState(
         renderHeading = heading
         renderAirHeight = airHeight; renderHopY = hopY
         renderBumpPitchX = bumpPitchX; renderBumpTiltZ = bumpTiltZ
+        renderSuspDip = suspDip
         renderSteerAngle = steerAngle; renderWheelSpin = wheelSpin
         renderFwdX = fwdX; renderFwdY = fwdY; renderFwdZ = fwdZ
         renderUpX = upX; renderUpY = upY; renderUpZ = upZ
@@ -1035,6 +1042,7 @@ data class RacerState(
         renderHopY = prevHopY + (hopY - prevHopY) * t
         renderBumpPitchX = prevBumpPitchX + (bumpPitchX - prevBumpPitchX) * t
         renderBumpTiltZ = prevBumpTiltZ + (bumpTiltZ - prevBumpTiltZ) * t
+        renderSuspDip = prevSuspDip + (suspDip - prevSuspDip) * t
         renderSteerAngle = prevSteerAngle + (steerAngle - prevSteerAngle) * t
         var dw = (wheelSpin - prevWheelSpin) % (2f * kotlin.math.PI.toFloat())
         if (dw > kotlin.math.PI.toFloat()) dw -= 2f * kotlin.math.PI.toFloat()

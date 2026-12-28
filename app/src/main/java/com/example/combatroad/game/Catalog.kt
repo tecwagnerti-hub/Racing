@@ -185,7 +185,7 @@ object Catalog {
             hex("#DC2626"), hex("#090D16"), hex("#FACC15"), gearCount = 5, stats = CarStats(82, 84, 83, 58), codename = "O Ícone"),
         CarSpec("outrun-spider-86", "Ferrari Testarossa Spider '86", CarCategoryId.B, "Flat-12 Out Run", CarBodyStyle.TESTAROSSA_SPIDER,
             "A Lenda 86",
-            hex("#DC1428"), hex("#141822"), hex("#FACC15"), gearCount = 5, stats = CarStats(84, 85, 86, 62), codename = "A Lenda 86"),
+            hex("#DC1428"), hex("#141822"), hex("#FACC15"), gearCount = 5, stats = CarStats(79, 80, 81, 64), codename = "A Lenda 86"),
 
         // Classe A
         CarSpec("ford-gt", "Ford GT", CarCategoryId.A, "Le Mans", CarBodyStyle.FORDGT,
@@ -603,7 +603,7 @@ object Catalog {
         PowerUpType.SHUNT to PowerUpMeta(PowerUpType.SHUNT, "Descarga", "Persegue à Frente / Reta Atrás", hex("#FF3B5C"), hex("#FDA4AF"), canFireBackward = true, canFireForward = true),
         PowerUpType.BARGE to PowerUpMeta(PowerUpType.BARGE, "Shellshock", "Onda de Calor & Empurrão", hex("#B366FF"), hex("#E9D5FF"), canFireBackward = false, canFireForward = false),
         PowerUpType.SHIELD to PowerUpMeta(PowerUpType.SHIELD, "Escudo", "Defesa Hexagonal", hex("#E8F4FF"), hex("#FFFFFF"), canFireBackward = false, canFireForward = false),
-        PowerUpType.BOLT to PowerUpMeta(PowerUpType.BOLT, "Bolt", "3 Tiros Retos (Frente/Trás)", hex("#C084FC"), hex("#F3E8FF"), canFireBackward = true, canFireForward = true),
+        PowerUpType.BOLT to PowerUpMeta(PowerUpType.BOLT, "Bolt", "3 Tiros Teleguiados (150m)", hex("#C084FC"), hex("#F3E8FF"), canFireBackward = true, canFireForward = true),
         PowerUpType.MINE to PowerUpMeta(PowerUpType.MINE, "Mina", "Atrás / Tiro 100m à Frente (2 Voltas)", hex("#FF8C2B"), hex("#FED7AA"), canFireBackward = true, canFireForward = true, defaultBackward = true),
         PowerUpType.REPAIR to PowerUpMeta(PowerUpType.REPAIR, "Reparo", "+55 Blindagem", hex("#FFE629"), hex("#FEF9C3"), canFireBackward = false, canFireForward = false),
         PowerUpType.SNOWBALL to PowerUpMeta(PowerUpType.SNOWBALL, "Bolas de Neve", "3–6 Gigantes a 150m do 1º (7s)", hex("#5CE1FF"), hex("#E0F2FE"), canFireBackward = false, canFireForward = true)

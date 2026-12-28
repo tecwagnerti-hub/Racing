@@ -78,6 +78,8 @@ data class ViewportCameraSmooth(
     var smoothLookRelY: Float = 0.56f,
     var smoothLookRelZ: Float = 15.0f,
     var shake: Float = 0f,
+    var camDip: Float = 0f,
+    var camDipVel: Float = 0f,
     var smoothBank: Float = 0f,
     var smoothLongG: Float = 0f,
     var currentFov: Float = 62f,
@@ -2152,11 +2154,18 @@ class CombatRoadEngine(
             }
             PowerUpType.BOLT -> {
                 val dir = if (fireBackward) -1f else 1f
+                val lockedTarget = VehiclePhysics.selectShuntTarget(
+                    racer, racers, builtTrack,
+                    backward = fireBackward,
+                    maxRange = 150f,
+                    maxSightDist = 150f
+                )
                 projectiles.add(
                     ProjectileState(
                         id = nextProjectileId++,
                         kind = ProjectileKind.BOLT,
                         ownerId = racer.id,
+                        targetId = lockedTarget?.id,
                         backward = fireBackward,
                         x = racer.x + fx * dir * 2.8f,
                         y = racer.y + 1.0f,
@@ -2164,11 +2173,11 @@ class CombatRoadEngine(
                         dirX = fx * dir, dirZ = fz * dir,
                         trackIndex = racer.trackIndex,
                         heading = racer.heading + (if (fireBackward) PI.toFloat() else 0f),
-                        speed = max(145f, racer.speed + 85f),
-                        targetSpeed = 165f,
-                        life = 1.65f,
-                        maxLife = 1.65f,
-                        radius = 1.65f
+                        speed = max(175f, racer.speed + 105f),
+                        targetSpeed = 175f,
+                        life = 2.0f,
+                        maxLife = 2.0f,
+                        radius = 1.75f
                     )
                 )
             }
@@ -2872,8 +2881,13 @@ class CombatRoadEngine(
                     } else {
                         clientPrevDriftTime = 0f
                     }
-                    if (clientPrevAirHeight > 0.40f && localR.airHeight <= 0.08f) {
-                        val landInt = (clientPrevAirHeight / 2.2f).coerceIn(0.45f, 1.15f)
+                    if (clientPrevAirHeight > 0.28f && localR.airHeight <= 0.08f) {
+                        val landInt = (clientPrevAirHeight / 1.9f).coerceIn(0.45f, 1.25f)
+                        localR.suspDipVel = -(2.4f + landInt * 3.8f)
+                        localR.bumpPitchVel += (2.4f + landInt * 4.2f)
+                        localR.bumpRollVel += (Random.nextFloat() - 0.5f) * 2.2f * landInt
+                        camSmooth.getOrNull(0)?.let { it.camDipVel -= (2.8f + landInt * 4.6f) }
+                        triggerCameraShake(0, 0.26f + landInt * 0.34f)
                         audio.playLandingThump(landInt)
                         haptics?.onLanding(landInt)
                     }
@@ -3252,7 +3266,8 @@ class CombatRoadEngine(
                     r.speed *= boost
                 }
             }
-            // Broken wooden bridge launch & clean airtime arc over the figure-8 crossing
+            // Broken wooden bridge launch & clean ballistic airtime arc over the figure-8 crossing
+            var landedImpactStrength = 0f
             if (currentTrackSpec.jumpZones.isNotEmpty() && r.wreckTimer <= 0f && r.rolloverTimer <= 0f && !r.inLoop && !r.loopFalling) {
                 val crossedLaunchLip = currentTrackSpec.jumpZones.any { jz ->
                     val hitStart = prevProgress < jz.start && r.progress >= jz.start && (r.progress - prevProgress) < 0.20f
@@ -3268,15 +3283,36 @@ class CombatRoadEngine(
                     }
                 }
                 if (r.airHeight > 0f) {
+                    val prevVerticalVel = r.verticalVel
                     r.verticalVel -= 20.5f * dt
                     r.airHeight += r.verticalVel * dt
                     if (r.airHeight <= 0f) {
                         r.airHeight = 0f
                         r.verticalVel = 0f
-                        if (r.isPlayer && r.playerIndex == 0) {
-                            triggerCameraShake(0, 0.14f)
+                        val impactVy = max(abs(prevVerticalVel), prevAirHeight * 6.5f)
+                        val landStrength = (impactVy / 16f).coerceIn(0.32f, 1.25f)
+                        landedImpactStrength = landStrength
+                        // Heavy chassis compression, nose-dive kick, subtle roll wobble, and slight landing scrub
+                        r.suspDipVel = -(2.4f + landStrength * 3.8f)
+                        r.bumpPitchVel += (2.4f + landStrength * 4.2f)
+                        r.bumpRollVel += (Random.nextFloat() - 0.5f) * 2.2f * landStrength
+                        val scrub = 1f - 0.03f * landStrength.coerceAtMost(1f)
+                        r.vx *= scrub; r.vz *= scrub; r.speed *= scrub
+                        // Spawn chunky tire-area dust clouds & metal sparks on hard touchdowns
+                        val fxL = sin(r.heading); val fzL = cos(r.heading)
+                        val rxL = cos(r.heading); val rzL = -sin(r.heading)
+                        val dustCount = (8 + (landStrength * 6f).toInt()).coerceIn(8, 16)
+                        spawnBurstParticles(r.x + fxL * 1.1f + rxL * 0.85f, r.y + 0.16f, r.z + fzL * 1.1f + rzL * 0.85f, dustCount / 2, 0.72f, 0.54f, 0.36f)
+                        spawnBurstParticles(r.x + fxL * 1.1f - rxL * 0.85f, r.y + 0.16f, r.z + fzL * 1.1f - rzL * 0.85f, dustCount / 2, 0.72f, 0.54f, 0.36f)
+                        spawnBurstParticles(r.x - fxL * 1.1f + rxL * 0.85f, r.y + 0.18f, r.z - fzL * 1.1f + rzL * 0.85f, dustCount / 2, 0.68f, 0.48f, 0.30f)
+                        spawnBurstParticles(r.x - fxL * 1.1f - rxL * 0.85f, r.y + 0.18f, r.z - fzL * 1.1f - rzL * 0.85f, dustCount / 2, 0.68f, 0.48f, 0.30f)
+                        if (landStrength > 0.65f) {
+                            spawnBurstParticles(r.x, r.y + 0.20f, r.z, 8, 1.0f, 0.76f, 0.26f)
                         }
-                        spawnBurstParticles(r.x, r.y + 0.18f, r.z, 10, 0.72f, 0.50f, 0.30f)
+                        if (r.isPlayer && r.playerIndex in camSmooth.indices) {
+                            camSmooth[r.playerIndex].camDipVel -= (2.8f + landStrength * 4.6f)
+                            triggerCameraShake(r.playerIndex, 0.26f + landStrength * 0.34f)
+                        }
                     }
                 }
             }
@@ -3287,8 +3323,15 @@ class CombatRoadEngine(
                 if (wasDrifting && !r.drifting && prevDriftTime >= 0.55f) {
                     audio.playDriftRelease(prevDriftTime)
                 }
-                if (prevAirHeight > 0.38f && r.airHeight <= 0.05f) {
-                    val landInt = (prevAirHeight / 2.2f).coerceIn(0.45f, 1.15f)
+                if (landedImpactStrength > 0f) {
+                    audio.playLandingThump(landedImpactStrength)
+                    haptics?.onLanding(landedImpactStrength)
+                } else if (prevAirHeight > 0.25f && r.airHeight <= 0.05f) {
+                    val landInt = (prevAirHeight / 1.9f).coerceIn(0.35f, 1.25f)
+                    r.suspDipVel = -(2.4f + landInt * 3.8f)
+                    r.bumpPitchVel += (2.4f + landInt * 4.2f)
+                    camSmooth.getOrNull(r.playerIndex)?.let { it.camDipVel -= (2.8f + landInt * 4.6f) }
+                    triggerCameraShake(r.playerIndex, 0.26f + landInt * 0.34f)
                     audio.playLandingThump(landInt)
                     haptics?.onLanding(landInt)
                 }
@@ -3958,7 +4001,8 @@ class CombatRoadEngine(
                     }
                 }
                 ProjectileKind.BOLT -> {
-                    if (VehiclePhysics.stepStraightProjectile(p, builtTrack, dt)) {
+                    val boltTarget = p.targetId?.let { tid -> racers.firstOrNull { it.id == tid && it.wreckTimer <= 0f } }
+                    if (VehiclePhysics.stepHomingBoltProjectile(p, builtTrack, boltTarget, dt)) {
                         p.alive = false
                         spawnBurstParticles(p.x, p.y, p.z, 8, 0.75f, 0.52f, 0.99f)
                         continue
@@ -4930,16 +4974,24 @@ class CombatRoadEngine(
             smooth.lookX = lookX; smooth.lookY = lookY; smooth.lookZ = lookZ
         }
 
+        // Step damped vertical camera plunge spring for heavy jump landing feedback
+        if (abs(smooth.camDip) > 0.001f || abs(smooth.camDipVel) > 0.001f) {
+            val dipAcc = -105f * smooth.camDip - 11f * smooth.camDipVel
+            smooth.camDipVel += dipAcc * safeDt
+            smooth.camDip = (smooth.camDip + smooth.camDipVel * safeDt).coerceIn(-0.48f, 0.14f)
+        } else {
+            smooth.camDip = 0f; smooth.camDipVel = 0f
+        }
         smooth.shake = max(0f, smooth.shake - safeDt * 1.9f)
         val impactSx = (Random.nextFloat() - 0.5f) * smooth.shake * 0.62f
         val impactSy = (Random.nextFloat() - 0.5f) * smooth.shake * 0.50f
         val boostVib = if (target.boostTimer > 0f && phase == GamePhase.PLAYING) 0.012f else 0f
         val sx = impactSx + boostVib * sin(raceTime * 34f)
-        val sy = impactSy + boostVib * cos(raceTime * 27f)
+        val sy = impactSy + smooth.camDip + boostVib * cos(raceTime * 27f)
 
         val cam = buildCameraTransform(
             smooth.posX + sx, smooth.posY + sy, smooth.posZ,
-            smooth.lookX, smooth.lookY, smooth.lookZ,
+            smooth.lookX, smooth.lookY + smooth.camDip * 0.45f, smooth.lookZ,
             smooth.currentFov, aspect, flipped180,
             upX = activeUpX, upY = activeUpY, upZ = activeUpZ
         )
@@ -5016,8 +5068,16 @@ class CombatRoadEngine(
 
     fun getTargetForPlayer(racer: RacerState): RacerState? {
         val activeSlotItem = racer.slots[racer.activeSlot]
-        if (activeSlotItem == PowerUpType.SHUNT || activeSlotItem == PowerUpType.BOLT) {
+        if (activeSlotItem == PowerUpType.SHUNT) {
             return VehiclePhysics.selectShuntTarget(racer, racers, builtTrack, backward = false, maxRange = 180f)
+        }
+        if (activeSlotItem == PowerUpType.BOLT) {
+            return VehiclePhysics.selectShuntTarget(
+                racer, racers, builtTrack,
+                backward = false,
+                maxRange = 150f,
+                maxSightDist = 150f
+            )
         }
         return null
     }

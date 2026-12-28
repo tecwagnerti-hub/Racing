@@ -211,7 +211,7 @@ object VehiclePhysics {
         CarBodyStyle.UNO to 0.84f, CarBodyStyle.BEETLE to 0.75f, CarBodyStyle.MUSCLE to 1.32f,
         CarBodyStyle.PICKUP to 1.38f, CarBodyStyle.SUV to 1.28f, CarBodyStyle.WAGON to 1.24f,
         CarBodyStyle.OFFROAD to 1.28f, CarBodyStyle.GT to 1.15f, CarBodyStyle.RALLY to 1.18f,
-        CarBodyStyle.SPORT to 1.19f, CarBodyStyle.TESTAROSSA_SPIDER to 1.22f, CarBodyStyle.DRIFT to 1.18f, CarBodyStyle.TOURING to 1.16f,
+        CarBodyStyle.SPORT to 1.19f, CarBodyStyle.TESTAROSSA_SPIDER to 1.14f, CarBodyStyle.DRIFT to 1.18f, CarBodyStyle.TOURING to 1.16f,
         CarBodyStyle.HYPER to 1.26f, CarBodyStyle.OPENWHEEL to 1.04f, CarBodyStyle.FUTURE to 2.04f,
         CarBodyStyle.TRACKCAR to 1.2f, CarBodyStyle.WINGCAR to 1.28f, CarBodyStyle.KOMBI to 1.03f,
         CarBodyStyle.GOL99 to 1.02f, CarBodyStyle.GOLGL to 1.04f, CarBodyStyle.CROSSFOX to 0.99f,
@@ -234,7 +234,7 @@ object VehiclePhysics {
         CarBodyStyle.UNO to 0.96f, CarBodyStyle.BEETLE to 0.99f, CarBodyStyle.MUSCLE to 1.03f,
         CarBodyStyle.PICKUP to 1.08f, CarBodyStyle.SUV to 1.06f, CarBodyStyle.WAGON to 1.0f,
         CarBodyStyle.OFFROAD to 1.08f, CarBodyStyle.GT to 0.94f, CarBodyStyle.RALLY to 0.99f,
-        CarBodyStyle.SPORT to 0.92f, CarBodyStyle.TESTAROSSA_SPIDER to 0.90f, CarBodyStyle.DRIFT to 0.96f, CarBodyStyle.TOURING to 0.94f,
+        CarBodyStyle.SPORT to 0.92f, CarBodyStyle.TESTAROSSA_SPIDER to 0.95f, CarBodyStyle.DRIFT to 0.96f, CarBodyStyle.TOURING to 0.94f,
         CarBodyStyle.HYPER to 0.9f, CarBodyStyle.OPENWHEEL to 0.92f, CarBodyStyle.FUTURE to 0.89f,
         CarBodyStyle.TRACKCAR to 0.91f, CarBodyStyle.WINGCAR to 0.86f, CarBodyStyle.KOMBI to 1.03f,
         CarBodyStyle.GOL99 to 0.98f, CarBodyStyle.GOLGL to 1.0f, CarBodyStyle.CROSSFOX to 1.04f,
@@ -266,7 +266,7 @@ object VehiclePhysics {
         CarBodyStyle.GT to StyleHandlingProfile(1.07f, 1.09f, 14.2f, 0.94f, 1.08f, 0.026f, 0.16f),
         CarBodyStyle.RALLY to StyleHandlingProfile(1.15f, 0.80f, 14.0f, 0.70f, 0.24f, 0.034f, 0.11f),
         CarBodyStyle.SPORT to StyleHandlingProfile(1.07f, 1.06f, 14.4f, 0.88f, 1.14f, 0.025f, 0.16f),
-        CarBodyStyle.TESTAROSSA_SPIDER to StyleHandlingProfile(1.10f, 1.07f, 14.8f, 0.89f, 1.16f, 0.025f, 0.16f),
+        CarBodyStyle.TESTAROSSA_SPIDER to StyleHandlingProfile(1.04f, 1.01f, 13.8f, 0.85f, 1.08f, 0.028f, 0.14f),
         CarBodyStyle.DRIFT to StyleHandlingProfile(1.20f, 0.72f, 13.4f, 0.56f, 1.02f, 0.033f, 0.11f),
         CarBodyStyle.TOURING to StyleHandlingProfile(1.11f, 1.14f, 15.8f, 1.02f, 1.06f, 0.024f, 0.22f),
         CarBodyStyle.HYPER to StyleHandlingProfile(1.12f, 1.18f, 16.4f, 1.03f, 1.32f, 0.02f, 0.27f),
@@ -773,6 +773,14 @@ object VehiclePhysics {
             racer.bumpPitchX = (racer.bumpPitchX + racer.bumpPitchVel * dt).coerceIn(-0.24f, 0.28f)
         } else {
             racer.bumpPitchX = 0f; racer.bumpPitchVel = 0f
+        }
+        // Heavy damped suspension vertical compression spring for realistic ramp landings
+        if (abs(racer.suspDip) > 0.001f || abs(racer.suspDipVel) > 0.001f) {
+            val dipAcc = -115f * racer.suspDip - 11.5f * racer.suspDipVel
+            racer.suspDipVel += dipAcc * dt
+            racer.suspDip = (racer.suspDip + racer.suspDipVel * dt).coerceIn(-0.34f, 0.12f)
+        } else {
+            racer.suspDip = 0f; racer.suspDipVel = 0f
         }
 
         // Wrecked state
@@ -1322,6 +1330,7 @@ object VehiclePhysics {
         val reverseSign = if (forwardSpeed >= -0.5f) 1f else -1f
         val driftTurnMult = if (racer.drifting) 1.34f else 1.0f
 
+        val isAirborne = racer.airHeight > 0.12f
         val targetSteerAngle = input.steer * 0.41f
         val steerLerpRate = when {
             steeringOutOfShoulder -> 10.5f
@@ -1329,82 +1338,108 @@ object VehiclePhysics {
             else -> 9.6f
         }
         racer.steerAngle += (targetSteerAngle - racer.steerAngle) * min(1f, steerLerpRate * dt)
-        val steerNorm = (racer.steerAngle / 0.41f).coerceIn(-1f, 1f)
-        val progressiveSteer = steerNorm * 0.62f + sign(steerNorm) * steerNorm * steerNorm * 0.38f
 
-        val looseOversteerBoost = if (isLooseRearCar && forwardSpeed > 16f && abs(steerNorm) > 0.18f) {
-            val looseness = (0.84f - profile.rearSlipBias).coerceIn(0f, 0.34f)
-            val powerLoad = 0.45f + input.throttle * 0.55f
-            1f + looseness * powerLoad * min(1f, (forwardSpeed - 16f) / 34f) * 0.50f
-        } else 1.0f
+        val nfx: Float; val nfz: Float
+        val nrx: Float; val nrz: Float
+        val slipSpeed: Float
+        if (isAirborne) {
+            // True ballistic jump trajectory: NO mid-air steering, NO tire grip turning, NO ground throttle!
+            racer.angularVel *= exp(-5.5f * dt)
+            racer.heading = TrackMath.normalizeAngle(racer.heading + racer.angularVel * dt * 0.25f)
+            nfx = sin(racer.heading); nfz = cos(racer.heading)
+            nrx = cos(racer.heading); nrz = -sin(racer.heading)
+            val airDrag = exp(-0.18f * dt)
+            racer.vx *= airDrag
+            racer.vz *= airDrag
+            forwardSpeed = racer.vx * nfx + racer.vz * nfz
+            lateralSpeed = racer.vx * nrx + racer.vz * nrz
+            slipSpeed = 0f
+            racer.drifting = false
+            racer.longitudinalG *= exp(-6f * dt)
+            racer.lateralG *= exp(-6f * dt)
+            // Realistic airborne pitch attitude: nose rises on launch, dips subtly descending
+            val targetAirPitch = (-racer.verticalVel * 0.012f).coerceIn(-0.16f, 0.18f)
+            racer.bumpPitchX += (targetAirPitch - racer.bumpPitchX) * min(1f, 4.2f * dt)
+            racer.x += racer.vx * dt
+            racer.z += racer.vz * dt
+        } else {
+            val steerNorm = (racer.steerAngle / 0.41f).coerceIn(-1f, 1f)
+            val progressiveSteer = steerNorm * 0.62f + sign(steerNorm) * steerNorm * steerNorm * 0.38f
 
-        // Smooth trail-brake weight shift into corners without instant nose snap
-        val brakeLoadTurn = if (input.brake > 0.15f && forwardSpeed > 16f) 1.12f else if (racer.longitudinalG < -0.22f) 1.08f else 1.0f
-        val desiredYawRate = progressiveSteer * metrics.steerRate * 0.92f * driftTurnMult * looseOversteerBoost *
-            brakeLoadTurn * highSpeedStability * speedRatio * reverseSign
-        val yawStiffMult = (0.60f - massNorm * 0.06f).coerceIn(0.46f, 0.64f)
-        racer.angularVel += (desiredYawRate - racer.angularVel) * min(1f, metrics.yawStiffness * yawStiffMult * dt)
-        racer.heading = TrackMath.normalizeAngle(racer.heading + racer.angularVel * dt)
+            val looseOversteerBoost = if (isLooseRearCar && forwardSpeed > 16f && abs(steerNorm) > 0.18f) {
+                val looseness = (0.84f - profile.rearSlipBias).coerceIn(0f, 0.34f)
+                val powerLoad = 0.45f + input.throttle * 0.55f
+                1f + looseness * powerLoad * min(1f, (forwardSpeed - 16f) / 34f) * 0.50f
+            } else 1.0f
 
-        val preProj = TrackMath.projectPointToTrack(track, racer.x, racer.z, racer.trackIndex, racer.y)
-        if (abs(input.steer) < 0.04f && !racer.drifting && abs(lateralSpeed) < 2.2f && forwardSpeed > 22f) {
-            val noseDot = sin(racer.heading) * preProj.tx + cos(racer.heading) * preProj.tz
-            if (noseDot > 0.65f) {
-                val roadYaw = atan2(preProj.tx, preProj.tz)
-                val alignErr = TrackMath.normalizeAngle(roadYaw - racer.heading)
-                racer.heading = TrackMath.normalizeAngle(racer.heading + alignErr * min(0.22f, 0.50f * dt))
+            // Smooth trail-brake weight shift into corners without instant nose snap
+            val brakeLoadTurn = if (input.brake > 0.15f && forwardSpeed > 16f) 1.12f else if (racer.longitudinalG < -0.22f) 1.08f else 1.0f
+            val desiredYawRate = progressiveSteer * metrics.steerRate * 0.92f * driftTurnMult * looseOversteerBoost *
+                brakeLoadTurn * highSpeedStability * speedRatio * reverseSign
+            val yawStiffMult = (0.60f - massNorm * 0.06f).coerceIn(0.46f, 0.64f)
+            racer.angularVel += (desiredYawRate - racer.angularVel) * min(1f, metrics.yawStiffness * yawStiffMult * dt)
+            racer.heading = TrackMath.normalizeAngle(racer.heading + racer.angularVel * dt)
+
+            val preProj = TrackMath.projectPointToTrack(track, racer.x, racer.z, racer.trackIndex, racer.y)
+            if (abs(input.steer) < 0.04f && !racer.drifting && abs(lateralSpeed) < 2.2f && forwardSpeed > 22f) {
+                val noseDot = sin(racer.heading) * preProj.tx + cos(racer.heading) * preProj.tz
+                if (noseDot > 0.65f) {
+                    val roadYaw = atan2(preProj.tx, preProj.tz)
+                    val alignErr = TrackMath.normalizeAngle(roadYaw - racer.heading)
+                    racer.heading = TrackMath.normalizeAngle(racer.heading + alignErr * min(0.22f, 0.50f * dt))
+                }
             }
-        }
 
-        val nfx = sin(racer.heading); val nfz = cos(racer.heading)
-        val nrx = cos(racer.heading); val nrz = -sin(racer.heading)
-        if (forwardSpeed > 0.8f || input.brake == 0f) {
-            val nextFwd = racer.vx * nfx + racer.vz * nfz + longitudinalAccel * dt
-            // Prevent braking from snapping instantaneously into reverse within a single frame
-            forwardSpeed = if (input.brake > 0f && prevForwardSpeed > 0.5f && nextFwd < 0f) {
-                0f
-            } else {
-                nextFwd
+            nfx = sin(racer.heading); nfz = cos(racer.heading)
+            nrx = cos(racer.heading); nrz = -sin(racer.heading)
+            if (forwardSpeed > 0.8f || input.brake == 0f) {
+                val nextFwd = racer.vx * nfx + racer.vz * nfz + longitudinalAccel * dt
+                // Prevent braking from snapping instantaneously into reverse within a single frame
+                forwardSpeed = if (input.brake > 0f && prevForwardSpeed > 0.5f && nextFwd < 0f) {
+                    0f
+                } else {
+                    nextFwd
+                }
+                if (input.throttle == 0f && input.brake == 0f && abs(forwardSpeed) < 0.05f) {
+                    forwardSpeed = 0f
+                }
             }
-            if (input.throttle == 0f && input.brake == 0f && abs(forwardSpeed) < 0.05f) {
-                forwardSpeed = 0f
+            lateralSpeed = racer.vx * nrx + racer.vz * nrz
+
+            val instLongG = ((forwardSpeed - prevForwardSpeed) / (dt * 20f)).coerceIn(-1.6f, 1.6f)
+            racer.longitudinalG += (instLongG - racer.longitudinalG) * min(1f, 8.5f * dt)
+
+            val activeGrip = computeEffectiveCornerGrip(metrics, profile, forwardSpeed, input.steer, racer.drifting, surfaceGripMult)
+            val prevAbsLat = abs(lateralSpeed)
+            val preDecayPlanar = hypot(forwardSpeed, prevAbsLat)
+            lateralSpeed *= exp(-activeGrip * dt)
+            if (isLooseRearCar && input.throttle > 0.30f && forwardSpeed > 22f && abs(steerNorm) > 0.25f) {
+                // Moderate natural tail kick under cornering throttle for predictable controllable slides
+                val looseness = (0.82f - profile.rearSlipBias).coerceIn(0f, 0.30f)
+                val tailKick = -sign(steerNorm) * looseness * (0.40f + input.throttle * 0.50f) *
+                    min(1f, (forwardSpeed - 22f) / 40f) * 7.2f * dt
+                lateralSpeed += tailKick
             }
-        }
-        lateralSpeed = racer.vx * nrx + racer.vz * nrz
-
-        val instLongG = ((forwardSpeed - prevForwardSpeed) / (dt * 20f)).coerceIn(-1.6f, 1.6f)
-        racer.longitudinalG += (instLongG - racer.longitudinalG) * min(1f, 8.5f * dt)
-
-        val activeGrip = computeEffectiveCornerGrip(metrics, profile, forwardSpeed, input.steer, racer.drifting, surfaceGripMult)
-        val prevAbsLat = abs(lateralSpeed)
-        val preDecayPlanar = hypot(forwardSpeed, prevAbsLat)
-        lateralSpeed *= exp(-activeGrip * dt)
-        if (isLooseRearCar && input.throttle > 0.30f && forwardSpeed > 22f && abs(steerNorm) > 0.25f) {
-            // Moderate natural tail kick under cornering throttle for predictable controllable slides
-            val looseness = (0.82f - profile.rearSlipBias).coerceIn(0f, 0.30f)
-            val tailKick = -sign(steerNorm) * looseness * (0.40f + input.throttle * 0.50f) *
-                min(1f, (forwardSpeed - 22f) / 40f) * 7.2f * dt
-            lateralSpeed += tailKick
-        }
-        val latDecay = max(0f, prevAbsLat - abs(lateralSpeed))
-        if (latDecay > 0f && forwardSpeed > 12f) {
-            val redirectFactor = when {
-                racer.drifting && input.throttle > 0f -> 0.84f
-                isLooseRearCar && input.throttle > 0f && prevAbsLat > 3.2f -> 0.58f
-                else -> 0.22f
+            val latDecay = max(0f, prevAbsLat - abs(lateralSpeed))
+            if (latDecay > 0f && forwardSpeed > 12f) {
+                val redirectFactor = when {
+                    racer.drifting && input.throttle > 0f -> 0.84f
+                    isLooseRearCar && input.throttle > 0f && prevAbsLat > 3.2f -> 0.58f
+                    else -> 0.22f
+                }
+                val candidateForward = forwardSpeed + latDecay * redirectFactor
+                val energyCap = sqrt(max(0f, preDecayPlanar * preDecayPlanar - lateralSpeed * lateralSpeed))
+                forwardSpeed = min(candidateForward, max(forwardSpeed, energyCap))
             }
-            val candidateForward = forwardSpeed + latDecay * redirectFactor
-            val energyCap = sqrt(max(0f, preDecayPlanar * preDecayPlanar - lateralSpeed * lateralSpeed))
-            forwardSpeed = min(candidateForward, max(forwardSpeed, energyCap))
-        }
-        val slipSpeed = abs(lateralSpeed)
-        val instLatG = ((racer.angularVel * abs(forwardSpeed)) / 34f).coerceIn(-1.6f, 1.6f)
-        racer.lateralG += (instLatG - racer.lateralG) * min(1f, 8.5f * dt)
+            slipSpeed = abs(lateralSpeed)
+            val instLatG = ((racer.angularVel * abs(forwardSpeed)) / 34f).coerceIn(-1.6f, 1.6f)
+            racer.lateralG += (instLatG - racer.lateralG) * min(1f, 8.5f * dt)
 
-        racer.vx = nfx * forwardSpeed + nrx * lateralSpeed
-        racer.vz = nfz * forwardSpeed + nrz * lateralSpeed
-        racer.x += racer.vx * dt
-        racer.z += racer.vz * dt
+            racer.vx = nfx * forwardSpeed + nrx * lateralSpeed
+            racer.vz = nfz * forwardSpeed + nrz * lateralSpeed
+            racer.x += racer.vx * dt
+            racer.z += racer.vz * dt
+        }
 
         val proj = TrackMath.projectPointToTrack(track, racer.x, racer.z, racer.trackIndex, racer.y)
         racer.slopeGrade = proj.ty
@@ -2011,7 +2046,8 @@ object VehiclePhysics {
         racers: List<RacerState>,
         track: BuiltTrack,
         backward: Boolean = false,
-        maxRange: Float = 230f
+        maxRange: Float = 230f,
+        maxSightDist: Float = 135f
     ): RacerState? {
         if (shooter.isPolice && shooter.policeTargetId != null) {
             return racers.firstOrNull { it.id == shooter.policeTargetId && it.wreckTimer <= 0f && !it.finished }
@@ -2020,7 +2056,7 @@ object VehiclePhysics {
         val isP2P = track.isPointToPoint
         val sfx = sin(shooter.heading); val sfz = cos(shooter.heading)
         val srx = cos(shooter.heading); val srz = -sin(shooter.heading)
-        val sightMaxDist = min(maxRange, 135f)
+        val sightMaxDist = min(maxRange, maxSightDist)
         val sightHalfWidth = track.roadWidth * 0.65f
         val eligible = racers.filter { it.id != shooter.id && !it.isPolice && it.wreckTimer <= 0f && !it.finished }
         if (eligible.isEmpty()) return null
@@ -2109,6 +2145,52 @@ object VehiclePhysics {
         proj.y = postProj.nearestY + hoverHeight
         proj.heading = atan2(nx, nz)
         return abs(postProj.lateralOffset) > track.roadWidth * 0.5f + 3.8f
+    }
+
+    /**
+     * Precision predictive homing for Bolt plasma shots within 150m.
+     * Tracks the locked target smoothly around curves and lane changes so shots reliably connect.
+     */
+    fun stepHomingBoltProjectile(
+        proj: ProjectileState,
+        track: BuiltTrack,
+        target: RacerState?,
+        dt: Float,
+        hoverHeight: Float = 1.0f
+    ): Boolean {
+        if (target == null) return stepStraightProjectile(proj, track, dt, hoverHeight)
+        val rawDx = target.x - proj.x
+        val rawDz = target.z - proj.z
+        val dist = hypot(rawDx, rawDz)
+        if (dist > 175f) return stepStraightProjectile(proj, track, dt, hoverHeight)
+        // Predictive intercept lead capped tightly so agile weaves never shake the Bolt off
+        val leadT = (dist / max(proj.speed, 60f)).coerceIn(0f, 0.35f)
+        val aimX = target.x + target.vx * leadT
+        val aimZ = target.z + target.vz * leadT
+        val dx = aimX - proj.x
+        val dz = aimZ - proj.z
+        val len = hypot(dx, dz).let { if (it > 1e-4f) it else 1f }
+        val wantX = dx / len
+        val wantZ = dz / len
+        // High-gain angular tracking so Bolt curves aggressively onto locked targets within 150m
+        val steerBlend = min(1f, 18.0f * dt)
+        val mx = proj.dirX + (wantX - proj.dirX) * steerBlend
+        val mz = proj.dirZ + (wantZ - proj.dirZ) * steerBlend
+        val mLen = hypot(mx, mz).let { if (it > 1e-4f) it else 1f }
+        proj.dirX = mx / mLen
+        proj.dirZ = mz / mLen
+        proj.vx = proj.dirX * proj.speed
+        proj.vz = proj.dirZ * proj.speed
+        proj.x += proj.vx * dt
+        proj.z += proj.vz * dt
+        val postProj = TrackMath.projectPointToTrack(track, proj.x, proj.z, proj.trackIndex)
+        proj.trackIndex = postProj.index
+        val targetY = target.y + target.airHeight + hoverHeight
+        val yBlend = min(1f, 12.0f * dt)
+        val baseY = postProj.nearestY + hoverHeight
+        proj.y = if (dist < 40f) proj.y + (targetY - proj.y) * yBlend else baseY
+        proj.heading = atan2(proj.dirX, proj.dirZ)
+        return false
     }
 
     fun stepTrackFollowingProjectile(

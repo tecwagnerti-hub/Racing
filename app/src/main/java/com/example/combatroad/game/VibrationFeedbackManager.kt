@@ -498,8 +498,14 @@ class VibrationFeedbackManager(private val appContext: Context?) {
      * Heavy suspension landing thud when car drops back to track after jump.
      */
     fun onLanding(intensity: Float) {
-        val amp = (intensity * 200f).toInt().coerceIn(110, 255)
-        vibrateOneShot(durationMs = 70L, amplitude = amp, priorityMs = 70L)
+        val k = intensity.coerceIn(0.35f, 1.25f)
+        val mainAmp = (165f + k * 75f).toInt().coerceIn(145, 255)
+        val reboundAmp = (85f + k * 55f).toInt().coerceIn(75, 165)
+        vibrateWaveform(
+            timings = longArrayOf(42L, 26L, 58L),
+            amplitudes = intArrayOf(mainAmp, 0, reboundAmp),
+            priorityMs = 126L
+        )
     }
 
     /**

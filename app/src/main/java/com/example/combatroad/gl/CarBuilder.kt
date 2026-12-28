@@ -433,6 +433,7 @@ class CarBuilder(private val textures: TextureManager) {
         val rHeading = racer.displayHeading
         val rAirH = racer.displayAirHeight
         val rHopY = racer.displayHopY
+        val rSuspDip = racer.displaySuspDip
         val rPitch = racer.displayBumpPitchX
         val rRoll = racer.displayBumpTiltZ
         if (racer.useBasis3D) {
@@ -450,7 +451,7 @@ class CarBuilder(private val textures: TextureManager) {
             var uz = basisFx * basisRy - basisFy * basisRx
             val uLen = sqrt(ux * ux + uy * uy + uz * uz).coerceAtLeast(0.001f)
             basisUx = ux / uLen; basisUy = uy / uLen; basisUz = uz / uLen
-            val lift = rAirH + rHopY
+            val lift = rAirH + rHopY + rSuspDip
             modelMat[0] = basisRx; modelMat[1] = basisRy; modelMat[2] = basisRz; modelMat[3] = 0f
             modelMat[4] = basisUx; modelMat[5] = basisUy; modelMat[6] = basisUz; modelMat[7] = 0f
             modelMat[8] = basisFx; modelMat[9] = basisFy; modelMat[10] = basisFz; modelMat[11] = 0f
@@ -460,7 +461,7 @@ class CarBuilder(private val textures: TextureManager) {
             modelMat[15] = 1f
         } else {
             Matrix.setIdentityM(modelMat, 0)
-            Matrix.translateM(modelMat, 0, rxPos, ryPos + rAirH + rHopY, rzPos)
+            Matrix.translateM(modelMat, 0, rxPos, ryPos + rAirH + rHopY + rSuspDip, rzPos)
             Matrix.rotateM(modelMat, 0, rHeading * 57.29578f, 0f, 1f, 0f)
             if (racer.slopeGrade != 0f) {
                 Matrix.rotateM(modelMat, 0, (-asin(racer.slopeGrade.coerceIn(-0.45f, 0.45f))) * 57.29578f, 1f, 0f, 0f)

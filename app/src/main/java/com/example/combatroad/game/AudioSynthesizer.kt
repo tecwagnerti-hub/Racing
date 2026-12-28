@@ -1560,11 +1560,12 @@ class AudioSynthesizer(private val appContext: Context? = null) {
     fun playLandingThump(intensity: Float = 0.8f) {
         if (collisionSfxPack == CollisionSfxPack.OFF) return
         val vol = when (collisionSfxPack) {
-            CollisionSfxPack.SOFT -> 0.36f
-            CollisionSfxPack.MUFFLED -> 0.92f
-            else -> 0.84f
+            CollisionSfxPack.SOFT -> 0.44f
+            CollisionSfxPack.MUFFLED -> 1.05f
+            else -> 0.98f
         }
-        playSample(sfxLandThump, vol * intensity.coerceIn(0.4f, 1.15f), rate = jitter(0.06f), priority = 2)
+        val pitch = (0.84f + Random.nextFloat() * 0.12f)
+        playSample(sfxLandThump, (vol * intensity.coerceIn(0.45f, 1.25f)).coerceAtMost(1.0f), rate = pitch, priority = 2)
     }
 
     fun playShieldBlock(volScale: Float = 1f, pan: Float = 0f) {
