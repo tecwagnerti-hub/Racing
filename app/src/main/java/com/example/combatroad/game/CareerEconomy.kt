@@ -180,8 +180,8 @@ object CareerEconomy {
         val queue = getUnifiedCareerQueue()
         val idx = queue.indexOfFirst { it.id == baseId }.coerceAtLeast(0)
         val spec = queue.getOrNull(idx)
-        // All Brazuka class cars are always free and unlocked from the start
-        if (spec?.category == CarCategoryId.BRAZUKA || idx < FREE_STARTER_CARS) {
+        // All Brazuka class cars and the special Out Run '86 edition are always free and unlocked from the start
+        if (spec?.category == CarCategoryId.BRAZUKA || baseId == "outrun-spider-86" || idx < FREE_STARTER_CARS) {
             return CarUnlockCost(pointsCost = 0, cashCost = 0, queuePosition = idx + 1)
         }
         val step = idx - FREE_STARTER_CARS + 1
@@ -193,7 +193,7 @@ object CareerEconomy {
     /** Owned and immediately drivable in Career mode (all Brazuka, starters, purchased cars, or Cheat Pass turbo). */
     fun isCarUnlocked(carId: String, records: CareerRecords): Boolean {
         val baseId = carId.substringBefore("_rival_")
-        if (Catalog.CARS_CATALOG.any { it.id == baseId && it.category == CarCategoryId.BRAZUKA }) {
+        if (baseId == "outrun-spider-86" || Catalog.CARS_CATALOG.any { it.id == baseId && it.category == CarCategoryId.BRAZUKA }) {
             return true
         }
         if (records.cheatPassPurchased && records.unlockedCheats.contains(CheatCodeId.TURBO_ALL.code)) {

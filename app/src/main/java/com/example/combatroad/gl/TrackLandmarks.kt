@@ -126,6 +126,7 @@ object TrackLandmarks {
         val groundPatches = mutableListOf<TerrainPatch>()
         val waterPatches = mutableListOf<TerrainPatch>()
         val isRio = spec.theme == TrackTheme.RIO_COAST
+        val isSantos = spec.theme == TrackTheme.SANTOS_OUTRUN
         val hasWater = spec.theme in listOf(TrackTheme.COASTAL, TrackTheme.NATAL_BRIDGE)
         val halfW = track.roadWidth * 0.5f
 
@@ -184,6 +185,27 @@ object TrackLandmarks {
                                     // Low gentle green coastal base behind the right-side skyline (never rises over distant horizon!)
                                     wy = (sNear.y + (wy - sNear.y).coerceIn(-1.5f, 5.5f))
                                     vr = 0x2A / 255f; vg = 0x9A / 255f; vb = 0x4A / 255f
+                                }
+                            } else if (isSantos) {
+                                // Santos Out Run: RIGHT (-s.rx) is golden beach & Atlantic Ocean; LEFT (+s.rx) is Jardim da Orla & city!
+                                var dRoadSq = Float.MAX_VALUE
+                                var sNear = samples[0]
+                                for (si in samples.indices step 2) {
+                                    val sc = samples[si]
+                                    val dx = wx - sc.x; val dz = wz - sc.z
+                                    val d2 = dx * dx + dz * dz
+                                    if (d2 < dRoadSq) {
+                                        dRoadSq = d2
+                                        sNear = sc
+                                    }
+                                }
+                                val lat = (wx - sNear.x) * sNear.rx + (wz - sNear.z) * sNear.rz
+                                if (lat < halfW) {
+                                    wy = sNear.y - 10.5f
+                                    vr = 0.08f; vg = 0.25f; vb = 0.48f
+                                } else {
+                                    wy = sNear.y + (wy - sNear.y).coerceIn(-1.2f, 2.2f)
+                                    vr = 0x22 / 255f; vg = 0x8C / 255f; vb = 0x42 / 255f
                                 }
                             } else if (spec.theme == TrackTheme.FARM) {
                                 // Striped plowed crop rows & golden wheat patchwork matching sunset farm hills
@@ -275,6 +297,8 @@ object TrackLandmarks {
         val outChunks = mutableListOf<SceneryChunkData>()
         if (spec.theme == TrackTheme.FARM) {
             FarmWorldBuilder.resetSceneState()
+        } else if (spec.theme == TrackTheme.SANTOS_OUTRUN) {
+            SantosOutRunWorldBuilder.resetSceneState()
         }
 
         var startIdx = 0
@@ -334,13 +358,17 @@ object TrackLandmarks {
                 TrackTheme.SERRA_RASTRO -> MountainAndSnowWorldBuilder.appendSerraRastroChunk(
                     spec, samples, startIdx, endIdx, halfW, rng, structs, emissives, buildings
                 )
+                TrackTheme.SANTOS_OUTRUN -> SantosOutRunWorldBuilder.appendSantosOutRunChunk(
+                    spec, samples, startIdx, endIdx, halfW, rng, structs, emissives, buildings, copaWalks, oceanMeshes
+                )
             }
 
             if (structs.isNotEmpty() || emissives.isNotEmpty() || buildings.isNotEmpty() || copaWalks.isNotEmpty() || oceanMeshes.isNotEmpty()) {
                 val chunkRad = when (spec.theme) {
                     TrackTheme.CYBERPUNK, TrackTheme.FARM -> 420f
                     TrackTheme.RIO_COAST, TrackTheme.COASTAL, TrackTheme.NATAL_BRIDGE,
-                    TrackTheme.BRASILIA_EIXAO, TrackTheme.NEON, TrackTheme.PAULISTA -> 340f
+                    TrackTheme.BRASILIA_EIXAO, TrackTheme.NEON, TrackTheme.PAULISTA,
+                    TrackTheme.SANTOS_OUTRUN -> 340f
                     else -> 260f
                 }
                 outChunks.add(

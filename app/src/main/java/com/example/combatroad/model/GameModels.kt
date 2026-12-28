@@ -57,7 +57,7 @@ enum class CarBodyStyle {
     TORO, NSX, KOMBI, GOL99, GOLGL, BRASILIA, VARIANT, CHEVETTE, FIAT147, CORCEL,
     VOYAGE, ELBA, KA_BARATINHA, HATCH_BR, SEDAN_BR, GOL_QUADRADO_BR, CORSA_WIND,
     PALIO_BR, FIESTA_CHORAO, CLIO_BR, PEUGEOT_206, CELTA_BR, PUNTO_BR, PREMIO_BR,
-    SAVEIRO_PAREDAO, RANGER_POLICE, OMEGA_V6
+    SAVEIRO_PAREDAO, RANGER_POLICE, OMEGA_V6, TESTAROSSA_SPIDER
 }
 
 enum class DifficultyLevel(val id: String, val label: String) {
@@ -423,7 +423,8 @@ enum class TrackTheme(val id: String) {
     NATAL_BRIDGE("natal_bridge"),
     BRASILIA_EIXAO("brasilia_eixao"),
     CYBERPUNK("cyberpunk"),
-    FARM("farm")
+    FARM("farm"),
+    SANTOS_OUTRUN("santos_outrun")
 }
 
 enum class CountryCode(val code: String, val label: String) {
@@ -657,6 +658,8 @@ data class TrackSpec(
     val gravelZones: List<TrackZoneRange> = emptyList(),
     val mudZones: List<TrackZoneRange> = emptyList(),
     val jumpZones: List<TrackZoneRange> = emptyList(),
+    val disablePowerUps: Boolean = false,
+    val extraBoostArrows: Boolean = false,
     val controlPoints: List<TrackControlPoint>
 )
 

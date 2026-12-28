@@ -70,7 +70,7 @@ fun CarSelectOverlay(
 
     val isCareer = raceMode == RaceMode.CAREER
     val categories = if (raceMode == RaceMode.STREET) {
-        listOf(CarCategoryId.BRAZUKA)
+        listOf(CarCategoryId.BRAZUKA, CarCategoryId.B)
     } else {
         Catalog.ALL_CAR_CATEGORIES
     }

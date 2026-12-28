@@ -331,7 +331,8 @@ class CombatRoadEngine(
                 loopZones = spec.loopZones,
                 seedKey = spec.id,
                 isPointToPoint = spec.isPointToPoint,
-                includeStrategicBoostArrows = true
+                includeStrategicBoostArrows = true,
+                extraBoostArrows = spec.extraBoostArrows
             )
         )
         currentWeather = spec.defaultWeather
@@ -738,7 +739,7 @@ class CombatRoadEngine(
                 )
             }
 
-            if (powerUpsEnabled && (mode != RaceMode.SPLIT || splitConfig.subMode != SplitScreenSubMode.PURE_RACE)) {
+            if (powerUpsEnabled && !currentTrackSpec.disablePowerUps && (mode != RaceMode.SPLIT || splitConfig.subMode != SplitScreenSubMode.PURE_RACE)) {
                 spawnTrackPickups()
             }
             if (trafficEnabled) {
@@ -1262,7 +1263,7 @@ class CombatRoadEngine(
                 racers.add(r)
             }
 
-            if (powerUpsEnabled) spawnTrackPickups(forcedPickupTypes)
+            if (powerUpsEnabled && !currentTrackSpec.disablePowerUps) spawnTrackPickups(forcedPickupTypes)
             if (!isClient) {
                 if (trafficEnabled) spawnStreetTraffic()
                 if (policeActive) spawnPoliceCruisers()
@@ -4637,18 +4638,20 @@ class CombatRoadEngine(
             else -> currentTrackSpec.fogHex
         }
         val isRioBright = currentTrackSpec.theme == TrackTheme.RIO_COAST && !isNight && !isStorm && !isFog && !isSand && !isRain
-        val fogNear = if (isFog) 75f else if (isSand) 85f else if (isRioBright) 420f else if (isNight) 280f else 280f
-        val fogFar = if (isFog) 360f else if (isSand) 420f else if (isRioBright) 1280f else if (isNight) 920f else 980f
-        val sunInt = (if (isNight) 0.62f else if (isStorm || isRain) 0.56f else if (isRioBright) 1.12f else 1.0f) + lightningFlashAlpha * 1.4f
-        val ambInt = (if (isNight) 0.68f else if (inTunnel) 0.68f else if (isRioBright) 0.86f else 0.78f) + lightningFlashAlpha * 0.9f
-        val headStrength = if (inTunnel) 0.92f else if (isNight || isStorm) 0.86f else if (isRain || isFog) 0.40f else 0f
+        val isSantosOutRun = currentTrackSpec.theme == TrackTheme.SANTOS_OUTRUN && !isNight && !isStorm && !isFog && !isSand && !isRain
+        val fogNear = if (isFog) 75f else if (isSand) 85f else if (isRioBright) 420f else if (isSantosOutRun) 340f else if (isNight) 280f else 280f
+        val fogFar = if (isFog) 360f else if (isSand) 420f else if (isRioBright) 1280f else if (isSantosOutRun) 1180f else if (isNight) 920f else 980f
+        val sunInt = (if (isNight) 0.62f else if (isStorm || isRain) 0.56f else if (isRioBright) 1.12f else if (isSantosOutRun) 1.08f else 1.0f) + lightningFlashAlpha * 1.4f
+        val ambInt = (if (isNight) 0.68f else if (inTunnel) 0.68f else if (isRioBright) 0.86f else if (isSantosOutRun) 0.84f else 0.78f) + lightningFlashAlpha * 0.9f
+        val headStrength = if (inTunnel) 0.92f else if (isNight || isStorm) 0.86f else if (isRain || isFog) 0.40f else if (isSantosOutRun) 0.25f else 0f
 
         val hemiSky = when {
             isNight -> 0xFF3E5682.toInt()
             isRioBright -> 0xFF9EE0FF.toInt()
+            isSantosOutRun -> 0xFFFF8BA7.toInt()
             else -> skyHor
         }
-        val hemiGround = if (isNight) 0xFF232C3E.toInt() else if (isRioBright) 0xFFD9C79E.toInt() else currentTrackSpec.groundHex
+        val hemiGround = if (isNight) 0xFF232C3E.toInt() else if (isRioBright) 0xFFD9C79E.toInt() else if (isSantosOutRun) 0xFF4F3466.toInt() else currentTrackSpec.groundHex
 
         return EnvironmentLighting(
             skyTopHex = skyTop,
@@ -4656,11 +4659,11 @@ class CombatRoadEngine(
             fogHex = fogHex,
             fogNear = fogNear,
             fogFar = fogFar,
-            fogExpDensity = if (isFog) 0.0028f else if (isSand) 0.0022f else if (isRioBright) 0.00018f else if (isNight) 0.00045f else 0.00048f,
-            sunDirX = if (isRioBright) -0.45f else 0.54f,
-            sunDirY = if (isNight) 0.50f else if (isRioBright) 0.72f else 0.58f,
-            sunDirZ = if (isRioBright) 0.52f else 0.48f,
-            sunColorHex = if (isNight) 0xFFC0DCFF.toInt() else if (isRioBright) 0xFFFFF8EB.toInt() else 0xFFFFF4D6.toInt(),
+            fogExpDensity = if (isFog) 0.0028f else if (isSand) 0.0022f else if (isRioBright) 0.00018f else if (isSantosOutRun) 0.00024f else if (isNight) 0.00045f else 0.00048f,
+            sunDirX = if (isRioBright) -0.45f else if (isSantosOutRun) -0.78f else 0.54f,
+            sunDirY = if (isNight) 0.50f else if (isRioBright) 0.72f else if (isSantosOutRun) 0.26f else 0.58f,
+            sunDirZ = if (isRioBright) 0.52f else if (isSantosOutRun) 0.62f else 0.48f,
+            sunColorHex = if (isNight) 0xFFC0DCFF.toInt() else if (isRioBright) 0xFFFFF8EB.toInt() else if (isSantosOutRun) 0xFFFFB27E.toInt() else 0xFFFFF4D6.toInt(),
             sunIntensity = sunInt * (if (isNight) 1.0f else 1.12f),
             hemiSkyHex = hemiSky,
             hemiGroundHex = hemiGround,

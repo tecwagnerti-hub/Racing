@@ -17,7 +17,8 @@ object CareerMissions {
         "pico-glacial",
         "viaduto-tunel",
         "metropole-neon",
-        "neo-seul-cyberpunk"
+        "neo-seul-cyberpunk",
+        "sp-santos-outrun"
     )
 
     val CAREER_STAGE_LAPS = mapOf(
@@ -28,7 +29,8 @@ object CareerMissions {
         "pico-glacial" to 4,
         "viaduto-tunel" to 4,
         "metropole-neon" to 5,
-        "neo-seul-cyberpunk" to 5
+        "neo-seul-cyberpunk" to 5,
+        "sp-santos-outrun" to 1
     )
 
     val CAREER_MEDAL_POINTS = mapOf(
@@ -121,6 +123,10 @@ object CareerMissions {
         TrackTheme.FARM to listOf(
             WeightedWeather(WeatherType.CLEAR, 56), WeightedWeather(WeatherType.RAIN, 22),
             WeightedWeather(WeatherType.FOG, 12), WeightedWeather(WeatherType.NIGHT, 10)
+        ),
+        TrackTheme.SANTOS_OUTRUN to listOf(
+            WeightedWeather(WeatherType.CLEAR, 72), WeightedWeather(WeatherType.NIGHT, 18),
+            WeightedWeather(WeatherType.RAIN, 6), WeightedWeather(WeatherType.STORM, 4)
         )
     )
 

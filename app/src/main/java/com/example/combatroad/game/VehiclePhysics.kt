@@ -153,7 +153,8 @@ object VehiclePhysics {
         CarBodyStyle.LOWRIDER, CarBodyStyle.HYPER, CarBodyStyle.OPENWHEEL,
         CarBodyStyle.TRACKCAR, CarBodyStyle.WINGCAR, CarBodyStyle.FORDGT,
         CarBodyStyle.AGERAR, CarBodyStyle.FUTURE, CarBodyStyle.SPORT,
-        CarBodyStyle.GT, CarBodyStyle.NSX, CarBodyStyle.TOURING -> GroundClearance.LOW
+        CarBodyStyle.GT, CarBodyStyle.NSX, CarBodyStyle.TOURING,
+        CarBodyStyle.TESTAROSSA_SPIDER -> GroundClearance.LOW
         else -> GroundClearance.NORMAL
     }
 
@@ -167,7 +168,7 @@ object VehiclePhysics {
         CarBodyStyle.UNO to 5, CarBodyStyle.CROSSFOX to 5, CarBodyStyle.ASTRA20 to 5,
         CarBodyStyle.POPULAR to 5, CarBodyStyle.GOL99 to 5, CarBodyStyle.ASTRAGT to 5,
         CarBodyStyle.GOLGL to 5, CarBodyStyle.BMWE30 to 5, CarBodyStyle.NSX to 5,
-        CarBodyStyle.SPORT to 5, CarBodyStyle.ELBA to 5, CarBodyStyle.KA_BARATINHA to 5,
+        CarBodyStyle.SPORT to 5, CarBodyStyle.TESTAROSSA_SPIDER to 5, CarBodyStyle.ELBA to 5, CarBodyStyle.KA_BARATINHA to 5,
         CarBodyStyle.HATCH_BR to 5, CarBodyStyle.SEDAN_BR to 5, CarBodyStyle.GOL_QUADRADO_BR to 5,
         CarBodyStyle.CORSA_WIND to 5, CarBodyStyle.PALIO_BR to 5, CarBodyStyle.FIESTA_CHORAO to 5,
         CarBodyStyle.CLIO_BR to 5, CarBodyStyle.PEUGEOT_206 to 5, CarBodyStyle.CELTA_BR to 5,
@@ -187,7 +188,7 @@ object VehiclePhysics {
         CarBodyStyle.UNO to 830f, CarBodyStyle.BEETLE to 840f, CarBodyStyle.MUSCLE to 1620f,
         CarBodyStyle.PICKUP to 2450f, CarBodyStyle.SUV to 2180f, CarBodyStyle.WAGON to 1760f,
         CarBodyStyle.OFFROAD to 2050f, CarBodyStyle.GT to 1380f, CarBodyStyle.RALLY to 1310f,
-        CarBodyStyle.SPORT to 1220f, CarBodyStyle.DRIFT to 1460f, CarBodyStyle.TOURING to 1180f,
+        CarBodyStyle.SPORT to 1220f, CarBodyStyle.TESTAROSSA_SPIDER to 1500f, CarBodyStyle.DRIFT to 1460f, CarBodyStyle.TOURING to 1180f,
         CarBodyStyle.HYPER to 880f, CarBodyStyle.OPENWHEEL to 760f, CarBodyStyle.FUTURE to 2160f,
         CarBodyStyle.TRACKCAR to 1030f, CarBodyStyle.WINGCAR to 1340f, CarBodyStyle.KOMBI to 1220f,
         CarBodyStyle.GOL99 to 940f, CarBodyStyle.GOLGL to 960f, CarBodyStyle.CROSSFOX to 1120f,
@@ -210,7 +211,7 @@ object VehiclePhysics {
         CarBodyStyle.UNO to 0.84f, CarBodyStyle.BEETLE to 0.75f, CarBodyStyle.MUSCLE to 1.32f,
         CarBodyStyle.PICKUP to 1.38f, CarBodyStyle.SUV to 1.28f, CarBodyStyle.WAGON to 1.24f,
         CarBodyStyle.OFFROAD to 1.28f, CarBodyStyle.GT to 1.15f, CarBodyStyle.RALLY to 1.18f,
-        CarBodyStyle.SPORT to 1.19f, CarBodyStyle.DRIFT to 1.18f, CarBodyStyle.TOURING to 1.16f,
+        CarBodyStyle.SPORT to 1.19f, CarBodyStyle.TESTAROSSA_SPIDER to 1.22f, CarBodyStyle.DRIFT to 1.18f, CarBodyStyle.TOURING to 1.16f,
         CarBodyStyle.HYPER to 1.26f, CarBodyStyle.OPENWHEEL to 1.04f, CarBodyStyle.FUTURE to 2.04f,
         CarBodyStyle.TRACKCAR to 1.2f, CarBodyStyle.WINGCAR to 1.28f, CarBodyStyle.KOMBI to 1.03f,
         CarBodyStyle.GOL99 to 1.02f, CarBodyStyle.GOLGL to 1.04f, CarBodyStyle.CROSSFOX to 0.99f,
@@ -233,7 +234,7 @@ object VehiclePhysics {
         CarBodyStyle.UNO to 0.96f, CarBodyStyle.BEETLE to 0.99f, CarBodyStyle.MUSCLE to 1.03f,
         CarBodyStyle.PICKUP to 1.08f, CarBodyStyle.SUV to 1.06f, CarBodyStyle.WAGON to 1.0f,
         CarBodyStyle.OFFROAD to 1.08f, CarBodyStyle.GT to 0.94f, CarBodyStyle.RALLY to 0.99f,
-        CarBodyStyle.SPORT to 0.92f, CarBodyStyle.DRIFT to 0.96f, CarBodyStyle.TOURING to 0.94f,
+        CarBodyStyle.SPORT to 0.92f, CarBodyStyle.TESTAROSSA_SPIDER to 0.90f, CarBodyStyle.DRIFT to 0.96f, CarBodyStyle.TOURING to 0.94f,
         CarBodyStyle.HYPER to 0.9f, CarBodyStyle.OPENWHEEL to 0.92f, CarBodyStyle.FUTURE to 0.89f,
         CarBodyStyle.TRACKCAR to 0.91f, CarBodyStyle.WINGCAR to 0.86f, CarBodyStyle.KOMBI to 1.03f,
         CarBodyStyle.GOL99 to 0.98f, CarBodyStyle.GOLGL to 1.0f, CarBodyStyle.CROSSFOX to 1.04f,
@@ -265,6 +266,7 @@ object VehiclePhysics {
         CarBodyStyle.GT to StyleHandlingProfile(1.07f, 1.09f, 14.2f, 0.94f, 1.08f, 0.026f, 0.16f),
         CarBodyStyle.RALLY to StyleHandlingProfile(1.15f, 0.80f, 14.0f, 0.70f, 0.24f, 0.034f, 0.11f),
         CarBodyStyle.SPORT to StyleHandlingProfile(1.07f, 1.06f, 14.4f, 0.88f, 1.14f, 0.025f, 0.16f),
+        CarBodyStyle.TESTAROSSA_SPIDER to StyleHandlingProfile(1.10f, 1.07f, 14.8f, 0.89f, 1.16f, 0.025f, 0.16f),
         CarBodyStyle.DRIFT to StyleHandlingProfile(1.20f, 0.72f, 13.4f, 0.56f, 1.02f, 0.033f, 0.11f),
         CarBodyStyle.TOURING to StyleHandlingProfile(1.11f, 1.14f, 15.8f, 1.02f, 1.06f, 0.024f, 0.22f),
         CarBodyStyle.HYPER to StyleHandlingProfile(1.12f, 1.18f, 16.4f, 1.03f, 1.32f, 0.02f, 0.27f),

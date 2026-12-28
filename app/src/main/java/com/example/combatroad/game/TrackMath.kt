@@ -9,7 +9,8 @@ data class BuildTrackOptions(
     val loopZones: List<TrackLoopZone> = emptyList(),
     val seedKey: String = "",
     val isPointToPoint: Boolean = false,
-    val includeStrategicBoostArrows: Boolean = false
+    val includeStrategicBoostArrows: Boolean = false,
+    val extraBoostArrows: Boolean = false
 )
 
 object TrackMath {
@@ -511,19 +512,33 @@ object TrackMath {
             }
         }
 
-        // Strategic Speed Boost Arrows
+        // Strategic Speed Boost Arrows (Out Run tracks get dense alternating + paired nitro chevron chains!)
         val boostArrows = mutableListOf<TrackBoostArrow>()
-        if ((isPointToPoint || options.includeStrategicBoostArrows) && sampleCount >= 60) {
-            val targetFracs = floatArrayOf(0.16f, 0.34f, 0.52f, 0.69f, 0.83f)
-            val laneFracs = floatArrayOf(0f, -0.26f, 0.26f, -0.22f, 0f)
-            val minSample = if (isPointToPoint) min(sampleCount - 12, p2pStartArchIdx + 14) else max(14, (sampleCount * 0.08f).roundToInt())
-            val maxSample = if (isPointToPoint) max(minSample + 8, p2pFinishArchIdx - 12) else min(sampleCount - 14, (sampleCount * 0.92f).roundToInt())
+        if ((isPointToPoint || options.includeStrategicBoostArrows || options.extraBoostArrows) && sampleCount >= 60) {
+            val targetFracs = if (options.extraBoostArrows) {
+                floatArrayOf(
+                    0.07f, 0.13f, 0.19f, 0.25f, 0.31f, 0.37f, 0.43f, 0.49f,
+                    0.55f, 0.61f, 0.67f, 0.73f, 0.79f, 0.85f, 0.90f, 0.94f
+                )
+            } else {
+                floatArrayOf(0.16f, 0.34f, 0.52f, 0.69f, 0.83f)
+            }
+            val laneFracs = if (options.extraBoostArrows) {
+                floatArrayOf(
+                    0f, -0.24f, 0.24f, 0f, -0.28f, 0.28f, 0f, -0.20f,
+                    0.20f, 0f, -0.26f, 0.26f, 0f, -0.24f, 0.24f, 0f
+                )
+            } else {
+                floatArrayOf(0f, -0.26f, 0.26f, -0.22f, 0f)
+            }
+            val minSample = if (isPointToPoint) min(sampleCount - 12, p2pStartArchIdx + 10) else max(14, (sampleCount * 0.06f).roundToInt())
+            val maxSample = if (isPointToPoint) max(minSample + 8, p2pFinishArchIdx - 10) else min(sampleCount - 14, (sampleCount * 0.95f).roundToInt())
 
             for (b in targetFracs.indices) {
                 val baseIdx = (targetFracs[b] * (sampleCount - 1)).roundToInt().coerceIn(minSample, maxSample)
                 var chosenIdx = baseIdx
                 var bestScore = Float.POSITIVE_INFINITY
-                val searchSpan = max(8, (sampleCount * 0.045f).roundToInt())
+                val searchSpan = max(6, (sampleCount * if (options.extraBoostArrows) 0.022f else 0.045f).roundToInt())
                 for (off in -searchSpan..searchSpan) {
                     val candIdx = (baseIdx + off).coerceIn(minSample, maxSample)
                     val candProg = candIdx.toFloat() / max(1, sampleCount - 1)
@@ -541,7 +556,7 @@ object TrackMath {
                 val laneOffset = (laneFracs[b] * roadWidth).coerceIn(-maxLane, maxLane)
                 boostArrows.add(
                     TrackBoostArrow(
-                        id = b,
+                        id = boostArrows.size,
                         sampleIndex = chosenIdx,
                         progress = chosenIdx.toFloat() / max(1, sampleCount - 1),
                         laneOffset = laneOffset,
@@ -552,6 +567,24 @@ object TrackMath {
                         rotY = atan2(s.tx, s.tz)
                     )
                 )
+                // On fast Out Run central straights, place a thrilling second side-by-side chevron strip!
+                if (options.extraBoostArrows && (b == 3 || b == 9 || b == 15)) {
+                    val pairOff = if (b == 9) -0.26f * roadWidth else 0.26f * roadWidth
+                    val clampedPair = pairOff.coerceIn(-maxLane, maxLane)
+                    boostArrows.add(
+                        TrackBoostArrow(
+                            id = boostArrows.size,
+                            sampleIndex = chosenIdx,
+                            progress = chosenIdx.toFloat() / max(1, sampleCount - 1),
+                            laneOffset = clampedPair,
+                            x = s.x + s.rx * clampedPair,
+                            y = s.y,
+                            z = s.z + s.rz * clampedPair,
+                            tx = s.tx, ty = s.ty, tz = s.tz,
+                            rotY = atan2(s.tx, s.tz)
+                        )
+                    )
+                }
             }
         }
 

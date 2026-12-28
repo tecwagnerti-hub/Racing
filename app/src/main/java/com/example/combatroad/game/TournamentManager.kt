@@ -33,6 +33,7 @@ object TournamentManager {
 
     val STREET_TRACK_CATALOG_IDS = listOf(
         "rio-atlantica",
+        "sp-santos-outrun",
         "sp-paulista-minhocao",
         "sc-serra-rastro",
         "rn-ponte-navarro",

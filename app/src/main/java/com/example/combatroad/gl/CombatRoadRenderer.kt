@@ -592,7 +592,7 @@ class CombatRoadRenderer(
             showLowPolyClouds = theme in listOf(
                 TrackTheme.RIO_COAST, TrackTheme.FARM, TrackTheme.COASTAL, TrackTheme.INTERLAGOS,
                 TrackTheme.CANYON, TrackTheme.ALPINE, TrackTheme.FOREST, TrackTheme.SERRA_RASTRO,
-                TrackTheme.NATAL_BRIDGE, TrackTheme.BRASILIA_EIXAO
+                TrackTheme.NATAL_BRIDGE, TrackTheme.BRASILIA_EIXAO, TrackTheme.SANTOS_OUTRUN
             ),
             showRioHorizon = theme == TrackTheme.RIO_COAST,
             horizonTheme = theme
@@ -602,7 +602,7 @@ class CombatRoadRenderer(
             isMirrorPass -> 380f
             engine.currentWeather == WeatherType.FOG -> 360f
             engine.currentWeather == WeatherType.SANDSTORM || engine.currentWeather == WeatherType.STORM -> 440f
-            theme == TrackTheme.CYBERPUNK -> 1120f
+            theme == TrackTheme.CYBERPUNK || theme == TrackTheme.SANTOS_OUTRUN -> 1120f
             theme == TrackTheme.RIO_COAST -> 1360f
             theme == TrackTheme.FARM -> 980f
             theme in listOf(TrackTheme.COASTAL, TrackTheme.NATAL_BRIDGE, TrackTheme.BRASILIA_EIXAO, TrackTheme.NEON, TrackTheme.PAULISTA) -> 960f

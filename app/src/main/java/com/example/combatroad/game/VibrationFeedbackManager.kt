@@ -451,7 +451,7 @@ class VibrationFeedbackManager(private val appContext: Context?) {
             }
         } else if (surfaceType == SurfaceType.SHOULDER) {
             when (trackTheme) {
-                TrackTheme.COASTAL, TrackTheme.CANYON, TrackTheme.RIO_COAST, TrackTheme.NATAL_BRIDGE -> {
+                TrackTheme.COASTAL, TrackTheme.CANYON, TrackTheme.RIO_COAST, TrackTheme.NATAL_BRIDGE, TrackTheme.SANTOS_OUTRUN -> {
                     // Terreno Arenoso / Sand: soft continuous gritty resistance
                     val interval = 52L
                     if (now - lastTerrainPulseMs >= interval) {

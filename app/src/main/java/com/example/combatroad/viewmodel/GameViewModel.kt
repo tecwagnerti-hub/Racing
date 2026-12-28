@@ -1571,7 +1571,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         loopZones = spec.loopZones,
                         seedKey = spec.id,
                         isPointToPoint = spec.isPointToPoint,
-                        includeStrategicBoostArrows = true
+                        includeStrategicBoostArrows = true,
+                        extraBoostArrows = spec.extraBoostArrows
                     )
                 )
             }
@@ -2737,7 +2738,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         loopZones = spec.loopZones,
                         seedKey = spec.id,
                         isPointToPoint = spec.isPointToPoint,
-                        includeStrategicBoostArrows = true
+                        includeStrategicBoostArrows = true,
+                        extraBoostArrows = spec.extraBoostArrows
                     )
                 )
             }

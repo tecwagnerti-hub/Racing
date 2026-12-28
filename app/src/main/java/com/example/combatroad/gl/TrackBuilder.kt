@@ -130,6 +130,7 @@ class TrackBuilder(private val textures: TextureManager) {
                 TrackTheme.ALPINE -> MountainAndSnowWorldBuilder.buildAlpineHorizonPanorama()
                 TrackTheme.SERRA_RASTRO -> MountainAndSnowWorldBuilder.buildSerraRastroHorizonPanorama()
                 TrackTheme.CYBERPUNK -> CyberShanghaiBuilder.buildCyberHorizonPanorama()
+                TrackTheme.SANTOS_OUTRUN -> SantosOutRunWorldBuilder.buildSantosOutRunHorizonPanorama()
                 else -> rioHorizonMesh
             }
         }
@@ -459,6 +460,7 @@ class TrackBuilder(private val textures: TextureManager) {
         val shoulderColor = when (spec.theme) {
             TrackTheme.COASTAL -> 0xFFFDE68A.toInt()
             TrackTheme.RIO_COAST -> 0xFFBCC4CE.toInt()
+            TrackTheme.SANTOS_OUTRUN -> 0xFFE3DFD3.toInt()
             TrackTheme.CANYON -> 0xFFD97706.toInt()
             TrackTheme.ALPINE -> 0xFFE2E8F0.toInt()
             TrackTheme.FARM -> 0xFF938748.toInt()
@@ -471,6 +473,7 @@ class TrackBuilder(private val textures: TextureManager) {
         val rCol = when (spec.theme) {
             TrackTheme.NEON, TrackTheme.CYBERPUNK -> 0xFF334155.toInt()
             TrackTheme.RIO_COAST -> 0xFF5D7A6E.toInt() // crisp sage-green metal highway guardrail matching reference
+            TrackTheme.SANTOS_OUTRUN -> 0xFFE2E8F0.toInt()
             else -> 0xFFCBD5E1.toInt()
         }
         val cr = ((rCol ushr 16) and 0xFF) / 255f

@@ -87,7 +87,9 @@ object EngineSoundProfiles {
                 spec.bodyStyle == CarBodyStyle.OPENWHEEL || spec.bodyStyle == CarBodyStyle.TOURING ->
                 EngineArchitecture.V8_FLATPLANE_DTM
             id.contains("spectre") || id.contains("veneno") || id.contains("valkyrie-gtr") ||
-                spec.bodyStyle == CarBodyStyle.WINGCAR || spec.bodyStyle == CarBodyStyle.TRACKCAR ->
+                id.contains("outrun") || id.contains("testarossa") ||
+                spec.bodyStyle == CarBodyStyle.WINGCAR || spec.bodyStyle == CarBodyStyle.TRACKCAR ||
+                spec.bodyStyle == CarBodyStyle.TESTAROSSA_SPIDER ->
                 EngineArchitecture.V12_EXOTIC_SCREAM
             id.contains("veloce-gt") || id.contains("911") || spec.bodyStyle == CarBodyStyle.GT ->
                 EngineArchitecture.FLAT6_GT3

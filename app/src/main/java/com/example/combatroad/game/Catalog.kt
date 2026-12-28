@@ -183,6 +183,9 @@ object Catalog {
         CarSpec("monza-twin", "Ferrari F40 Twin-Turbo", CarCategoryId.B, "Super V8", CarBodyStyle.SPORT,
             "O Ícone",
             hex("#DC2626"), hex("#090D16"), hex("#FACC15"), gearCount = 5, stats = CarStats(82, 84, 83, 58), codename = "O Ícone"),
+        CarSpec("outrun-spider-86", "Ferrari Testarossa Spider '86", CarCategoryId.B, "Flat-12 Out Run", CarBodyStyle.TESTAROSSA_SPIDER,
+            "A Lenda 86",
+            hex("#DC1428"), hex("#141822"), hex("#FACC15"), gearCount = 5, stats = CarStats(84, 85, 86, 62), codename = "A Lenda 86"),
 
         // Classe A
         CarSpec("ford-gt", "Ford GT", CarCategoryId.A, "Le Mans", CarBodyStyle.FORDGT,
@@ -563,6 +566,32 @@ object Catalog {
                 cp(1856f, 5.3f, 2349f), cp(2291f, 10.6f, 2146f), cp(2813f, 16.5f, 2117f), cp(3364f, 17.1f, 2146f),
                 cp(3886f, 11.8f, 2233f), cp(4408f, 4.1f, 2407f), cp(4930f, 3.0f, 2639f)
             )
+        ),
+        TrackSpec(
+            id = "sp-santos-outrun", name = "Orla de Santos Out Run '86", location = "Santos · SP",
+            theme = TrackTheme.SANTOS_OUTRUN, defaultWeather = WeatherType.CLEAR, isPointToPoint = true,
+            description = "Pôr do sol retrô de 1986 pela Orla de Santos (José Menino à Ponta da Praia): Emissário Submarino, escultura de Tomie Ohtake, Ilha Urubuqueçaba, Canais 1 a 6, Concha Acústica, Prédios Tortos, Aquário e só setas de nitro — sem power-ups!",
+            roadWidth = 32f, defaultLaps = 1, gripFactor = 1.03f, windX = -3.8f, windZ = 1.2f,
+            skyTopHex = hex("#1E1B5E"), skyHorizonHex = hex("#FF6B6B"), fogHex = hex("#FF9E7A"),
+            groundHex = hex("#1E8E42"), roadHex = hex("#221C30"), curbPrimaryHex = hex("#FF2E88"),
+            curbSecondaryHex = hex("#FFD166"), accentLightHex = hex("#00E5FF"),
+            disablePowerUps = true,
+            extraBoostArrows = true,
+            controlPoints = listOf(
+                cp(0f, 2.0f, -260f),
+                cp(28f, 2.0f, 180f),
+                cp(96f, 2.0f, 640f),
+                cp(195f, 2.0f, 1100f),
+                cp(248f, 2.0f, 1560f),
+                cp(330f, 2.0f, 2020f),
+                cp(485f, 2.0f, 2460f),
+                cp(690f, 2.0f, 2860f),
+                cp(840f, 2.0f, 3300f),
+                cp(980f, 2.0f, 3760f),
+                cp(1195f, 2.0f, 4190f),
+                cp(1450f, 2.0f, 4560f),
+                cp(1680f, 2.0f, 4920f)
+            )
         )
     )
 
@@ -775,6 +804,14 @@ object Catalog {
             pal("preto-nero", "Nero Daytona", "#1E293B", "#090D16", "#DC2626"),
             pal("branco-bianco", "Bianco Avus", "#F8FAFC", "#DC2626", "#0F172A"),
             pal("grafite-titanium", "Grigio Titanio", "#475569", "#090D16", "#F59E0B")
+        ),
+        "outrun-spider-86" to listOf(
+            pal("rosso-outrun", "Rosso Corsa '86", "#DC1428", "#141822", "#FACC15"),
+            pal("miami-white", "Bianco Miami", "#F8FAFC", "#141822", "#00E5FF"),
+            pal("sunset-gold", "Ouro Pôr do Sol", "#F59E0B", "#1E1B5E", "#FF2E88"),
+            pal("synth-violet", "Violeta Synthwave", "#7C3AED", "#0F172A", "#00E5FF"),
+            pal("giallo-modena", "Giallo Modena", "#EAB308", "#141822", "#DC1428"),
+            pal("turbo-cyan", "Ciano Arcade", "#06B6D4", "#0F172A", "#FF2E88")
         ),
         "sakura-drift" to listOf(
             pal("azul-bayside", "Bayside Blue", "#0284C7", "#090D16", "#F472B6"),

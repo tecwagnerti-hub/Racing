@@ -1109,6 +1109,13 @@ object CarBodyParts {
                 )
             }
 
+            CarBodyStyle.TESTAROSSA_SPIDER -> {
+                OutRunTestarossaGeometry.assembleTestarossaSpider(
+                    spec, bodyParts, trimParts, headParts, tailParts, chromeParts, amberParts,
+                    extraDecals, glassParts, clearLensParts
+                )
+            }
+
             CarBodyStyle.BEETLE -> {
                 FuscaGeometry.assemble(
                     spec, bodyParts, trimParts, headParts, tailParts, chromeParts, amberParts,
