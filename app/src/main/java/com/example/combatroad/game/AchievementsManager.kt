@@ -35,114 +35,114 @@ object AchievementsManager {
 
     val ALL_ACHIEVEMENTS: List<AchievementSpec> = listOf(
         AchievementSpec(
-            id = "races_10",
+            id = "races_25",
             title = "Estrada Aberta",
-            description = "Complete 10 corridas em qualquer modo.",
-            targetValue = 10f,
+            description = "Complete 25 corridas em qualquer modo.",
+            targetValue = 25f,
             unitLabel = "corridas",
-            rewardPoints = 500
-        ),
-        AchievementSpec(
-            id = "win_streak_3",
-            title = "Embalado",
-            description = "Chegue em 1º lugar 3 vezes seguidas.",
-            targetValue = 3f,
-            unitLabel = "vitórias",
-            rewardPoints = 600
+            rewardPoints = 1200
         ),
         AchievementSpec(
             id = "win_streak_5",
-            title = "Imbatível",
+            title = "Embalado",
             description = "Chegue em 1º lugar 5 vezes seguidas.",
             targetValue = 5f,
             unitLabel = "vitórias",
-            rewardPoints = 1200,
-            rewardCash = 150
+            rewardPoints = 1500
+        ),
+        AchievementSpec(
+            id = "win_streak_10",
+            title = "Imbatível",
+            description = "Chegue em 1º lugar 10 vezes seguidas.",
+            targetValue = 10f,
+            unitLabel = "vitórias",
+            rewardPoints = 3000,
+            rewardCash = 200
         ),
         AchievementSpec(
             id = "all_difficulties",
             title = "Versátil",
-            description = "Complete 2 corridas no Fácil, 2 no Médio e 2 no Difícil.",
-            targetValue = 6f,
+            description = "Complete 5 corridas no Fácil, 5 no Médio e 5 no Difícil.",
+            targetValue = 15f,
             unitLabel = "corridas",
-            rewardPoints = 900
+            rewardPoints = 2000
         ),
         AchievementSpec(
-            id = "split_screen_3",
+            id = "split_screen_10",
             title = "Rei da Tela Dividida",
-            description = "Complete 3 corridas no modo Tela Dividida.",
-            targetValue = 3f,
+            description = "Complete 10 corridas no modo Tela Dividida.",
+            targetValue = 10f,
             unitLabel = "corridas",
-            rewardPoints = 500,
+            rewardPoints = 1000,
             rewardCarId = "vortex-hatch" // VW Golf GTI (Classe D)
         ),
         AchievementSpec(
-            id = "lan_online_3",
+            id = "lan_online_15",
             title = "Mestre da Rede",
-            description = "Complete 3 corridas em Rede Local (LAN) ou Online.",
-            targetValue = 3f,
+            description = "Complete 15 corridas em Rede Local (LAN) ou Online.",
+            targetValue = 15f,
             unitLabel = "corridas",
-            rewardPoints = 800,
+            rewardPoints = 2000,
             rewardCarId = "titan-v8" // Dodge Charger R/T '70 (Classe C)
         ),
         AchievementSpec(
-            id = "drift_3_min",
+            id = "drift_10_min",
             title = "Lenda do Drift",
-            description = "Acumule 3 minutos (180s) em derrapagem ativa.",
-            targetValue = 180f,
+            description = "Acumule 10 minutos (600s) em derrapagem ativa.",
+            targetValue = 600f,
             unitLabel = "s",
-            rewardPoints = 700
+            rewardPoints = 1800
         ),
         AchievementSpec(
-            id = "clean_races_3",
+            id = "clean_races_15",
             title = "Piloto Limpo",
-            description = "Complete 3 corridas sem sofrer nenhum dano.",
-            targetValue = 3f,
+            description = "Complete 15 corridas sem sofrer nenhum dano.",
+            targetValue = 15f,
             unitLabel = "corridas",
-            rewardPoints = 1000,
+            rewardPoints = 3000,
             rewardCarId = "sakura-drift" // Nissan Skyline GT-R R34 (Classe B)
         ),
         AchievementSpec(
-            id = "no_pu_hard_wins_3",
+            id = "no_pu_hard_wins_25",
             title = "Purista da Velocidade",
-            description = "Vença 3 corridas no Difícil (LENDA) sem usar Power-Ups.",
-            targetValue = 3f,
+            description = "Vença 25 corridas no Difícil (LENDA) sem usar Power-Ups.",
+            targetValue = 25f,
             unitLabel = "vitórias",
-            rewardPoints = 1800,
-            rewardCarId = "koenigsegg-agera-r" // Koenigsegg Agera R (Classe A)
+            rewardPoints = 5000,
+            rewardCarId = "mirage-f1" // McLaren Senna (entrada da Classe A)
         ),
         AchievementSpec(
-            id = "high_speed_15s",
+            id = "high_speed_60s",
             title = "Quebra de Barreira",
-            description = "Mantenha 220 km/h ou mais por 15 segundos acumulados.",
-            targetValue = 15f,
+            description = "Mantenha 220 km/h ou mais por 60 segundos acumulados.",
+            targetValue = 60f,
             unitLabel = "s",
-            rewardPoints = 500
+            rewardPoints = 1500
         ),
         AchievementSpec(
-            id = "wrecked_5",
+            id = "wrecked_15",
             title = "Fênix do Asfalto",
-            description = "Seja destruído 5 vezes e continue correndo.",
-            targetValue = 5f,
+            description = "Seja destruído 15 vezes e continue correndo.",
+            targetValue = 15f,
             unitLabel = "vezes",
-            rewardPoints = 400
-        ),
-        AchievementSpec(
-            id = "wreck_enemies_10",
-            title = "Demolidor",
-            description = "Destrua 10 carros adversários na pista.",
-            targetValue = 10f,
-            unitLabel = "rivais",
-            rewardPoints = 1100,
-            rewardCash = 100
-        ),
-        AchievementSpec(
-            id = "buy_cash_500",
-            title = "Patrocinador",
-            description = "Compre um total de 500 Cash na Loja.",
-            targetValue = 500f,
-            unitLabel = "Cash",
             rewardPoints = 1000
+        ),
+        AchievementSpec(
+            id = "wreck_enemies_30",
+            title = "Demolidor",
+            description = "Destrua 30 carros adversários na pista.",
+            targetValue = 30f,
+            unitLabel = "rivais",
+            rewardPoints = 2500,
+            rewardCash = 150
+        ),
+        AchievementSpec(
+            id = "buy_cash_1000",
+            title = "Patrocinador",
+            description = "Compre um total de 1.000 Cash na Loja.",
+            targetValue = 1000f,
+            unitLabel = "Cash",
+            rewardPoints = 2000
         )
     )
 
@@ -154,18 +154,18 @@ object AchievementsManager {
     fun getCurrentValue(spec: AchievementSpec, records: CareerRecords): Float {
         val s = records.achievementStats
         return when (spec.id) {
-            "races_10" -> records.totalRaces.toFloat()
-            "win_streak_3", "win_streak_5" -> s.bestWinStreak.toFloat()
-            "all_difficulties" -> (min(2, s.racesEasy) + min(2, s.racesMedium) + min(2, s.racesHard)).toFloat()
-            "split_screen_3" -> s.racesSplitScreen.toFloat()
-            "lan_online_3" -> (s.racesLan + s.racesOnline).toFloat()
-            "drift_3_min" -> s.totalDriftSeconds
-            "clean_races_3" -> s.cleanRaces.toFloat()
-            "no_pu_hard_wins_3" -> s.noPowerUpHardWins.toFloat()
-            "high_speed_15s" -> s.highSpeedSeconds
-            "wrecked_5" -> s.timesWrecked.toFloat()
-            "wreck_enemies_10" -> s.enemiesWrecked.toFloat()
-            "buy_cash_500" -> s.cashPurchased.toFloat()
+            "races_25" -> records.totalRaces.toFloat()
+            "win_streak_5", "win_streak_10" -> s.bestWinStreak.toFloat()
+            "all_difficulties" -> (min(5, s.racesEasy) + min(5, s.racesMedium) + min(5, s.racesHard)).toFloat()
+            "split_screen_10" -> s.racesSplitScreen.toFloat()
+            "lan_online_15" -> (s.racesLan + s.racesOnline).toFloat()
+            "drift_10_min" -> s.totalDriftSeconds
+            "clean_races_15" -> s.cleanRaces.toFloat()
+            "no_pu_hard_wins_25" -> s.noPowerUpHardWins.toFloat()
+            "high_speed_60s" -> s.highSpeedSeconds
+            "wrecked_15" -> s.timesWrecked.toFloat()
+            "wreck_enemies_30" -> s.enemiesWrecked.toFloat()
+            "buy_cash_1000" -> s.cashPurchased.toFloat()
             else -> 0f
         }
     }

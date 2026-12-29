@@ -212,19 +212,25 @@ object CareerEconomy {
         if (spec?.category == CarCategoryId.BRAZUKA || baseId == "outrun-spider-86" || idx < FREE_STARTER_CARS) {
             return CarUnlockCost(pointsCost = 0, cashCost = 0, queuePosition = idx + 1)
         }
-        // Count only paid cars before this one so free Brazuka cars never inflate higher-class prices
+        // Count only paid cars before and total paid cars so free Brazuka/starter cars never skew pricing
         var paidRank = 0
-        for (i in FREE_STARTER_CARS..idx) {
+        var totalPaidCars = 0
+        for (i in FREE_STARTER_CARS until queue.size) {
             val c = queue[i]
             if (c.category != CarCategoryId.BRAZUKA && c.id != "outrun-spider-86") {
-                paidRank++
+                totalPaidCars++
+                if (i <= idx) paidRank++
             }
         }
         paidRank = max(1, paidRank)
-        // Balanced curve: all 33 paid cars sum to ~88,000 PTS (~10h nonstop on Medium, less with achievements)
-        val rawPoints = 90 * paidRank + 3 * paidRank * paidRank
-        val points = max(100, (rawPoints / 50.0).roundToInt() * 50)
-        val cash = max(25, ((points * 0.16f) / 5f).roundToInt() * 5)
+        totalPaidCars = max(paidRank, totalPaidCars)
+        // Exact 10h nonstop benchmark on PRO (~7,956 PTS/h, ~4.06 min/race):
+        // Last paid car (Rimac Nevera EV) = 80,000 PTS (~10h03m saving without spending)
+        // Each car below costs 2,400 PTS less (~18 min less gameplay per car)
+        val rawPoints = 80_000 - (totalPaidCars - paidRank) * 2_400
+        val points = max(1_000, rawPoints)
+        // Aligned with Store POINT_PACKS ratio (10,000 PTS = 950 Cash -> 0.095 Cash/PT)
+        val cash = max(25, ((points * 0.095f) / 5f).roundToInt() * 5)
         return CarUnlockCost(pointsCost = points, cashCost = cash, queuePosition = idx + 1)
     }
 

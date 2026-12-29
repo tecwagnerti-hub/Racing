@@ -1191,23 +1191,52 @@ class CombatRoadCoreTest {
     }
 
     @Test
-    fun careerUnlockCurveSumsToRoughlyTenHours() {
-        val paidCars = Catalog.CARS_CATALOG.filter { !CareerEconomy.isCarUnlocked(it.id, CareerRecords()) }
-        val totalPts = paidCars.sumOf { CareerEconomy.getUnlockCost(it.id).pointsCost }
-        val rimacCost = CareerEconomy.getUnlockCost("solaris-zero").pointsCost
+    fun careerUnlockCurveTargetsTenHoursLinearly() {
+        val paidCars = Catalog.CARS_CATALOG
+            .filter { !CareerEconomy.isCarUnlocked(it.id, CareerRecords()) }
+            .sortedBy { CareerEconomy.getUnlockCost(it.id).queuePosition }
+        assertEquals("Expected 33 paid cars", 33, paidCars.size)
 
-        assertTrue("Expected ~33 paid cars, got ${paidCars.size}", paidCars.size == 33)
-        assertTrue("Expected total paid points near 88,000 (~10h), got $totalPts", totalPts in 80_000..95_000)
-        assertEquals(6250, rimacCost)
+        val firstCost = CareerEconomy.getUnlockCost(paidCars.first().id).pointsCost
+        val secondCost = CareerEconomy.getUnlockCost(paidCars[1].id).pointsCost
+        val rimacCost = CareerEconomy.getUnlockCost("solaris-zero").pointsCost
+        val porsche919Cost = CareerEconomy.getUnlockCost("hyperion-x").pointsCost
+
+        assertEquals(80_000, rimacCost)
+        assertEquals(77_600, porsche919Cost)
+        assertEquals(2_400, rimacCost - porsche919Cost)
+        assertEquals(2_400, secondCost - firstCost)
+        assertEquals(3_200, firstCost)
     }
 
     @Test
     fun achievementsUnlockCarsAndRewards() {
         var recs = CareerRecords()
 
-        // Split-screen 3 races -> unlocks vortex-hatch (Class D)
+        // 3 races should NOT unlock any car reward anymore
         repeat(3) {
-            val res = AchievementsManager.evaluateRaceAchievements(
+            recs = AchievementsManager.evaluateRaceAchievements(
+                prev = recs,
+                raceMode = RaceMode.LAN,
+                difficulty = DifficultyLevel.LENDA,
+                rank = 1,
+                driftSec = 20f,
+                damageTaken = 0,
+                powerUpsUsed = 0,
+                highSpeedSec = 5f,
+                timesWrecked = 1,
+                enemiesWrecked = 2,
+                isOnline = true
+            ).nextRecords
+        }
+        assertFalse("3 wins must NOT unlock any Class A car", recs.unlockedCarIds.contains("mirage-f1"))
+        assertFalse("3 wins must NOT unlock Koenigsegg", recs.unlockedCarIds.contains("koenigsegg-agera-r"))
+        assertFalse("3 LAN races must NOT unlock titan-v8", recs.unlockedCarIds.contains("titan-v8"))
+        assertFalse("3 clean races must NOT unlock sakura-drift", recs.unlockedCarIds.contains("sakura-drift"))
+
+        // 10 split-screen races with drift/high-speed/clean/wrecks -> Class D & stats achievements
+        repeat(10) {
+            recs = AchievementsManager.evaluateRaceAchievements(
                 prev = recs,
                 raceMode = RaceMode.SPLIT,
                 difficulty = DifficultyLevel.AMADOR,
@@ -1215,49 +1244,51 @@ class CombatRoadCoreTest {
                 driftSec = 60f,
                 damageTaken = 0,
                 powerUpsUsed = 0,
-                highSpeedSec = 5f,
+                highSpeedSec = 6f,
                 timesWrecked = 2,
-                enemiesWrecked = 4,
+                enemiesWrecked = 3,
                 isOnline = false
-            )
-            recs = res.nextRecords
+            ).nextRecords
         }
-        assertTrue("split_screen_3 should unlock", recs.unlockedAchievementIds.contains("split_screen_3"))
+        assertTrue("split_screen_10 should unlock", recs.unlockedAchievementIds.contains("split_screen_10"))
         assertTrue("vortex-hatch should unlock", recs.unlockedCarIds.contains("vortex-hatch"))
-        assertTrue("clean_races_3 should unlock", recs.unlockedAchievementIds.contains("clean_races_3"))
-        assertTrue("sakura-drift should unlock", recs.unlockedCarIds.contains("sakura-drift"))
-        assertTrue("drift_3_min should unlock", recs.unlockedAchievementIds.contains("drift_3_min"))
-        assertTrue("high_speed_15s should unlock", recs.unlockedAchievementIds.contains("high_speed_15s"))
-        assertTrue("wrecked_5 should unlock", recs.unlockedAchievementIds.contains("wrecked_5"))
-        assertTrue("wreck_enemies_10 should unlock", recs.unlockedAchievementIds.contains("wreck_enemies_10"))
+        assertTrue("clean_races_15 should NOT unlock yet at 13", !recs.unlockedAchievementIds.contains("clean_races_15"))
+        assertTrue("drift_10_min should unlock", recs.unlockedAchievementIds.contains("drift_10_min"))
+        assertTrue("high_speed_60s should unlock", recs.unlockedAchievementIds.contains("high_speed_60s"))
+        assertTrue("wrecked_15 should unlock", recs.unlockedAchievementIds.contains("wrecked_15"))
+        assertTrue("wreck_enemies_30 should unlock", recs.unlockedAchievementIds.contains("wreck_enemies_30"))
 
-        // 3 LAN/Online wins on LENDA with 0 power-ups -> unlocks titan-v8 (C), koenigsegg-agera-r (A), win_streak_3
-        repeat(3) {
-            val res = AchievementsManager.evaluateRaceAchievements(
+        // Finish 22 more Hard no-PU wins on LAN/Online (total 25 Hard no-PU wins, 25 LAN/Online)
+        repeat(22) {
+            recs = AchievementsManager.evaluateRaceAchievements(
                 prev = recs,
                 raceMode = RaceMode.LAN,
                 difficulty = DifficultyLevel.LENDA,
                 rank = 1,
                 driftSec = 0f,
-                damageTaken = 10,
+                damageTaken = 0,
                 powerUpsUsed = 0,
                 highSpeedSec = 0f,
                 timesWrecked = 0,
                 enemiesWrecked = 0,
-                isOnline = it == 2
-            )
-            recs = res.nextRecords
+                isOnline = it % 2 == 0
+            ).nextRecords
         }
-        assertTrue("lan_online_3 should unlock", recs.unlockedAchievementIds.contains("lan_online_3"))
+        assertTrue("lan_online_15 should unlock", recs.unlockedAchievementIds.contains("lan_online_15"))
         assertTrue("titan-v8 should unlock", recs.unlockedCarIds.contains("titan-v8"))
-        assertTrue("no_pu_hard_wins_3 should unlock", recs.unlockedAchievementIds.contains("no_pu_hard_wins_3"))
-        assertTrue("koenigsegg-agera-r should unlock", recs.unlockedCarIds.contains("koenigsegg-agera-r"))
-        assertTrue("win_streak_3 should unlock", recs.unlockedAchievementIds.contains("win_streak_3"))
+        assertTrue("clean_races_15 should unlock", recs.unlockedAchievementIds.contains("clean_races_15"))
+        assertTrue("sakura-drift should unlock", recs.unlockedCarIds.contains("sakura-drift"))
+        assertTrue("no_pu_hard_wins_25 should unlock", recs.unlockedAchievementIds.contains("no_pu_hard_wins_25"))
+        assertTrue("mirage-f1 (entry Class A) should unlock", recs.unlockedCarIds.contains("mirage-f1"))
+        assertFalse("koenigsegg-agera-r must stay locked", recs.unlockedCarIds.contains("koenigsegg-agera-r"))
+        assertTrue("win_streak_5 should unlock", recs.unlockedAchievementIds.contains("win_streak_5"))
+        assertTrue("win_streak_10 should unlock", recs.unlockedAchievementIds.contains("win_streak_10"))
 
         // Cash purchase achievement
-        val cashRes = AchievementsManager.evaluateCashPurchaseAchievements(recs, 500)
-        assertTrue("buy_cash_500 should unlock", cashRes.nextRecords.unlockedAchievementIds.contains("buy_cash_500"))
-        assertTrue(cashRes.nextRecords.careerPoints > recs.careerPoints)
+        val cashBefore = AchievementsManager.evaluateCashPurchaseAchievements(recs, 500)
+        assertFalse("500 Cash should not unlock buy_cash_1000", cashBefore.nextRecords.unlockedAchievementIds.contains("buy_cash_1000"))
+        val cashAfter = AchievementsManager.evaluateCashPurchaseAchievements(cashBefore.nextRecords, 500)
+        assertTrue("1000 Cash should unlock buy_cash_1000", cashAfter.nextRecords.unlockedAchievementIds.contains("buy_cash_1000"))
     }
 
     @Test
