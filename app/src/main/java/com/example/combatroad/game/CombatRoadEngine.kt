@@ -196,6 +196,15 @@ class CombatRoadEngine(
     @Volatile var showcaseWheelVel: Float = 0f
     @Volatile var showcaseThrottle: Float = 0f
     @Volatile var showcaseBrake: Float = 0f
+    @Volatile var showcaseCarZ: Float = 0f
+    @Volatile var showcaseCarHeading: Float = 0f
+    @Volatile var showcaseDoorOpen: Float = 0f
+    private enum class ShowcaseTransPhase { IDLE, ALIGNING, EXITING, ENTERING }
+    @Volatile private var showcaseTransPhase: ShowcaseTransPhase = ShowcaseTransPhase.IDLE
+    private var showcaseTransTimer: Float = 0f
+    private var pendingShowcaseCar: CarSpec? = null
+    private var pendingShowcaseSilhouette: Boolean = false
+    private var showcaseStartAngle: Float = 0f
 
     // Racers & World Objects
     val racers = mutableListOf<RacerState>()
@@ -469,6 +478,12 @@ class CombatRoadEngine(
             showcaseSplitMode = splitCars != null
             showcaseSilhouette = silhouette && splitCars == null
             showcaseCars = (splitCars ?: listOf(carSpec)).toMutableList()
+            showcaseTransPhase = ShowcaseTransPhase.IDLE
+            showcaseTransTimer = 0f
+            pendingShowcaseCar = null
+            showcaseCarZ = 0f
+            showcaseDoorOpen = 0f
+            showcaseCarHeading = showcaseTurntableAngle
             if (carChanged) {
                 showcaseTime = 0f
             }
@@ -478,6 +493,60 @@ class CombatRoadEngine(
             resultEmittedForRace = false
             splitGraceRemaining = -1f
             clearLanRuntimeState()
+            audio.updateEngine(false, 0f, false)
+            audio.updateDriftAudio(false, false, 0f, 0f, false, false, false)
+            audio.updatePoliceSiren(999f, false)
+            hudDirty = true
+        }
+    }
+
+    /**
+     * Smooth showroom car swap: turntable stops & aligns nose toward the South garage door (+Z),
+     * rolling door lifts, current car drives out, then the new car rolls in onto the turntable.
+     */
+    fun transitionShowcaseCar(carSpec: CarSpec, silhouette: Boolean = false) {
+        clearLanRuntimeState()
+        postCommand {
+            val prevFirst = showcaseCars.firstOrNull()
+            val alreadyIdleSameCar = showcaseMode &&
+                !showcaseSplitMode &&
+                showcaseTransPhase == ShowcaseTransPhase.IDLE &&
+                prevFirst?.id == carSpec.id &&
+                prevFirst.paletteId == carSpec.paletteId &&
+                showcaseSilhouette == silhouette
+            if (alreadyIdleSameCar) return@postCommand
+
+            phase = GamePhase.TITLE
+            showcaseMode = true
+            showcaseSplitMode = false
+            pendingShowcaseCar = carSpec
+            pendingShowcaseSilhouette = silhouette
+
+            if (prevFirst == null || showcaseCars.isEmpty()) {
+                showcaseCars = mutableListOf(carSpec)
+                showcaseSilhouette = silhouette
+                showcaseTime = 0f
+                showcaseTransPhase = ShowcaseTransPhase.ENTERING
+                showcaseTransTimer = 0f
+                showcaseCarZ = 14.4f
+                showcaseCarHeading = PI.toFloat()
+                showcaseTurntableAngle = 0f
+                showcaseDoorOpen = 1f
+                audio.playShowcaseCarEnter()
+            } else {
+                // If already exiting/entering, update the incoming target smoothly without restarting
+                if (showcaseTransPhase == ShowcaseTransPhase.IDLE) {
+                    showcaseStartAngle = showcaseTurntableAngle
+                    showcaseTransPhase = ShowcaseTransPhase.ALIGNING
+                    showcaseTransTimer = 0f
+                    audio.playShowcaseStop()
+                }
+            }
+            finishCountdownTimer = 0f
+            countdownTimer = 0f
+            countdownLabel = ""
+            resultEmittedForRace = false
+            splitGraceRemaining = -1f
             audio.updateEngine(false, 0f, false)
             audio.updateDriftAudio(false, false, 0f, 0f, false, false, false)
             audio.updatePoliceSiren(999f, false)
@@ -2762,21 +2831,112 @@ class CombatRoadEngine(
         val dt = rawDt.coerceIn(0.001f, MAX_FRAME_DT)
         if (showcaseMode) {
             showcaseTime += dt
-            if (showcaseDragPauseTimer > 0f) {
-                showcaseDragPauseTimer = max(0f, showcaseDragPauseTimer - dt)
-            } else {
-                showcaseTurntableAngle = (showcaseTurntableAngle + dt * 0.22f) % (2f * PI.toFloat())
+            when (showcaseTransPhase) {
+                ShowcaseTransPhase.IDLE -> {
+                    if (showcaseDragPauseTimer > 0f) {
+                        showcaseDragPauseTimer = max(0f, showcaseDragPauseTimer - dt)
+                    } else {
+                        showcaseTurntableAngle = (showcaseTurntableAngle + dt * 0.22f) % (2f * PI.toFloat())
+                    }
+                    showcaseCarZ = 0f
+                    showcaseCarHeading = showcaseTurntableAngle
+                    showcaseDoorOpen = max(0f, showcaseDoorOpen - dt * 2.4f)
+                    if (showcaseBrake > 0.05f) {
+                        showcaseWheelVel = max(0f, showcaseWheelVel - 42f * dt)
+                    } else if (showcaseThrottle > 0.05f) {
+                        val targetVel = showcaseThrottle.coerceIn(0f, 1f) * 26f
+                        showcaseWheelVel += (targetVel - showcaseWheelVel) * (1f - exp(-6f * dt))
+                    } else {
+                        showcaseWheelVel *= exp(-2.2f * dt)
+                        if (showcaseWheelVel < 0.02f) showcaseWheelVel = 0f
+                    }
+                    showcaseWheelSpin = (showcaseWheelSpin + showcaseWheelVel * dt) % (2f * PI.toFloat())
+                }
+                ShowcaseTransPhase.ALIGNING -> {
+                    val dur = 0.36f
+                    showcaseTransTimer += dt
+                    val p = (showcaseTransTimer / dur).coerceIn(0f, 1f)
+                    val ease = 1f - (1f - p) * (1f - p) * (1f - p)
+                    // Shortest angular path toward 0 (nose pointing straight at garage door +Z)
+                    val twoPi = 2f * PI.toFloat()
+                    var diff = -showcaseStartAngle % twoPi
+                    if (diff > PI.toFloat()) diff -= twoPi
+                    if (diff < -PI.toFloat()) diff += twoPi
+                    showcaseTurntableAngle = showcaseStartAngle + diff * ease
+                    showcaseCarHeading = showcaseTurntableAngle
+                    showcaseCarZ = 0f
+                    showcaseDoorOpen = p.coerceIn(0f, 1f)
+                    showcaseWheelVel *= exp(-4f * dt)
+                    showcaseWheelSpin = (showcaseWheelSpin + showcaseWheelVel * dt) % twoPi
+                    if (p >= 1f) {
+                        showcaseTurntableAngle = 0f
+                        showcaseCarHeading = 0f
+                        showcaseDoorOpen = 1f
+                        showcaseTransPhase = ShowcaseTransPhase.EXITING
+                        showcaseTransTimer = 0f
+                        audio.playShowcaseCarExit()
+                    }
+                }
+                ShowcaseTransPhase.EXITING -> {
+                    val dur = 0.56f
+                    showcaseTransTimer += dt
+                    val p = (showcaseTransTimer / dur).coerceIn(0f, 1f)
+                    val easeIn = p * p
+                    showcaseCarZ = easeIn * 15.2f
+                    showcaseCarHeading = 0f
+                    showcaseDoorOpen = 1f
+                    showcaseWheelVel = 18f + 16f * p
+                    showcaseWheelSpin = (showcaseWheelSpin + showcaseWheelVel * dt) % (2f * PI.toFloat())
+                    if (p >= 1f) {
+                        val nextCar = pendingShowcaseCar
+                        if (nextCar != null) {
+                            showcaseCars = mutableListOf(nextCar)
+                            showcaseSilhouette = pendingShowcaseSilhouette
+                            showcaseTime = 0f
+                            pendingShowcaseCar = null
+                        }
+                        showcaseCarZ = 15.2f
+                        showcaseCarHeading = PI.toFloat()
+                        showcaseTransPhase = ShowcaseTransPhase.ENTERING
+                        showcaseTransTimer = 0f
+                        audio.playShowcaseCarEnter()
+                    }
+                }
+                ShowcaseTransPhase.ENTERING -> {
+                    val dur = 0.62f
+                    showcaseTransTimer += dt
+                    val p = (showcaseTransTimer / dur).coerceIn(0f, 1f)
+                    val easeOut = 1f - (1f - p) * (1f - p) * (1f - p)
+                    showcaseCarZ = 15.2f * (1f - easeOut)
+                    showcaseCarHeading = PI.toFloat()
+                    // Begin lowering the garage shutter smoothly once the new car clears the doorway
+                    showcaseDoorOpen = if (p < 0.62f) 1f else (1f - (p - 0.62f) / 0.38f).coerceIn(0f, 1f)
+                    showcaseWheelVel = 22f * (1f - p)
+                    showcaseWheelSpin = (showcaseWheelSpin + showcaseWheelVel * dt) % (2f * PI.toFloat())
+                    if (p >= 1f) {
+                        showcaseCarZ = 0f
+                        showcaseTurntableAngle = PI.toFloat()
+                        showcaseCarHeading = PI.toFloat()
+                        showcaseDoorOpen = 0f
+                        showcaseWheelVel = 0f
+                        val chained = pendingShowcaseCar
+                        if (chained != null &&
+                            (chained.id != showcaseCars.firstOrNull()?.id ||
+                                chained.paletteId != showcaseCars.firstOrNull()?.paletteId ||
+                                pendingShowcaseSilhouette != showcaseSilhouette)
+                        ) {
+                            showcaseStartAngle = showcaseTurntableAngle
+                            showcaseTransPhase = ShowcaseTransPhase.ALIGNING
+                            showcaseTransTimer = 0f
+                            audio.playShowcaseStop()
+                        } else {
+                            pendingShowcaseCar = null
+                            showcaseTransPhase = ShowcaseTransPhase.IDLE
+                            showcaseTransTimer = 0f
+                        }
+                    }
+                }
             }
-            if (showcaseBrake > 0.05f) {
-                showcaseWheelVel = max(0f, showcaseWheelVel - 42f * dt)
-            } else if (showcaseThrottle > 0.05f) {
-                val targetVel = showcaseThrottle.coerceIn(0f, 1f) * 26f
-                showcaseWheelVel += (targetVel - showcaseWheelVel) * (1f - exp(-6f * dt))
-            } else {
-                showcaseWheelVel *= exp(-2.2f * dt)
-                if (showcaseWheelVel < 0.02f) showcaseWheelVel = 0f
-            }
-            showcaseWheelSpin = (showcaseWheelSpin + showcaseWheelVel * dt) % (2f * PI.toFloat())
             if (hudDirty) {
                 hudDirty = false
                 onHudUpdate(buildHudSnapshot())

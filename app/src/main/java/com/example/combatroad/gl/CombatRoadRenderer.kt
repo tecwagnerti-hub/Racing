@@ -498,7 +498,13 @@ class CombatRoadRenderer(
             litShader.setInt("uTunnelLightCount", 0)
             litShader.setInt("uDetailedLighting", 0)
             litShader.setFloat("uAmbientIntensity", env.ambientIntensity * 1.28f)
-            trackBuilder.drawStudioGarage(litShader, cam.viewProjMatrix, turnRad, if (engine.showcaseSilhouette) 0xFF334155.toInt() else spec.accentHex)
+            trackBuilder.drawStudioGarage(
+                litShader,
+                cam.viewProjMatrix,
+                turnRad,
+                if (engine.showcaseSilhouette) 0xFF334155.toInt() else spec.accentHex,
+                doorOpenRatio = engine.showcaseDoorOpen
+            )
 
             // Restore showroom reflections & key/rim lights solely for the hero car
             litShader.setFloat("uStudioMode", 1.0f)
@@ -519,8 +525,8 @@ class CombatRoadRenderer(
             }
             fakeRacer.x = 0f
             fakeRacer.y = 0.15f
-            fakeRacer.z = 0f
-            fakeRacer.heading = turnRad
+            fakeRacer.z = if (count == 1) engine.showcaseCarZ else 0f
+            fakeRacer.heading = if (count == 1) engine.showcaseCarHeading else turnRad
             fakeRacer.bumblebeeBotRatio = 0f
 
             var beeFlash = 0f

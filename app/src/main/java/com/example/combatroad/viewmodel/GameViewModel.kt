@@ -88,7 +88,8 @@ data class CombatRoadUiState(
     val showGraphicsModal: Boolean = false,
     val codesMenuUnlocked: Boolean = false,
     val raceLoadingProgress: Float = 0f,
-    val menuShowcaseCar: CarSpec? = null
+    val menuShowcaseCar: CarSpec? = null,
+    val quickRacePreview: QuickRacePreview? = null
 )
 
 class GameViewModel(application: Application) : AndroidViewModel(application) {
@@ -183,6 +184,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (snap.phase != GamePhase.TITLE) return false
         val step = st.menuStep
         return step != MenuStep.TAP_TO_START && step != MenuStep.TITLE &&
+            step != MenuStep.QUICK_RANDOM &&
             step != MenuStep.STEP_CAR && step != MenuStep.SPLIT_CAR_SELECT &&
             step != MenuStep.LOADING && step != MenuStep.RACE_LOADING
     }
@@ -490,7 +492,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setTitleMenuFocusIndex(index: Int) {
-        val clamped = index.coerceIn(0, 6)
+        val clamped = index.coerceIn(0, 2)
         if (_uiState.value.titleMenuFocusIndex != clamped) {
             _uiState.update { it.copy(titleMenuFocusIndex = clamped) }
         }
@@ -498,13 +500,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun activateTitleMenuIndex(index: Int) {
         when (index) {
-            0 -> startQuickRace()
+            0 -> openQuickRaceRandomizer()
             1 -> openMode(RaceMode.CAREER)
-            2 -> openMode(RaceMode.STREET)
-            3 -> openLanMode()
-            4 -> openMode(RaceMode.SPLIT)
-            5 -> setMenuStep(MenuStep.STORE)
-            6 -> setMenuStep(MenuStep.OPTIONS)
+            2 -> openMode(RaceMode.SPLIT)
         }
     }
 
@@ -525,6 +523,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             syncShowcaseToSplitPlayers()
         } else if (step == MenuStep.TITLE) {
             rollRandomMenuShowcaseCar()
+        } else if (step == MenuStep.QUICK_RANDOM) {
+            val preview = _uiState.value.quickRacePreview
+            if (preview != null) {
+                engine.transitionShowcaseCar(preview.car, silhouette = false)
+            } else {
+                openQuickRaceRandomizer()
+            }
         } else {
             syncShowcaseToSelectedCar()
             if (step == MenuStep.LAN_LOBBY && isInternetMode()) {
@@ -643,13 +648,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val nextRec = TournamentManager.updateSelectedCarPalette(_uiState.value.careerRecords, carId, paletteId)
         storage.save(nextRec)
         _uiState.update { it.copy(careerRecords = nextRec) }
-        syncShowcaseToSelectedCar()
+        syncShowcaseToSelectedCar(animate = false)
     }
 
     fun applyCloudCareerRecords(merged: CareerRecords) {
         storage.save(merged)
         _uiState.update { it.copy(careerRecords = merged) }
-        syncShowcaseToSelectedCar()
+        syncShowcaseToSelectedCar(animate = false)
     }
 
     fun selectTrack(trackId: String) {
@@ -1017,7 +1022,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         )
         storage.save(next)
         _uiState.update { it.copy(careerRecords = next) }
-        syncShowcaseToSelectedCar()
+        syncShowcaseToSelectedCar(animate = false)
         audio.playFinishCelebration(1)
         return "Carro liberado com ${cost.pointsCost} pts!"
     }
@@ -1036,7 +1041,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         )
         storage.save(next)
         _uiState.update { it.copy(careerRecords = next) }
-        syncShowcaseToSelectedCar()
+        syncShowcaseToSelectedCar(animate = false)
         audio.playFinishCelebration(1)
         return "Carro liberado com ${cost.cashCost} Cash!"
     }
@@ -1229,6 +1234,132 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             traffic = randomTraffic,
             police = randomPolice,
             animals = randomAnimals,
+            powerUpsOn = true,
+            allowedPups = PowerUpType.ALL_STANDARD,
+            missionSpec = null,
+            splitCfg = null
+        )
+    }
+
+    private fun buildRandomQuickRacePreview(excludeCarId: String? = null): QuickRacePreview {
+        val pool = Catalog.CARS_CATALOG.filter { it.id != excludeCarId }.ifEmpty { Catalog.CARS_CATALOG }
+        val rawCar = pool.random()
+        val randomPaletteId = Catalog.getCarColorPalettes(rawCar).randomOrNull()?.id
+        val pickedCar = Catalog.applyCarColorPalette(rawCar, randomPaletteId)
+        val randomTrack = Catalog.TRACKS_CATALOG.random()
+        val randomWeather = WeatherType.entries.random()
+        val randomLaps = if (randomTrack.isPointToPoint) 1 else listOf(3, 4, 4, 4, 5, 6, 7, 8, 9).random()
+        val randomDiff = DifficultyLevel.entries.random()
+        val modeRoll = kotlin.random.Random.nextInt(4)
+        val (modeTitle, modeSubtitle, traffic, police) = when (modeRoll) {
+            0 -> QuadMode("RACHA URBANO", "Trânsito intenso e disputas fechadas", true, false)
+            1 -> QuadMode("CAÇADA POLICIAL", "Viaturas na cola e alta adrenalina", true, true)
+            2 -> QuadMode("CIRCUITO TURBO", "Pista limpa focada em velocidade", false, false)
+            else -> QuadMode("CORRIDA RÁPIDA", "Batalha total com power-ups", kotlin.random.Random.nextBoolean(), kotlin.random.Random.nextFloat() < 0.4f)
+        }
+        val animals = if (randomTrack.theme == TrackTheme.FARM || randomTrack.theme == TrackTheme.FOREST) {
+            kotlin.random.Random.nextFloat() < 0.7f
+        } else {
+            kotlin.random.Random.nextFloat() < 0.2f
+        }
+        return QuickRacePreview(
+            car = pickedCar,
+            paletteId = randomPaletteId,
+            track = randomTrack,
+            laps = randomLaps,
+            weather = randomWeather,
+            difficulty = randomDiff,
+            modeTitle = modeTitle,
+            modeSubtitle = modeSubtitle,
+            trafficEnabled = traffic,
+            policeEnabled = police,
+            animalsEnabled = animals
+        )
+    }
+
+    private data class QuadMode(
+        val title: String,
+        val subtitle: String,
+        val traffic: Boolean,
+        val police: Boolean
+    )
+
+    fun openQuickRaceRandomizer() {
+        val currentShowcaseId = _uiState.value.menuShowcaseCar?.id
+        val preview = buildRandomQuickRacePreview(excludeCarId = currentShowcaseId)
+        _uiState.update {
+            it.copy(
+                quickRacePreview = preview,
+                menuStep = MenuStep.QUICK_RANDOM,
+                raceMode = RaceMode.QUICK,
+                selectedCategory = preview.car.category,
+                selectedCarId = preview.car.id,
+                selectedTrackId = preview.track.id,
+                laps = preview.laps,
+                difficulty = preview.difficulty,
+                selectedWeather = preview.weather,
+                trafficEnabled = preview.trafficEnabled,
+                policeEnabled = preview.policeEnabled,
+                animalsEnabled = preview.animalsEnabled
+            )
+        }
+        audio.playQuickRaceRoll()
+        engine.transitionShowcaseCar(preview.car, silhouette = false)
+    }
+
+    fun rerollQuickRace() {
+        val currentCarId = _uiState.value.quickRacePreview?.car?.id
+        val preview = buildRandomQuickRacePreview(excludeCarId = currentCarId)
+        _uiState.update {
+            it.copy(
+                quickRacePreview = preview,
+                selectedCategory = preview.car.category,
+                selectedCarId = preview.car.id,
+                selectedTrackId = preview.track.id,
+                laps = preview.laps,
+                difficulty = preview.difficulty,
+                selectedWeather = preview.weather,
+                trafficEnabled = preview.trafficEnabled,
+                policeEnabled = preview.policeEnabled,
+                animalsEnabled = preview.animalsEnabled
+            )
+        }
+        audio.playQuickRaceRoll()
+        engine.transitionShowcaseCar(preview.car, silhouette = false)
+    }
+
+    fun confirmStartQuickRace() {
+        val preview = _uiState.value.quickRacePreview ?: return startQuickRace()
+        _uiState.update {
+            it.copy(
+                raceMode = RaceMode.QUICK,
+                selectedCategory = preview.car.category,
+                selectedCarId = preview.car.id,
+                selectedTrackId = preview.track.id,
+                laps = preview.laps,
+                difficulty = preview.difficulty,
+                selectedWeather = preview.weather,
+                trafficEnabled = preview.trafficEnabled,
+                policeEnabled = preview.policeEnabled,
+                animalsEnabled = preview.animalsEnabled,
+                lastEarnedCareerPoints = 0,
+                newlyUnlockedCarNames = emptyList(),
+                pendingRevealCars = emptyList(),
+                lastBonusBreakdown = null,
+                lastCareerStageResult = null,
+                tournamentState = null
+            )
+        }
+        launchEngineRace(
+            mode = RaceMode.QUICK,
+            car = preview.car,
+            trackId = preview.track.id,
+            laps = preview.laps,
+            weather = preview.weather,
+            diff = preview.difficulty,
+            traffic = preview.trafficEnabled,
+            police = preview.policeEnabled,
+            animals = preview.animalsEnabled,
             powerUpsOn = true,
             allowedPups = PowerUpType.ALL_STANDARD,
             missionSpec = null,
@@ -1691,7 +1822,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val palId = Catalog.getCarColorPalettes(base).randomOrNull()?.id
         val showcaseCar = Catalog.applyCarColorPalette(base, palId)
         _uiState.update { it.copy(menuShowcaseCar = showcaseCar) }
-        engine.enterMenuShowcase(showcaseCar, splitCars = null, silhouette = false)
+        if (prevId != null) {
+            engine.transitionShowcaseCar(showcaseCar, silhouette = false)
+        } else {
+            engine.enterMenuShowcase(showcaseCar, splitCars = null, silhouette = false)
+        }
     }
 
     private fun showCurrentMenuShowcaseCar() {
@@ -1703,11 +1838,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun syncShowcaseToSelectedCar() {
+    private fun syncShowcaseToSelectedCar(animate: Boolean = true) {
         val st = _uiState.value
         val spec = selectedCarSpec()
         val showSilhouette = !CareerEconomy.isCarRevealed(spec.id, st.careerRecords)
-        engine.enterMenuShowcase(spec, splitCars = null, silhouette = showSilhouette)
+        if (animate) {
+            engine.transitionShowcaseCar(spec, silhouette = showSilhouette)
+        } else {
+            engine.enterMenuShowcase(spec, splitCars = null, silhouette = showSilhouette)
+        }
     }
 
     private fun syncShowcaseToSplitPlayers() {
@@ -1967,12 +2106,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     when (keyCode) {
                         KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_W -> {
-                            val nextIdx = (st.titleMenuFocusIndex - 1 + 7) % 7
+                            val nextIdx = (st.titleMenuFocusIndex - 1 + 3) % 3
                             _uiState.update { it.copy(titleMenuFocusIndex = nextIdx) }
                             return true
                         }
                         KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_S -> {
-                            val nextIdx = (st.titleMenuFocusIndex + 1) % 7
+                            val nextIdx = (st.titleMenuFocusIndex + 1) % 3
                             _uiState.update { it.copy(titleMenuFocusIndex = nextIdx) }
                             return true
                         }
@@ -2110,6 +2249,23 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 MenuStep.CLOUD -> {
                     when (keyCode) {
                         KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_ESCAPE -> { setMenuStep(MenuStep.TITLE); return true }
+                        else -> return false
+                    }
+                }
+                MenuStep.QUICK_RANDOM -> {
+                    when (keyCode) {
+                        KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER -> {
+                            confirmStartQuickRace()
+                            return true
+                        }
+                        KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y -> {
+                            rerollQuickRace()
+                            return true
+                        }
+                        KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_ESCAPE -> {
+                            setMenuStep(MenuStep.TITLE)
+                            return true
+                        }
                         else -> return false
                     }
                 }
@@ -2397,6 +2553,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (snap.phase != GamePhase.TITLE) return false
         val step = st.menuStep
         return step != MenuStep.TAP_TO_START && step != MenuStep.TITLE &&
+            step != MenuStep.QUICK_RANDOM &&
             step != MenuStep.STEP_CAR && step != MenuStep.SPLIT_CAR_SELECT &&
             step != MenuStep.LOADING && step != MenuStep.RACE_LOADING
     }
@@ -2596,6 +2753,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     // --- Wi-Fi Local Network (LAN) Multiplayer ---
 
     private fun isInternetMode(): Boolean = _networkTransportMode.value == NetworkTransportMode.INTERNET_P2P
+
+    fun openLanLocalMode() {
+        setNetworkTransportMode(NetworkTransportMode.LOCAL_WIFI)
+        openLanMode()
+    }
+
+    fun openOnlineMode() {
+        setNetworkTransportMode(NetworkTransportMode.INTERNET_P2P)
+        openLanMode()
+    }
 
     fun openLanMode() {
         if (isInternetMode()) {

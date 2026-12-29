@@ -1,34 +1,39 @@
 package com.example.ui.menus
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.GenericShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.Storefront
-import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,17 +41,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,24 +62,13 @@ import com.example.combatroad.game.EngineArchitecture
 import com.example.combatroad.game.EngineSoundProfiles
 import com.example.combatroad.game.VehiclePhysics
 import com.example.combatroad.model.CarSpec
-import com.example.ui.theme.AaaCompactShape
 import com.example.ui.theme.CombatColors
 import com.example.ui.theme.OrbitronFamily
 import com.example.ui.theme.RajdhaniFamily
-import com.example.ui.theme.aaaCarbonGlassPanel
-import com.example.ui.theme.aaaGlowHalo
-import com.example.ui.theme.chamferShape
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private val SlantedMenuShape = GenericShape { size, _ ->
-    val slant = size.height * 0.22f
-    moveTo(slant, 0f)
-    lineTo(size.width, 0f)
-    lineTo(size.width - slant, size.height)
-    lineTo(0f, size.height)
-    close()
-}
+private enum class ExpandedTitleGroup { NONE, CAREER, MULTIPLAYER }
 
 @Composable
 fun TitleMenuOverlay(
@@ -87,14 +84,21 @@ fun TitleMenuOverlay(
     onOpenStreetRace: () -> Unit,
     onOpenMultiplayer: () -> Unit,
     onOpenLan: () -> Unit = {},
+    onOpenOnline: () -> Unit = onOpenLan,
     onOpenStore: () -> Unit,
     onOpenOptions: () -> Unit,
     onOpenCloud: () -> Unit = {},
-    onRequestExit: () -> Unit = {},
     isCloudSignedIn: Boolean = false,
     onDismissCheat: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var expandedGroup by remember { mutableStateOf(ExpandedTitleGroup.NONE) }
+
+    // Pressing Back collapses an open sub-menu first before letting Activity trigger Exit confirmation
+    BackHandler(enabled = expandedGroup != ExpandedTitleGroup.NONE) {
+        expandedGroup = ExpandedTitleGroup.NONE
+    }
+
     val handlingStyle = remember(selectedCar.bodyStyle) {
         VehiclePhysics.getHandlingStyle(selectedCar.bodyStyle)
     }
@@ -111,7 +115,6 @@ fun TitleMenuOverlay(
     }
     val engineLabel = remember(engineArch) { engineArchitectureShortLabel(engineArch) }
     val gearLabel = if (engineArch == EngineArchitecture.EV_HYPERCAR) "DIR." else "${gearCount}M"
-    val massKg = remember(metrics.massKg) { metrics.massKg.roundToInt() }
     val codename = selectedCar.codename.ifBlank { selectedCar.tagline }
 
     BoxWithConstraints(
@@ -121,7 +124,7 @@ fun TitleMenuOverlay(
     ) {
         val isCompactWindow = maxWidth < 600.dp || maxHeight > maxWidth
 
-        // Free drag area to orbit the 3D Skyline garage showcase
+        // Free drag area to orbit the 3D showroom garage
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -133,150 +136,298 @@ fun TitleMenuOverlay(
                 }
         )
 
-        // Subtle left atmospheric scrim (NFS Most Wanted feel — keeps garage bright & open)
+        // Subtle left atmospheric scrim — lighter and cleaner so the garage shines through
         Box(
             modifier = Modifier
                 .fillMaxHeight()
-                .then(
-                    if (isCompactWindow) Modifier.fillMaxWidth(0.92f)
-                    else Modifier.widthIn(min = 240.dp, max = 340.dp).fillMaxWidth(0.38f)
-                )
+                .widthIn(min = 210.dp, max = 300.dp)
+                .fillMaxWidth(0.32f)
                 .background(
                     Brush.horizontalGradient(
                         listOf(
-                            Color(0xD805070C),
-                            Color(0x8805070C),
+                            Color(0x9E05070C),
+                            Color(0x4405070C),
                             Color.Transparent
                         )
                     )
                 )
         )
 
-        // Left sleek vertical racing menu
+        // Soft bottom vignette purely for the centered car name legibility
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(120.dp)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.Transparent, Color(0x8805070C))
+                    )
+                )
+        )
+
+        // Top-left minimal wordmark
         Column(
             modifier = Modifier
-                .align(if (isCompactWindow) Alignment.BottomStart else Alignment.CenterStart)
+                .align(Alignment.TopStart)
+                .statusBarsPadding()
+                .padding(start = if (isCompactWindow) 18.dp else 26.dp, top = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = "COMBAT ROAD",
+                color = Color.White.copy(alpha = 0.94f),
+                fontFamily = RajdhaniFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = if (isCompactWindow) 22.sp else 26.sp,
+                letterSpacing = 3.5.sp,
+                maxLines = 1
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(34.dp)
+                        .height(2.dp)
+                        .background(CombatColors.AmberGold.copy(alpha = 0.9f))
+                )
+                Text(
+                    text = APP_VERSION_LABEL,
+                    color = Color.White.copy(alpha = 0.45f),
+                    fontFamily = OrbitronFamily,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 7.5.sp,
+                    letterSpacing = 1.6.sp
+                )
+            }
+        }
+
+        // Top-right discreet utility controls: semi-transparent Gear + Google Icon with bust avatar (NO Exit button!)
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .statusBarsPadding()
+                .padding(top = 14.dp, end = if (isCompactWindow) 14.dp else 22.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // Semi-transparent Options gear button
+            IconButton(
+                onClick = onOpenOptions,
+                modifier = Modifier
+                    .size(48.dp)
+                    .background(Color(0x52090D16), CircleShape)
+                    .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
+                    .testTag("title_options_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Settings,
+                    contentDescription = "Opções",
+                    tint = Color.White.copy(alpha = 0.85f),
+                    modifier = Modifier.size(21.dp)
+                )
+            }
+
+            // Google "G" + small head-and-shoulders bust avatar button
+            Row(
+                modifier = Modifier
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Color(0x5C090D16))
+                    .border(
+                        width = 1.dp,
+                        color = if (isCloudSignedIn) CombatColors.EmeraldGo.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.20f),
+                        shape = RoundedCornerShape(24.dp)
+                    )
+                    .clickable(onClick = onOpenCloud)
+                    .padding(horizontal = 10.dp)
+                    .testTag("title_cloud_button"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                GoogleGIcon(modifier = Modifier.size(18.dp))
+                BustAvatarBadge(
+                    signedIn = isCloudSignedIn,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+        }
+
+        // Left sleek discreet racing menu (3 core game options + expandable sub-menus)
+        Column(
+            modifier = Modifier
+                .align(if (isCompactWindow) Alignment.CenterStart else Alignment.CenterStart)
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(
                     start = if (isCompactWindow) 16.dp else 26.dp,
-                    end = if (isCompactWindow) 16.dp else 0.dp,
-                    top = if (isCompactWindow) 68.dp else 8.dp,
-                    bottom = if (isCompactWindow) 16.dp else 8.dp
+                    top = 64.dp,
+                    bottom = 86.dp
                 )
-                .then(
-                    if (isCompactWindow) Modifier.fillMaxWidth().widthIn(max = 360.dp)
-                    else Modifier.widthIn(min = 220.dp, max = 268.dp)
-                ),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+                .widthIn(min = 212.dp, max = 252.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            // Minimal wordmark
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = "COMBAT ROAD",
-                    color = Color.White,
-                    fontFamily = RajdhaniFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = if (isCompactWindow) 26.sp else 30.sp,
-                    letterSpacing = 3.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .width(42.dp)
-                            .height(2.5.dp)
-                            .background(CombatColors.AmberGold)
-                    )
-                    Text(
-                        text = APP_VERSION_LABEL,
-                        color = CombatColors.SlateMuted.copy(alpha = 0.8f),
-                        fontFamily = OrbitronFamily,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 8.5.sp,
-                        letterSpacing = 1.4.sp
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            MwMenuItem(
+            DiscreetMenuButton(
                 label = "CORRIDA RÁPIDA",
                 icon = Icons.Filled.Bolt,
                 accent = CombatColors.AmberGold,
                 tag = "title_quick_race_button",
-                isSelected = focusedIndex == 0,
-                onClick = { onFocusedIndexChange(0); onQuickRace() }
+                isSelected = focusedIndex == 0 && expandedGroup == ExpandedTitleGroup.NONE,
+                onClick = {
+                    expandedGroup = ExpandedTitleGroup.NONE
+                    onFocusedIndexChange(0)
+                    onQuickRace()
+                }
             )
 
-            MwMenuItem(
+            // Career parent button with 2 sub-menus: Campeonato Mundial & Racha de Rua (Brazil flag)
+            DiscreetMenuButton(
                 label = "MODO CARREIRA",
                 icon = Icons.Filled.EmojiEvents,
                 accent = CombatColors.CyanNeon,
                 tag = "title_career_button",
-                isSelected = focusedIndex == 1,
-                onClick = { onFocusedIndexChange(1); onOpenCareer() }
+                expandable = true,
+                expanded = expandedGroup == ExpandedTitleGroup.CAREER,
+                isSelected = focusedIndex == 1 || expandedGroup == ExpandedTitleGroup.CAREER,
+                onClick = {
+                    onFocusedIndexChange(1)
+                    expandedGroup = if (expandedGroup == ExpandedTitleGroup.CAREER) ExpandedTitleGroup.NONE else ExpandedTitleGroup.CAREER
+                }
             )
+            AnimatedVisibility(
+                visible = expandedGroup == ExpandedTitleGroup.CAREER,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                Column(
+                    modifier = Modifier.padding(start = 14.dp, top = 2.dp, bottom = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    DiscreetSubMenuItem(
+                        label = "CAMPEONATO MUNDIAL",
+                        accent = CombatColors.CyanNeon,
+                        tag = "title_career_world_button",
+                        leading = {
+                            Icon(
+                                imageVector = Icons.Filled.Public,
+                                contentDescription = null,
+                                tint = CombatColors.CyanNeon,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        onClick = {
+                            expandedGroup = ExpandedTitleGroup.NONE
+                            onOpenCareer()
+                        }
+                    )
+                    DiscreetSubMenuItem(
+                        label = "RACHA DE RUA",
+                        accent = CombatColors.EmeraldGo,
+                        tag = "title_street_button",
+                        leading = {
+                            BrazilFlagIcon(
+                                modifier = Modifier
+                                    .width(20.dp)
+                                    .height(14.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                            )
+                        },
+                        onClick = {
+                            expandedGroup = ExpandedTitleGroup.NONE
+                            onOpenStreetRace()
+                        }
+                    )
+                }
+            }
 
-            MwMenuItem(
-                label = "RACHA DE RUA",
-                icon = Icons.Filled.Whatshot,
-                accent = CombatColors.EmeraldGo,
-                tag = "title_street_button",
-                isSelected = focusedIndex == 2,
-                onClick = { onFocusedIndexChange(2); onOpenStreetRace() }
-            )
-
-            MwMenuItem(
-                label = "REDE / ONLINE",
-                icon = Icons.Filled.Wifi,
-                accent = CombatColors.CyanNeon,
-                tag = "title_lan_button",
-                badge = "P2P",
-                isSelected = focusedIndex == 3,
-                onClick = { onFocusedIndexChange(3); onOpenLan() }
-            )
-
-            MwMenuItem(
-                label = "TELA DIVIDIDA",
-                icon = Icons.Filled.SportsEsports,
+            // Multiplayer parent button with sub-menus: Tela Dividida, Rede Local & Online
+            DiscreetMenuButton(
+                label = "MULTIPLAYER",
+                icon = Icons.Filled.Groups,
                 accent = CombatColors.IndigoSplit,
-                tag = "title_multiplayer_button",
-                isSelected = focusedIndex == 4,
-                onClick = { onFocusedIndexChange(4); onOpenMultiplayer() }
+                tag = "title_multiplayer_group_button",
+                expandable = true,
+                expanded = expandedGroup == ExpandedTitleGroup.MULTIPLAYER,
+                isSelected = focusedIndex == 2 || expandedGroup == ExpandedTitleGroup.MULTIPLAYER,
+                onClick = {
+                    onFocusedIndexChange(2)
+                    expandedGroup = if (expandedGroup == ExpandedTitleGroup.MULTIPLAYER) ExpandedTitleGroup.NONE else ExpandedTitleGroup.MULTIPLAYER
+                }
             )
-
-            MwMenuItem(
-                label = "LOJA",
-                icon = Icons.Filled.Storefront,
-                accent = Color(0xFFFACC15),
-                tag = "title_store_button",
-                badge = if (cashBalance > 0) "$cashBalance C" else "CASH",
-                isSelected = focusedIndex == 5,
-                onClick = { onFocusedIndexChange(5); onOpenStore() }
-            )
-
-            MwMenuItem(
-                label = "OPÇÕES",
-                icon = Icons.Filled.Settings,
-                accent = Color(0xFFCBD5E1),
-                tag = "title_options_button",
-                isSelected = focusedIndex == 6,
-                onClick = { onFocusedIndexChange(6); onOpenOptions() }
-            )
+            AnimatedVisibility(
+                visible = expandedGroup == ExpandedTitleGroup.MULTIPLAYER,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                Column(
+                    modifier = Modifier.padding(start = 14.dp, top = 2.dp, bottom = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    DiscreetSubMenuItem(
+                        label = "TELA DIVIDIDA",
+                        accent = CombatColors.IndigoSplit,
+                        tag = "title_multiplayer_button",
+                        leading = {
+                            Icon(
+                                imageVector = Icons.Filled.SportsEsports,
+                                contentDescription = null,
+                                tint = CombatColors.IndigoSplit,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        onClick = {
+                            expandedGroup = ExpandedTitleGroup.NONE
+                            onOpenMultiplayer()
+                        }
+                    )
+                    DiscreetSubMenuItem(
+                        label = "REDE LOCAL",
+                        accent = CombatColors.CyanNeon,
+                        tag = "title_lan_button",
+                        leading = {
+                            Icon(
+                                imageVector = Icons.Filled.Wifi,
+                                contentDescription = null,
+                                tint = CombatColors.CyanNeon,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        onClick = {
+                            expandedGroup = ExpandedTitleGroup.NONE
+                            onOpenLan()
+                        }
+                    )
+                    DiscreetSubMenuItem(
+                        label = "ONLINE",
+                        accent = CombatColors.EmeraldGo,
+                        tag = "title_online_button",
+                        leading = {
+                            Icon(
+                                imageVector = Icons.Filled.Public,
+                                contentDescription = null,
+                                tint = CombatColors.EmeraldGo,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        onClick = {
+                            expandedGroup = ExpandedTitleGroup.NONE
+                            onOpenOnline()
+                        }
+                    )
+                }
+            }
 
             cheatNotice?.let { notice ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 6.dp)
+                        .clip(RoundedCornerShape(8.dp))
                         .background(CombatColors.AmberGold.copy(alpha = 0.16f))
+                        .border(0.75.dp, CombatColors.AmberGold.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
                         .clickable(onClick = onDismissCheat)
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -294,314 +445,349 @@ fun TitleMenuOverlay(
             }
         }
 
-        // Top-right Google Cloud Sync + Exit pills (non-blocking, preserves offline play)
+        // Separate discreet STORE button pinned to bottom-left (clearly separated from game modes)
         Row(
             modifier = Modifier
-                .align(Alignment.TopEnd)
-                .statusBarsPadding()
-                .padding(top = 12.dp, end = if (isCompactWindow) 14.dp else 22.dp),
+                .align(Alignment.BottomStart)
+                .navigationBarsPadding()
+                .padding(start = if (isCompactWindow) 16.dp else 26.dp, bottom = 18.dp)
+                .height(48.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color(0x660B111C))
+                .border(1.dp, Color(0xFFFACC15).copy(alpha = 0.42f), RoundedCornerShape(10.dp))
+                .clickable(onClick = onOpenStore)
+                .padding(horizontal = 14.dp)
+                .testTag("title_store_button"),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
+            Icon(
+                imageVector = Icons.Filled.Storefront,
+                contentDescription = "Loja",
+                tint = Color(0xFFFACC15),
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = "LOJA",
+                color = Color.White,
+                fontFamily = RajdhaniFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.5.sp,
+                letterSpacing = 1.6.sp
+            )
+            Text(
+                text = if (cashBalance > 0) "$cashBalance C" else "CASH",
+                color = Color(0xFF070A11),
+                fontFamily = OrbitronFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 8.sp,
                 modifier = Modifier
-                    .defaultMinSize(minHeight = 48.dp)
-                    .aaaCarbonGlassPanel(
-                        accent = if (isCloudSignedIn) CombatColors.EmeraldGo else CombatColors.CyanNeon,
-                        shape = AaaCompactShape,
-                        baseAlpha = 0.86f,
-                        borderWidth = 1.2.dp,
-                        showCornerTicks = true
-                    )
-                    .clickable(onClick = onOpenCloud)
-                    .padding(horizontal = if (isCompactWindow) 12.dp else 14.dp, vertical = 8.dp)
-                    .testTag("title_cloud_button"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = if (isCloudSignedIn) Icons.Filled.CloudDone else Icons.Filled.CloudOff,
-                    contentDescription = "Nuvem e conta Google",
-                    tint = if (isCloudSignedIn) CombatColors.EmeraldGo else CombatColors.CyanNeon,
-                    modifier = Modifier.size(19.dp)
-                )
-                Column {
-                    Text(
-                        text = if (isCloudSignedIn) "NUVEM ATIVA" else "CONTA GOOGLE",
-                        color = Color.White,
-                        fontFamily = OrbitronFamily,
-                        fontSize = 8.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp,
-                        maxLines = 1
-                    )
-                    Text(
-                        text = if (isCloudSignedIn) "Sincronizar backup" else "Salvar progresso",
-                        color = if (isCloudSignedIn) CombatColors.EmeraldGo else CombatColors.SlateMuted,
-                        fontFamily = RajdhaniFamily,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier
-                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                    .aaaCarbonGlassPanel(
-                        accent = CombatColors.RoseAlert,
-                        shape = AaaCompactShape,
-                        baseAlpha = 0.86f,
-                        borderWidth = 1.1.dp,
-                        showCornerTicks = true
-                    )
-                    .clickable(onClick = onRequestExit)
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                    .testTag("title_exit_button"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                    contentDescription = "Sair do jogo",
-                    tint = CombatColors.RoseAlert,
-                    modifier = Modifier.size(18.dp)
-                )
-                if (!isCompactWindow) {
-                    Text(
-                        text = "SAIR",
-                        color = Color.White,
-                        fontFamily = OrbitronFamily,
-                        fontSize = 8.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp,
-                        maxLines = 1
-                    )
-                }
-            }
+                    .background(Color(0xFFFACC15), RoundedCornerShape(4.dp))
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+            )
         }
 
-        // Bottom-Right AAA Car Telemetry Signature Card
-        if (!isCompactWindow) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    .padding(end = 24.dp, bottom = 18.dp)
-                    .aaaCarbonGlassPanel(
-                        accent = if (isCarRevealed) CombatColors.AmberGold else CombatColors.RoseAlert,
-                        shape = chamferShape(14f, topLeftBottomRightOnly = true),
-                        baseAlpha = 0.80f,
-                        borderWidth = 1.1.dp,
-                        showTopAccentBar = true,
-                        showCornerTicks = true
-                    )
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+        // Discreet stylish centered car name at bottom-center
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(
+                    bottom = 16.dp,
+                    start = if (isCompactWindow) 128.dp else 180.dp,
+                    end = if (isCompactWindow) 16.dp else 180.dp
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (!isCarRevealed) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp),
-                            modifier = Modifier
-                                .background(CombatColors.RoseAlert.copy(alpha = 0.18f), RoundedCornerShape(4.dp))
-                                .border(1.dp, CombatColors.RoseAlert.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
-                                .padding(horizontal = 5.dp, vertical = 1.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Lock,
-                                contentDescription = "Secreto",
-                                tint = CombatColors.RoseAlert,
-                                modifier = Modifier.size(10.dp)
-                            )
-                            Text(
-                                text = "SECRETO",
-                                color = CombatColors.RoseAlert,
-                                fontFamily = OrbitronFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 7.5.sp,
-                                letterSpacing = 0.9.sp,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                    Text(
-                        text = selectedCar.name.uppercase(),
-                        color = Color.White,
-                        fontFamily = RajdhaniFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 21.sp,
-                        letterSpacing = 1.5.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = "\"$codename\"",
-                        color = CombatColors.AmberGold,
-                        fontFamily = RajdhaniFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 12.sp,
-                        letterSpacing = 0.8.sp,
-                        maxLines = 1
-                    )
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .height(10.dp)
-                            .background(Color.White.copy(alpha = 0.28f))
-                    )
-                    Text(
-                        text = handlingStyle.label,
-                        color = CombatColors.CyanNeon,
-                        fontFamily = OrbitronFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 8.5.sp,
-                        letterSpacing = 1.1.sp,
-                        maxLines = 1
+                if (!isCarRevealed) {
+                    Icon(
+                        imageVector = Icons.Filled.Lock,
+                        contentDescription = "Carro secreto",
+                        tint = CombatColors.RoseAlert.copy(alpha = 0.9f),
+                        modifier = Modifier.size(12.dp)
                     )
                 }
                 Text(
-                    text = "$topSpeedKmh KM/H · 0–100 $zeroToHundredLabel · $engineLabel · $massKg KG · $gearLabel",
-                    color = Color(0xFFCBD5E1),
+                    text = selectedCar.name.uppercase(),
+                    color = Color.White.copy(alpha = 0.92f),
                     fontFamily = RajdhaniFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 10.5.sp,
-                    letterSpacing = 0.6.sp,
-                    maxLines = 1
+                    fontWeight = FontWeight.Bold,
+                    fontSize = if (isCompactWindow) 15.sp else 18.sp,
+                    letterSpacing = 2.4.sp,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
+            Box(
+                modifier = Modifier
+                    .width(56.dp)
+                    .height(1.5.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                Color.Transparent,
+                                (if (isCarRevealed) CombatColors.AmberGold else CombatColors.RoseAlert).copy(alpha = 0.85f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+            )
+            Text(
+                text = "\"$codename\" · ${handlingStyle.label} · $topSpeedKmh KM/H · 0–100 $zeroToHundredLabel · $engineLabel $gearLabel",
+                color = Color.White.copy(alpha = 0.58f),
+                fontFamily = RajdhaniFamily,
+                fontWeight = FontWeight.Medium,
+                fontSize = if (isCompactWindow) 9.5.sp else 10.5.sp,
+                letterSpacing = 0.9.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
 
 @Composable
-private fun MwMenuItem(
+private fun DiscreetMenuButton(
     label: String,
     icon: ImageVector,
     accent: Color,
     tag: String,
-    badge: String? = null,
+    expandable: Boolean = false,
+    expanded: Boolean = false,
     isSelected: Boolean = false,
     onClick: () -> Unit
 ) {
     var nativeFocused by remember { mutableStateOf(false) }
-    val isFocused = isSelected || nativeFocused
+    val active = isSelected || nativeFocused
     val offsetX by animateDpAsState(
-        targetValue = if (isFocused) 12.dp else 0.dp,
-        animationSpec = spring(dampingRatio = 0.68f, stiffness = 750f),
-        label = "menu_item_shift"
+        targetValue = if (active) 6.dp else 0.dp,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 700f),
+        label = "title_btn_shift"
     )
-    val scale by animateFloatAsState(
-        targetValue = if (isFocused) 1.045f else 1f,
-        animationSpec = spring(dampingRatio = 0.7f, stiffness = 750f),
-        label = "menu_item_scale"
-    )
-    val bgBrush = if (isFocused) {
-        Brush.horizontalGradient(
-            listOf(
-                accent,
-                Color(
-                    red = (accent.red * 1.14f).coerceAtMost(1f),
-                    green = (accent.green * 1.10f).coerceAtMost(1f),
-                    blue = (accent.blue * 1.08f).coerceAtMost(1f)
-                ),
-                accent.copy(alpha = 0.92f)
-            )
-        )
-    } else {
-        Brush.horizontalGradient(listOf(Color(0xE0131C2E), Color(0xCC0A0F1A), Color(0xB805080F)))
-    }
-    val textColor = if (isFocused) Color(0xFF06080C) else Color(0xFFF1F5F9)
-    val iconColor = if (isFocused) Color(0xFF06080C) else accent
-    val arrowTint = if (isFocused) Color(0xFF06080C) else accent.copy(alpha = 0.65f)
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(48.dp)
             .offset(x = offsetX)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .aaaGlowHalo(accent, alpha = if (isFocused) 0.34f else 0f, radiusFactor = 0.85f)
-            .clip(SlantedMenuShape)
-            .background(bgBrush)
+            .clip(RoundedCornerShape(8.dp))
+            .background(
+                if (active) Color(0x9E141D2E) else Color(0x52090D16)
+            )
             .border(
-                width = if (isFocused) 1.5.dp else 1.dp,
-                brush = Brush.horizontalGradient(
-                    if (isFocused) listOf(Color.White, Color.White.copy(alpha = 0.65f))
-                    else listOf(accent.copy(alpha = 0.45f), Color.White.copy(alpha = 0.12f))
-                ),
-                shape = SlantedMenuShape
+                width = if (active) 1.1.dp else 0.75.dp,
+                color = if (active) accent.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.14f),
+                shape = RoundedCornerShape(8.dp)
             )
             .onFocusChanged { nativeFocused = it.isFocused || it.hasFocus }
             .clickable(onClick = onClick)
             .testTag(tag),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Sharp left accent bar — widens to bright white on the active focused item
         Box(
             modifier = Modifier
-                .width(if (isFocused) 8.dp else 4.dp)
+                .width(if (active) 4.dp else 2.5.dp)
                 .fillMaxHeight()
-                .background(if (isFocused) Color.White else accent)
+                .background(if (active) accent else accent.copy(alpha = 0.55f))
         )
         Row(
             modifier = Modifier
                 .weight(1f)
-                .padding(start = 16.dp, end = 16.dp),
+                .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = iconColor,
-                modifier = Modifier.size(19.dp)
+                tint = if (active) accent else Color.White.copy(alpha = 0.78f),
+                modifier = Modifier.size(18.dp)
             )
             Text(
                 text = label,
-                color = textColor,
+                color = if (active) Color.White else Color.White.copy(alpha = 0.88f),
                 fontFamily = RajdhaniFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
-                letterSpacing = 1.4.sp,
+                fontSize = 14.5.sp,
+                letterSpacing = 1.6.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            if (badge != null) {
-                Text(
-                    text = badge,
-                    color = if (isFocused) accent else Color(0xFF06080C),
-                    fontFamily = OrbitronFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 7.5.sp,
-                    modifier = Modifier
-                        .background(
-                            if (isFocused) Color(0xFF06080C) else accent,
-                            chamferShape(4f)
-                        )
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                )
-            }
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                imageVector = if (expandable && expanded) Icons.Filled.ExpandMore else Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = arrowTint,
-                modifier = Modifier.size(19.dp)
+                tint = if (active) accent else Color.White.copy(alpha = 0.42f),
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun DiscreetSubMenuItem(
+    label: String,
+    accent: Color,
+    tag: String,
+    leading: @Composable () -> Unit,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (focused) accent.copy(alpha = 0.24f) else Color(0x7A0B111C))
+            .border(
+                width = if (focused) 1.dp else 0.75.dp,
+                color = accent.copy(alpha = if (focused) 0.9f else 0.36f),
+                shape = RoundedCornerShape(8.dp)
+            )
+            .onFocusChanged { focused = it.isFocused || it.hasFocus }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp)
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        leading()
+        Text(
+            text = label,
+            color = Color.White.copy(alpha = 0.94f),
+            fontFamily = RajdhaniFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 12.5.sp,
+            letterSpacing = 1.3.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = accent.copy(alpha = 0.8f),
+            modifier = Modifier.size(15.dp)
+        )
+    }
+}
+
+/** Authentic minimalist Brazilian flag icon for the Racha de Rua sub-menu. */
+@Composable
+private fun BrazilFlagIcon(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        drawRect(color = Color(0xFF009B3A))
+        val diamond = Path().apply {
+            moveTo(size.width * 0.5f, size.height * 0.14f)
+            lineTo(size.width * 0.88f, size.height * 0.5f)
+            lineTo(size.width * 0.5f, size.height * 0.86f)
+            lineTo(size.width * 0.12f, size.height * 0.5f)
+            close()
+        }
+        drawPath(diamond, color = Color(0xFFFEDF00))
+        val radius = size.height * 0.22f
+        drawCircle(
+            color = Color(0xFF002776),
+            radius = radius,
+            center = Offset(size.width * 0.5f, size.height * 0.5f)
+        )
+        drawLine(
+            color = Color.White,
+            start = Offset(size.width * 0.5f - radius * 0.9f, size.height * 0.5f + radius * 0.08f),
+            end = Offset(size.width * 0.5f + radius * 0.9f, size.height * 0.5f - radius * 0.16f),
+            strokeWidth = (size.height * 0.06f).coerceAtLeast(1f)
+        )
+    }
+}
+
+/** Clean 4-color Google "G" mark drawn procedurally for sharp resolution at all DPIs. */
+@Composable
+private fun GoogleGIcon(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val stroke = size.minDimension * 0.21f
+        val pad = stroke * 0.6f
+        val arcSize = Size(size.width - pad * 2f, size.height - pad * 2f)
+        val topLeft = Offset(pad, pad)
+        drawArc(
+            color = Color(0xFFEA4335),
+            startAngle = -140f, sweepAngle = 105f, useCenter = false,
+            topLeft = topLeft, size = arcSize,
+            style = Stroke(width = stroke, cap = StrokeCap.Butt)
+        )
+        drawArc(
+            color = Color(0xFFFBBC05),
+            startAngle = 135f, sweepAngle = 85f, useCenter = false,
+            topLeft = topLeft, size = arcSize,
+            style = Stroke(width = stroke, cap = StrokeCap.Butt)
+        )
+        drawArc(
+            color = Color(0xFF34A853),
+            startAngle = 45f, sweepAngle = 90f, useCenter = false,
+            topLeft = topLeft, size = arcSize,
+            style = Stroke(width = stroke, cap = StrokeCap.Butt)
+        )
+        drawArc(
+            color = Color(0xFF4285F4),
+            startAngle = -40f, sweepAngle = 88f, useCenter = false,
+            topLeft = topLeft, size = arcSize,
+            style = Stroke(width = stroke, cap = StrokeCap.Butt)
+        )
+        drawLine(
+            color = Color(0xFF4285F4),
+            start = Offset(size.width * 0.50f, size.height * 0.50f),
+            end = Offset(size.width - pad * 0.5f, size.height * 0.50f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Butt
+        )
+    }
+}
+
+/** Compact head-and-shoulders (bust) avatar badge with active sign-in indicator. */
+@Composable
+private fun BustAvatarBadge(
+    signedIn: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Box(modifier = modifier) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+                .background(if (signedIn) Color(0xFF153129) else Color(0xFF1B2434))
+                .border(
+                    1.dp,
+                    if (signedIn) CombatColors.EmeraldGo.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.28f),
+                    CircleShape
+                )
+        ) {
+            val fg = if (signedIn) Color(0xFFE2FCEE) else Color(0xFFCBD5E1)
+            // Head
+            drawCircle(
+                color = fg,
+                radius = size.minDimension * 0.19f,
+                center = Offset(size.width * 0.5f, size.height * 0.36f)
+            )
+            // Torso / Shoulders bust
+            drawRoundRect(
+                color = fg,
+                topLeft = Offset(size.width * 0.19f, size.height * 0.60f),
+                size = Size(size.width * 0.62f, size.height * 0.44f),
+                cornerRadius = CornerRadius(size.minDimension * 0.28f, size.minDimension * 0.28f)
+            )
+        }
+        if (signedIn) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(8.dp)
+                    .background(CombatColors.EmeraldGo, CircleShape)
+                    .border(1.dp, Color(0xFF070A11), CircleShape)
             )
         }
     }

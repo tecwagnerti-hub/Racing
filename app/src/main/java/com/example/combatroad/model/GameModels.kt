@@ -107,8 +107,23 @@ enum class MenuStep {
     RECORDS,
     OPTIONS,
     STORE,
-    CLOUD
+    CLOUD,
+    QUICK_RANDOM
 }
+
+data class QuickRacePreview(
+    val car: CarSpec,
+    val paletteId: String?,
+    val track: TrackSpec,
+    val laps: Int,
+    val weather: WeatherType,
+    val difficulty: DifficultyLevel,
+    val modeTitle: String,
+    val modeSubtitle: String,
+    val trafficEnabled: Boolean,
+    val policeEnabled: Boolean,
+    val animalsEnabled: Boolean
+)
 
 enum class GamePhase {
     TITLE,

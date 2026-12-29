@@ -1617,5 +1617,50 @@ class AudioSynthesizer(private val appContext: Context? = null) {
         playSample(sfxFinish, 0.90f, rate = if (rank <= 3) 1.05f else 0.85f, priority = 4)
     }
 
+    /** Soft pneumatic hydraulic brake / turntable deceleration cue when the showroom pauses. */
+    fun playShowcaseStop() {
+        val id = if (isLoaded(sfxShieldOn)) sfxShieldOn else sfxLandThump
+        playSample(id, 0.28f, rate = 0.72f, priority = 2)
+        if (isLoaded(sfxBrakeLoop)) {
+            playSample(sfxBrakeLoop, 0.16f, rate = 0.88f, priority = 1)
+        }
+    }
+
+    /** Outgoing car rev + door-roll departure sound when leaving the showroom turntable. */
+    fun playShowcaseCarExit() {
+        if (isLoaded(altSfx.downshiftBlip)) {
+            playSample(altSfx.downshiftBlip, 0.56f, rate = 1.04f, priority = 3)
+        } else if (isLoaded(sfxEngine1)) {
+            playSample(sfxEngine1, 0.44f, rate = 1.12f, priority = 3)
+        }
+        if (isLoaded(altSfx.rivalFlyby)) {
+            playSample(altSfx.rivalFlyby, 0.48f, rate = 0.94f, pan = 0.18f, priority = 2)
+        }
+        if (isLoaded(altSfx.exhaustPop0)) {
+            playSample(altSfx.exhaustPop0, 0.30f, rate = 0.96f, priority = 1)
+        }
+    }
+
+    /** Approaching car roll-in + soft turntable brake stop when entering the showroom. */
+    fun playShowcaseCarEnter() {
+        if (isLoaded(altSfx.rivalFlyby)) {
+            playSample(altSfx.rivalFlyby, 0.40f, rate = 0.82f, pan = -0.15f, priority = 2)
+        } else if (isLoaded(sfxEngine0)) {
+            playSample(sfxEngine0, 0.32f, rate = 0.88f, priority = 2)
+        }
+        if (isLoaded(sfxLandThump)) {
+            playSample(sfxLandThump, 0.22f, rate = 1.24f, priority = 1)
+        }
+    }
+
+    /** Crisp mechanical roulette tick when randomizing Quick Race options. */
+    fun playQuickRaceRoll() {
+        if (isLoaded(sfxPickup)) {
+            playSample(sfxPickup, 0.42f, rate = jitter(0.10f) * 1.12f, priority = 2)
+        } else if (isLoaded(sfxCountdown)) {
+            playSample(sfxCountdown, 0.34f, rate = 1.32f, priority = 2)
+        }
+    }
+
     fun renderDebugPcmFrames(frames: Int): ShortArray = ShortArray(frames * 2)
 }

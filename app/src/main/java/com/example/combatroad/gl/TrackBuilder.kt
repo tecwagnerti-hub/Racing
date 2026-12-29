@@ -160,6 +160,7 @@ class TrackBuilder(private val textures: TextureManager) {
         return MeshBuilder.merge(parts, forceColors = true).toMesh()
     }
     val studioGarageMesh: Mesh
+    val studioDoorMesh: Mesh
     val studioFloorMesh: Mesh
     val studioWallsMesh: Mesh
     val studioBannerMesh: Mesh
@@ -192,9 +193,10 @@ class TrackBuilder(private val textures: TextureManager) {
         poleCapMesh = MeshBuilder.colorize(MeshBuilder.createBox(0.95f, 0.16f, 0.32f), 0xFFFFFFFF.toInt()).toMesh()
         signPostMesh = MeshBuilder.colorize(MeshBuilder.createCylinder(0.08f, 0.10f, 2.2f, 6), 0xFF64748B.toInt()).toMesh()
 
-        val (workshopMesh, workshopLights) = buildStudioWorkshopMeshes()
+        val (workshopMesh, workshopLights, workshopDoor) = buildStudioWorkshopMeshes()
         studioGarageMesh = workshopMesh
         studioLightsMesh = workshopLights
+        studioDoorMesh = workshopDoor
 
         studioFloorMesh = MeshBuilder.transformMesh(MeshBuilder.createPlaneXZ(28.4f, 28.4f), ty = -0.02f).toMesh()
         studioWallsMesh = MeshBuilder.merge(
@@ -227,9 +229,10 @@ class TrackBuilder(private val textures: TextureManager) {
         studioPedestalGlowMesh = MeshBuilder.transformMesh(MeshBuilder.createTorus(3.38f, 0.045f, 10, 48), rx = PI.toFloat() * 0.5f, ty = 0.115f).toMesh()
     }
 
-    private fun buildStudioWorkshopMeshes(): Pair<Mesh, Mesh> {
+    private fun buildStudioWorkshopMeshes(): Triple<Mesh, Mesh, Mesh> {
         val parts = mutableListOf<MeshData>()
         val lightParts = mutableListOf<MeshData>()
+        val doorParts = mutableListOf<MeshData>()
 
         fun addBox(w: Float, h: Float, d: Float, x: Float = 0f, y: Float = 0f, z: Float = 0f, hex: Int, rx: Float = 0f, ry: Float = 0f) {
             parts += MeshBuilder.colorize(
@@ -273,10 +276,12 @@ class TrackBuilder(private val textures: TextureManager) {
         addBox(7.68f, 3.88f, 0.14f, x = 0f, y = 4.60f, z = -13.56f, hex = 0xFF0F172A.toInt())
         addBox(0.14f, 3.04f, 6.04f, x = 13.56f, y = 4.60f, z = -4.0f, hex = 0xFF0F172A.toInt())
 
-        // Steel I-beam columns & roof trusses
+        // Steel I-beam columns & roof trusses (skip South center column so the garage doorway is unobstructed)
         for (p in floatArrayOf(-13.45f, -6.8f, 0f, 6.8f, 13.45f)) {
             addBox(0.36f, 8.4f, 0.38f, x = p, y = 4.2f, z = -13.45f, hex = 0xFF334155.toInt())
-            addBox(0.36f, 8.4f, 0.38f, x = p, y = 4.2f, z = 13.45f, hex = 0xFF334155.toInt())
+            if (p != 0f) {
+                addBox(0.36f, 8.4f, 0.38f, x = p, y = 4.2f, z = 13.45f, hex = 0xFF334155.toInt())
+            }
         }
         for (pz in floatArrayOf(-8.5f, -2.8f, 2.8f, 8.5f)) {
             addBox(0.38f, 8.4f, 0.36f, x = -13.45f, y = 4.2f, z = pz, hex = 0xFF334155.toInt())
@@ -285,10 +290,18 @@ class TrackBuilder(private val textures: TextureManager) {
             addBox(27.2f, 0.08f, 0.14f, y = 7.54f, z = pz, hex = 0xFF475569.toInt())
         }
 
-        // Corrugated rolling steel garage door on South wall (z = +13.52)
-        addBox(8.6f, 5.1f, 0.22f, y = 2.55f, z = 13.52f, hex = 0xFF283446.toInt())
+        // Animated corrugated rolling steel garage door on South wall (z = +13.52)
+        // Dark interior recess behind the door so lifting it reveals an open exit bay
+        addBox(8.6f, 5.1f, 0.12f, y = 2.55f, z = 13.68f, hex = 0xFF04060A.toInt())
+        doorParts += MeshBuilder.colorize(
+            MeshBuilder.transformMesh(MeshBuilder.createBox(8.6f, 5.1f, 0.22f), tx = 0f, ty = 2.55f, tz = 13.52f),
+            0xFF283446.toInt()
+        )
         for (slat in 0 until 8) {
-            addBox(8.2f, 0.13f, 0.28f, y = 0.45f + slat * 0.62f, z = 13.44f, hex = 0xFF475569.toInt())
+            doorParts += MeshBuilder.colorize(
+                MeshBuilder.transformMesh(MeshBuilder.createBox(8.2f, 0.13f, 0.28f), tx = 0f, ty = 0.45f + slat * 0.62f, tz = 13.44f),
+                0xFF475569.toInt()
+            )
         }
         addBox(0.24f, 5.3f, 0.34f, x = -4.42f, y = 2.65f, z = 13.42f, hex = 0xFFD97706.toInt())
         addBox(0.24f, 5.3f, 0.34f, x = 4.42f, y = 2.65f, z = 13.42f, hex = 0xFFD97706.toInt())
@@ -440,9 +453,10 @@ class TrackBuilder(private val textures: TextureManager) {
             }
         }
 
-        return Pair(
+        return Triple(
             MeshBuilder.merge(parts, forceColors = true).toMesh(),
-            MeshBuilder.merge(lightParts, forceColors = true).toMesh()
+            MeshBuilder.merge(lightParts, forceColors = true).toMesh(),
+            MeshBuilder.merge(doorParts, forceColors = true).toMesh()
         )
     }
 
@@ -1630,7 +1644,13 @@ class TrackBuilder(private val textures: TextureManager) {
         GLES30.glEnable(GLES30.GL_DEPTH_TEST)
     }
 
-    fun drawStudioGarage(lit: ShaderProgram, viewProj: FloatArray, turntableRad: Float, accentHex: Int) {
+    fun drawStudioGarage(
+        lit: ShaderProgram,
+        viewProj: FloatArray,
+        turntableRad: Float,
+        accentHex: Int,
+        doorOpenRatio: Float = 0f
+    ) {
         lit.use()
         val id = scratchId
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
@@ -1671,6 +1691,12 @@ class TrackBuilder(private val textures: TextureManager) {
             emissiveX = 0.50f, emissiveY = 0.53f, emissiveZ = 0.58f,
             roughness = 0.25f, metalness = 0.05f
         )
+
+        // Rolling corrugated steel garage door (lifts up cleanly during car transitions)
+        val doorMat = scratchPedMat
+        Matrix.setIdentityM(doorMat, 0)
+        Matrix.translateM(doorMat, 0, 0f, doorOpenRatio.coerceIn(0f, 1f) * 4.55f, 0f)
+        drawLit(lit, studioDoorMesh, doorMat, viewProj, roughness = 0.50f, metalness = 0.58f)
 
         // Rotating turntable collar + brushed deck top + subtle recessed LED accent ring
         val ped = scratchPedMat
@@ -2137,6 +2163,7 @@ class TrackBuilder(private val textures: TextureManager) {
         themeHorizonMeshes.values.forEach { it.dispose() }
         themeHorizonMeshes.clear()
         studioGarageMesh.dispose()
+        studioDoorMesh.dispose()
         studioFloorMesh.dispose()
         studioWallsMesh.dispose()
         studioBannerMesh.dispose()

@@ -496,15 +496,15 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                                 onOrbitShowcase = { dx, dy ->
                                     viewModel.engine.rotateShowcase(-dx * 0.008f, dy * 0.005f)
                                 },
-                                onQuickRace = { viewModel.startQuickRace() },
+                                onQuickRace = { viewModel.openQuickRaceRandomizer() },
                                 onOpenCareer = { viewModel.openMode(RaceMode.CAREER) },
                                 onOpenStreetRace = { viewModel.openMode(RaceMode.STREET) },
                                 onOpenMultiplayer = { viewModel.openMode(RaceMode.SPLIT) },
-                                onOpenLan = { viewModel.openLanMode() },
+                                onOpenLan = { viewModel.openLanLocalMode() },
+                                onOpenOnline = { viewModel.openOnlineMode() },
                                 onOpenStore = { viewModel.setMenuStep(MenuStep.STORE) },
                                 onOpenOptions = { viewModel.setMenuStep(MenuStep.OPTIONS) },
                                 onOpenCloud = { viewModel.setMenuStep(MenuStep.CLOUD) },
-                                onRequestExit = { showExitConfirm = true },
                                 isCloudSignedIn = currentFirebaseUser != null,
                                 onDismissCheat = { viewModel.dismissCheatNotice() }
                             )
@@ -679,7 +679,7 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                                 cheatNotice = uiState.cheatNotice,
                                 onApplyCheatCode = { code -> viewModel.applyCheatCode(code) },
                                 onBack = { viewModel.setMenuStep(MenuStep.TITLE) },
-                                onQuickStart = { viewModel.startQuickRace() }
+                                onQuickStart = { viewModel.openQuickRaceRandomizer() }
                             )
                         }
                         MenuStep.CLOUD -> {
@@ -688,6 +688,23 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                                 onApplyMergedCareer = { merged -> viewModel.applyCloudCareerRecords(merged) },
                                 onBack = { viewModel.setMenuStep(MenuStep.TITLE) }
                             )
+                        }
+                        MenuStep.QUICK_RANDOM -> {
+                            val preview = uiState.quickRacePreview
+                            LaunchedEffect(preview == null) {
+                                if (preview == null) viewModel.openQuickRaceRandomizer()
+                            }
+                            if (preview != null) {
+                                QuickRaceOverlay(
+                                    preview = preview,
+                                    onOrbitShowcase = { dx, dy ->
+                                        viewModel.engine.rotateShowcase(-dx * 0.008f, dy * 0.005f)
+                                    },
+                                    onReroll = { viewModel.rerollQuickRace() },
+                                    onStartRace = { viewModel.confirmStartQuickRace() },
+                                    onBack = { viewModel.setMenuStep(MenuStep.TITLE) }
+                                )
+                            }
                         }
                     }
                 }
