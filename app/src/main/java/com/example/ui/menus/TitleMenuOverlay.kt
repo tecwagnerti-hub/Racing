@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.Storefront
@@ -49,6 +50,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.combatroad.game.EngineArchitecture
+import com.example.combatroad.game.EngineSoundProfiles
 import com.example.combatroad.game.VehiclePhysics
 import com.example.combatroad.model.CarSpec
 import com.example.ui.theme.AaaCompactShape
@@ -58,6 +61,8 @@ import com.example.ui.theme.RajdhaniFamily
 import com.example.ui.theme.aaaCarbonGlassPanel
 import com.example.ui.theme.aaaGlowHalo
 import com.example.ui.theme.chamferShape
+import java.util.Locale
+import kotlin.math.roundToInt
 
 private val SlantedMenuShape = GenericShape { size, _ ->
     val slant = size.height * 0.22f
@@ -93,6 +98,20 @@ fun TitleMenuOverlay(
     val handlingStyle = remember(selectedCar.bodyStyle) {
         VehiclePhysics.getHandlingStyle(selectedCar.bodyStyle)
     }
+    val metrics = remember(selectedCar.id, selectedCar.stats, selectedCar.bodyStyle, selectedCar.engineTorqueMult) {
+        VehiclePhysics.computeVehicleMetrics(selectedCar.stats, selectedCar.bodyStyle, selectedCar.engineTorqueMult)
+    }
+    val engineArch = remember(selectedCar.id) { EngineSoundProfiles.forCar(selectedCar).arch }
+    val gearCount = remember(selectedCar.id) { VehiclePhysics.getCarGearCount(selectedCar) }
+    val topSpeedKmh = remember(metrics.maxSpeedUnits) {
+        (metrics.maxSpeedUnits * VehiclePhysics.DISPLAY_SPEED_UNITS_TO_KMH).roundToInt()
+    }
+    val zeroToHundredLabel = remember(metrics.zeroToHundredSec) {
+        String.format(Locale.US, "%.1fs", metrics.zeroToHundredSec)
+    }
+    val engineLabel = remember(engineArch) { engineArchitectureShortLabel(engineArch) }
+    val gearLabel = if (engineArch == EngineArchitecture.EV_HYPERCAR) "DIR." else "${gearCount}M"
+    val massKg = remember(metrics.massKg) { metrics.massKg.roundToInt() }
     val codename = selectedCar.codename.ifBlank { selectedCar.tagline }
 
     BoxWithConstraints(
@@ -371,33 +390,64 @@ fun TitleMenuOverlay(
                     .navigationBarsPadding()
                     .padding(end = 24.dp, bottom = 18.dp)
                     .aaaCarbonGlassPanel(
-                        accent = CombatColors.AmberGold,
+                        accent = if (isCarRevealed) CombatColors.AmberGold else CombatColors.RoseAlert,
                         shape = chamferShape(14f, topLeftBottomRightOnly = true),
-                        baseAlpha = 0.78f,
+                        baseAlpha = 0.80f,
                         borderWidth = 1.1.dp,
                         showTopAccentBar = true,
                         showCornerTicks = true
                     )
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Text(
-                    text = if (isCarRevealed) selectedCar.name.uppercase() else "???",
-                    color = Color.White,
-                    fontFamily = RajdhaniFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 21.sp,
-                    letterSpacing = 1.5.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (!isCarRevealed) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            modifier = Modifier
+                                .background(CombatColors.RoseAlert.copy(alpha = 0.18f), RoundedCornerShape(4.dp))
+                                .border(1.dp, CombatColors.RoseAlert.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
+                                .padding(horizontal = 5.dp, vertical = 1.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Lock,
+                                contentDescription = "Secreto",
+                                tint = CombatColors.RoseAlert,
+                                modifier = Modifier.size(10.dp)
+                            )
+                            Text(
+                                text = "SECRETO",
+                                color = CombatColors.RoseAlert,
+                                fontFamily = OrbitronFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 7.5.sp,
+                                letterSpacing = 0.9.sp,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                    Text(
+                        text = selectedCar.name.uppercase(),
+                        color = Color.White,
+                        fontFamily = RajdhaniFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 21.sp,
+                        letterSpacing = 1.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = if (isCarRevealed) "\"$codename\"" else "VEÍCULO SECRETO",
+                        text = "\"$codename\"",
                         color = CombatColors.AmberGold,
                         fontFamily = RajdhaniFamily,
                         fontWeight = FontWeight.SemiBold,
@@ -412,7 +462,7 @@ fun TitleMenuOverlay(
                             .background(Color.White.copy(alpha = 0.28f))
                     )
                     Text(
-                        text = if (isCarRevealed) handlingStyle.label else "BLOQUEADO",
+                        text = handlingStyle.label,
                         color = CombatColors.CyanNeon,
                         fontFamily = OrbitronFamily,
                         fontWeight = FontWeight.Bold,
@@ -421,6 +471,15 @@ fun TitleMenuOverlay(
                         maxLines = 1
                     )
                 }
+                Text(
+                    text = "$topSpeedKmh KM/H · 0–100 $zeroToHundredLabel · $engineLabel · $massKg KG · $gearLabel",
+                    color = Color(0xFFCBD5E1),
+                    fontFamily = RajdhaniFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 10.5.sp,
+                    letterSpacing = 0.6.sp,
+                    maxLines = 1
+                )
             }
         }
     }

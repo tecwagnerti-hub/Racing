@@ -567,6 +567,7 @@ fun FinishCelebrationOverlay(
 ) {
     val isVictory = hud.rank == 1
     val isPodium = hud.rank <= 3
+    val finishTimeShown = if (hud.localFinishTime > 0f) hud.localFinishTime else hud.raceTime
 
     Box(
         modifier = modifier
@@ -578,7 +579,7 @@ fun FinishCelebrationOverlay(
         Column(
             modifier = Modifier.align(Alignment.TopCenter),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Box(
                 modifier = Modifier
@@ -604,11 +605,28 @@ fun FinishCelebrationOverlay(
                 color = Color.White,
                 style = MaterialTheme.typography.displayMedium
             )
-            Text(
-                text = "TEMPO: ${formatRaceTime(hud.raceTime)} · FÃS: +${hud.fanScore}",
-                color = CombatColors.CyanNeon,
-                style = MaterialTheme.typography.titleMedium
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .background(CombatColors.DeepSpace.copy(alpha = 0.78f), RoundedCornerShape(12.dp))
+                    .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 14.dp, vertical = 7.dp)
+            ) {
+                BonusMiniChip("TEMPO", formatRaceTime(finishTimeShown), Color.White)
+                BonusMiniChip(
+                    "MELHOR VOLTA",
+                    if (hud.bestLapTime > 0f) formatRaceTime(hud.bestLapTime) else "--:--.-",
+                    CombatColors.CyanNeon
+                )
+                if (hud.localTopSpeedKmh > 0) {
+                    BonusMiniChip("MÁX", "${hud.localTopSpeedKmh} km/h", CombatColors.AmberLight)
+                }
+                BonusMiniChip("FÃS", "+${hud.fanScore}", CombatColors.AmberGold)
+                if (hud.localKills > 0) {
+                    BonusMiniChip("KOs", "${hud.localKills}", CombatColors.RoseAlert)
+                }
+            }
         }
 
         Button(
@@ -624,7 +642,7 @@ fun FinishCelebrationOverlay(
                 .testTag("skip_celebration_button")
         ) {
             Text(
-                text = "VER PLACAR AGORA (${max(1, hud.finishCountdown)}s)",
+                text = "VER TELEMETRIA & PLACAR (${max(1, hud.finishCountdown)}s)",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.ExtraBold
             )
@@ -633,6 +651,8 @@ fun FinishCelebrationOverlay(
         }
     }
 }
+
+private enum class ResultsTab { STANDINGS, TELEMETRY }
 
 @Composable
 fun ResultsModalOverlay(
@@ -660,23 +680,51 @@ fun ResultsModalOverlay(
     val playerCupRank = tournament?.standings?.indexOfFirst { it.isPlayer }?.plus(1) ?: 0
     val stageNum = tournament?.let { if (it.completed) it.trackIds.size else it.stageIndex } ?: 0
 
+    var activeTab by remember { mutableStateOf(ResultsTab.STANDINGS) }
+    val defaultRacerId = remember(hud.results) {
+        hud.results.firstOrNull { it.isPlayer && it.playerIndex == 0 }?.id
+            ?: hud.results.firstOrNull { it.isPlayer }?.id
+            ?: hud.results.firstOrNull()?.id
+    }
+    var selectedRacerId by remember(defaultRacerId) { mutableStateOf(defaultRacerId) }
+    val selectedRacer = hud.results.firstOrNull { it.id == selectedRacerId } ?: hud.results.firstOrNull()
+
+    // Compute leader reference time and interesting race awards
+    val leaderFinishTime = remember(hud.results) {
+        hud.results.firstOrNull { it.finished && it.finishTime > 0f }?.finishTime ?: 0f
+    }
+    val fastestLapEntry = remember(hud.results) {
+        hud.results.filter { it.bestLapTime > 0f }.minByOrNull { it.bestLapTime }
+    }
+    val topSpeedEntry = remember(hud.results) {
+        hud.results.filter { it.topSpeedKmh > 0 }.maxByOrNull { it.topSpeedKmh }
+    }
+    val topAggressorEntry = remember(hud.results) {
+        hud.results.filter { it.kills > 0 || it.weaponHits > 0 }
+            .maxByOrNull { it.kills * 100 + it.weaponHits }
+    }
+    val driftKingEntry = remember(hud.results) {
+        hud.results.filter { it.totalDriftTime >= 1.0f }.maxByOrNull { it.totalDriftTime }
+    }
+    val bestGlobalLap = fastestLapEntry?.bestLapTime ?: hud.bestLapTime
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xE0040814))
+            .background(Color(0xE6040814))
             .safeDrawingPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .padding(horizontal = 14.dp, vertical = 8.dp)
             .testTag("results_modal_overlay"),
         contentAlignment = Alignment.Center
     ) {
         Column(
             modifier = Modifier
-                .widthIn(max = if (tournament != null) 1040.dp else 820.dp)
+                .widthIn(max = 1080.dp)
                 .fillMaxSize()
                 .background(CombatColors.DeepSpace, RoundedCornerShape(20.dp))
-                .border(2.dp, CombatColors.CyanNeon.copy(alpha = 0.4f), RoundedCornerShape(20.dp))
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .border(2.dp, CombatColors.CyanNeon.copy(alpha = 0.42f), RoundedCornerShape(20.dp))
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // Header
             Row(
@@ -684,10 +732,14 @@ fun ResultsModalOverlay(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
                     Box(
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(46.dp)
                             .background(
                                 if (hud.rank <= 3) CombatColors.AmberGold else CombatColors.PanelCard,
                                 RoundedCornerShape(12.dp)
@@ -717,7 +769,9 @@ fun ResultsModalOverlay(
                                 else -> "FIM DE CORRIDA · ${hud.rank}° LUGAR"
                             },
                             color = Color.White,
-                            style = MaterialTheme.typography.headlineMedium
+                            style = MaterialTheme.typography.headlineMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "$trackName · ${hud.totalRacers} Pilotos",
@@ -729,13 +783,55 @@ fun ResultsModalOverlay(
                 }
 
                 val awardsPoints = raceMode == RaceMode.CAREER || raceMode == RaceMode.STREET
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    ResultStatCol("TEMPO", formatRaceTime(hud.raceTime), Color.White)
+                val shownTime = if (hud.localFinishTime > 0f) hud.localFinishTime else hud.raceTime
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ResultStatCol("TEMPO", formatRaceTime(shownTime), Color.White)
                     ResultStatCol("MELHOR VOLTA", if (hud.bestLapTime > 0f) formatRaceTime(hud.bestLapTime) else "--:--.-", CombatColors.CyanNeon)
                     if (awardsPoints) {
                         ResultStatCol("CARREIRA", "+$earnedCareerPoints PTS", CombatColors.AmberGold)
                     } else {
-                        ResultStatCol("PONTOS", "0 PTS (LIVRE)", CombatColors.SlateMuted)
+                        ResultStatCol("FÃS / PTS", "+${hud.fanScore}", CombatColors.AmberGold)
+                    }
+                }
+            }
+
+            // Tab Switcher + Compact Race Awards Strip
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ResultsTabButton(
+                        label = "PLACAR",
+                        selected = activeTab == ResultsTab.STANDINGS,
+                        accent = CombatColors.AmberGold,
+                        testTag = "results_tab_standings",
+                        onClick = { activeTab = ResultsTab.STANDINGS }
+                    )
+                    ResultsTabButton(
+                        label = "VOLTAS & DADOS",
+                        selected = activeTab == ResultsTab.TELEMETRY,
+                        accent = CombatColors.CyanNeon,
+                        testTag = "results_tab_telemetry",
+                        onClick = { activeTab = ResultsTab.TELEMETRY }
+                    )
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(start = 8.dp)
+                ) {
+                    fastestLapEntry?.let {
+                        BonusMiniChip("RECORDE", "${it.name.take(8)} ${formatRaceTime(it.bestLapTime)}", CombatColors.CyanNeon)
+                    }
+                    topSpeedEntry?.let {
+                        BonusMiniChip("VEL. MÁX", "${it.topSpeedKmh} km/h", CombatColors.AmberLight)
+                    }
+                    topAggressorEntry?.let {
+                        val txt = if (it.kills > 0) "${it.kills} KO" else "${it.weaponHits} hits"
+                        BonusMiniChip("COMBATE", "${it.name.take(8)} $txt", CombatColors.RoseAlert)
                     }
                 }
             }
@@ -748,8 +844,8 @@ fun ResultsModalOverlay(
                         .fillMaxWidth()
                         .background(CombatColors.PurpleCareer.copy(alpha = 0.2f), RoundedCornerShape(10.dp))
                         .border(1.dp, CombatColors.PurpleCareer.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -767,7 +863,7 @@ fun ResultsModalOverlay(
                                             imageVector = Icons.Filled.Star,
                                             contentDescription = if (s <= bonusBreakdown.earnedStars) "Estrela conquistada" else "Estrela não conquistada",
                                             tint = if (s <= bonusBreakdown.earnedStars) Color(0xFFFACC15) else Color.White.copy(alpha = 0.2f),
-                                            modifier = Modifier.size(18.dp)
+                                            modifier = Modifier.size(16.dp)
                                         )
                                     }
                                     Spacer(Modifier.width(4.dp))
@@ -793,14 +889,14 @@ fun ResultsModalOverlay(
                         }
                         if (newlyUnlockedCarNames.isNotEmpty()) {
                             Text(
-                                text = "FIGURINHA(S) · COMPRE NA GARAGEM: ${newlyUnlockedCarNames.joinToString()}",
+                                text = "FIGURINHA(S): ${newlyUnlockedCarNames.joinToString()}",
                                 color = CombatColors.DeepSpace,
                                 style = MaterialTheme.typography.labelSmall,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier
                                     .background(CombatColors.AmberGold, RoundedCornerShape(6.dp))
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
                             )
                         }
                     }
@@ -808,102 +904,439 @@ fun ResultsModalOverlay(
                     if (bonusBreakdown != null && bonusBreakdown.totalPoints > 0) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             BonusMiniChip("BASE", "+${bonusBreakdown.baseRankPoints}", Color.White)
                             BonusMiniChip("ESTRELAS", "+${bonusBreakdown.starBonusPoints}", Color(0xFFFACC15))
-                            if (bonusBreakdown.rivalBonusPoints > 0) {
-                                BonusMiniChip("RIVAL", "+${bonusBreakdown.rivalBonusPoints}", CombatColors.CyanNeon)
-                            }
-                            if (bonusBreakdown.medalBonusPoints > 0) {
-                                BonusMiniChip("MEDALHA", "+${bonusBreakdown.medalBonusPoints}", CombatColors.AmberGold)
-                            }
-                            if (bonusBreakdown.missionBonusPoints > 0) {
-                                BonusMiniChip("MISSÃO", "+${bonusBreakdown.missionBonusPoints}", CombatColors.EmeraldGo)
-                            }
+                            if (bonusBreakdown.rivalBonusPoints > 0) BonusMiniChip("RIVAL", "+${bonusBreakdown.rivalBonusPoints}", CombatColors.CyanNeon)
+                            if (bonusBreakdown.medalBonusPoints > 0) BonusMiniChip("MEDALHA", "+${bonusBreakdown.medalBonusPoints}", CombatColors.AmberGold)
+                            if (bonusBreakdown.missionBonusPoints > 0) BonusMiniChip("MISSÃO", "+${bonusBreakdown.missionBonusPoints}", CombatColors.EmeraldGo)
                         }
                     }
                 }
             }
 
-            // Standings Tables
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // Stage Standings
-                Column(
+            // Tab Body
+            if (activeTab == ResultsTab.STANDINGS) {
+                Row(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxHeight()
-                        .background(CombatColors.PanelDark, RoundedCornerShape(12.dp))
-                        .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                        .padding(8.dp)
+                        .fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("RESULTADO DA CORRIDA", color = CombatColors.AmberLight, style = MaterialTheme.typography.labelMedium)
-                    Spacer(Modifier.height(6.dp))
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        itemsIndexed(hud.results) { _, r ->
-                            val pAccent = Color(SplitScreenHelper.SPLIT_PLAYER_ACCENTS.getOrElse(r.playerIndex) { 0xFF22D3EE.toInt() })
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(
-                                        if (r.isPlayer) pAccent.copy(alpha = 0.18f) else Color.Transparent,
-                                        RoundedCornerShape(8.dp)
+                    // Rich Stage Standings
+                    Column(
+                        modifier = Modifier
+                            .weight(1.25f)
+                            .fillMaxHeight()
+                            .background(CombatColors.PanelDark, RoundedCornerShape(12.dp))
+                            .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                            .padding(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("CLASSIFICAÇÃO FINAL", color = CombatColors.AmberLight, style = MaterialTheme.typography.labelMedium)
+                            Text("Toque em um piloto para ver voltas", color = CombatColors.SlateMuted, fontSize = 9.5.sp)
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        // Column headers
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text("POS", color = CombatColors.SlateMuted, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(28.dp))
+                            Spacer(Modifier.width(20.dp))
+                            Text("PILOTO / CARRO", color = CombatColors.SlateMuted, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.2f))
+                            Text("MELHOR VOLTA", color = CombatColors.SlateMuted, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(74.dp))
+                            Text("DIF.", color = CombatColors.SlateMuted, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(62.dp))
+                            Text("PTS / KO", color = CombatColors.SlateMuted, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(62.dp))
+                            Text(if (tournament != null) "COPA" else "TEMPO", color = CombatColors.SlateMuted, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(68.dp))
+                        }
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            itemsIndexed(hud.results) { _, r ->
+                                val pAccent = Color(SplitScreenHelper.SPLIT_PLAYER_ACCENTS.getOrElse(r.playerIndex) { 0xFF22D3EE.toInt() })
+                                val rankColor = when (r.rank) {
+                                    1 -> CombatColors.AmberGold
+                                    2 -> Color(0xFFE2E8F0)
+                                    3 -> Color(0xFFF59E0B)
+                                    else -> Color.White
+                                }
+                                val isFastestOverall = r.bestLapTime > 0f && bestGlobalLap > 0f && kotlin.math.abs(r.bestLapTime - bestGlobalLap) < 0.005f
+                                val gapLabel = when {
+                                    !r.finished -> "DNF ${r.progressPct}%"
+                                    r.rank == 1 -> "LÍDER"
+                                    leaderFinishTime > 0f && r.finishTime > leaderFinishTime -> "+%.2fs".format(r.finishTime - leaderFinishTime)
+                                    else -> "--"
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (r.isPlayer) pAccent.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.03f))
+                                        .border(
+                                            width = if (r.isPlayer) 1.dp else 0.dp,
+                                            color = if (r.isPlayer) pAccent.copy(alpha = 0.45f) else Color.Transparent,
+                                            shape = RoundedCornerShape(8.dp)
+                                        )
+                                        .clickable {
+                                            selectedRacerId = r.id
+                                            activeTab = ResultsTab.TELEMETRY
+                                        }
+                                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        "${r.rank}°",
+                                        color = rankColor,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 13.sp,
+                                        modifier = Modifier.width(28.dp)
                                     )
-                                    .padding(horizontal = 8.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text("${r.rank}°", color = Color.White, style = MaterialTheme.typography.titleMedium, fontSize = 13.sp, modifier = Modifier.width(28.dp))
-                                CountryFlagChip(r.countryCode)
-                                Text(r.name, color = Color.White, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(r.carName, color = CombatColors.SlateMuted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(0.9f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(
-                                    text = if (tournament != null) "+${TournamentManager.getPointsForRank(r.rank)}" else formatRaceTime(r.finishTime),
-                                    color = CombatColors.AmberLight,
-                                    style = MaterialTheme.typography.labelMedium
-                                )
+                                    CountryFlagChip(r.countryCode)
+                                    Column(modifier = Modifier.weight(1.2f)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(
+                                                r.name,
+                                                color = Color.White,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            if (r.isPlayer) {
+                                                Text(
+                                                    "P${r.playerIndex + 1}",
+                                                    color = CombatColors.DeepSpace,
+                                                    fontSize = 8.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    modifier = Modifier
+                                                        .background(pAccent, RoundedCornerShape(4.dp))
+                                                        .padding(horizontal = 4.dp, vertical = 1.dp)
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            r.carName,
+                                            color = CombatColors.SlateMuted,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontSize = 9.5.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Text(
+                                        text = if (r.bestLapTime > 0f) formatRaceTime(r.bestLapTime) else "--:--.-",
+                                        color = if (isFastestOverall) Color(0xFFD8B4FE) else CombatColors.CyanNeon,
+                                        fontWeight = if (isFastestOverall) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                        fontSize = 11.sp,
+                                        modifier = Modifier.width(74.dp)
+                                    )
+                                    Text(
+                                        text = gapLabel,
+                                        color = when {
+                                            !r.finished -> CombatColors.RoseAlert
+                                            r.rank == 1 -> CombatColors.EmeraldGo
+                                            else -> CombatColors.SlateText
+                                        },
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.width(62.dp)
+                                    )
+                                    Text(
+                                        text = "${r.fanScore} / ${r.kills}",
+                                        color = CombatColors.AmberLight,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.width(62.dp)
+                                    )
+                                    Text(
+                                        text = when {
+                                            tournament != null -> "+${TournamentManager.getPointsForRank(r.rank)}"
+                                            r.finished && r.finishTime > 0f -> formatRaceTime(r.finishTime)
+                                            else -> "DNF"
+                                        },
+                                        color = if (r.finished) CombatColors.AmberGold else CombatColors.RoseAlert,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        modifier = Modifier.width(68.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Cup Standings (when tournament active)
+                    if (tournament != null) {
+                        Column(
+                            modifier = Modifier
+                                .weight(0.95f)
+                                .fillMaxHeight()
+                                .background(CombatColors.PanelDark, RoundedCornerShape(12.dp))
+                                .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                .padding(8.dp)
+                        ) {
+                            Text("CLASSIFICAÇÃO DA COPA", color = CombatColors.CyanNeon, style = MaterialTheme.typography.labelMedium)
+                            Spacer(Modifier.height(6.dp))
+                            LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                itemsIndexed(tournament.standings) { idx, d ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(
+                                                if (d.isPlayer) CombatColors.CyanNeon.copy(alpha = 0.16f) else Color.Transparent,
+                                                RoundedCornerShape(8.dp)
+                                            )
+                                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text("${idx + 1}°", color = Color.White, style = MaterialTheme.typography.titleMedium, fontSize = 13.sp, modifier = Modifier.width(28.dp))
+                                        CountryFlagChip(d.countryCode)
+                                        Text(d.name, color = Color.White, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text("+${d.lastStagePoints}", color = CombatColors.EmeraldGo, style = MaterialTheme.typography.labelSmall)
+                                        Text("${d.points} pts", color = CombatColors.AmberGold, style = MaterialTheme.typography.labelMedium)
+                                    }
+                                }
                             }
                         }
                     }
                 }
+            } else {
+                // TELEMETRY & LAPS TAB
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // Racer selector strip
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        hud.results.take(6).forEach { r ->
+                            val selected = r.id == selectedRacer?.id
+                            Box(
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (selected) CombatColors.CyanNeon else CombatColors.PanelCard)
+                                    .border(1.dp, if (selected) CombatColors.CyanNeon else Color.White.copy(alpha = 0.16f), RoundedCornerShape(8.dp))
+                                    .clickable { selectedRacerId = r.id }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = "${r.rank}° ${r.name.take(10)}",
+                                    color = if (selected) CombatColors.DeepSpace else Color.White,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
 
-                // Cup Standings (when tournament active)
-                if (tournament != null) {
-                    Column(
+                    Row(
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxHeight()
-                            .background(CombatColors.PanelDark, RoundedCornerShape(12.dp))
-                            .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                            .padding(8.dp)
+                            .fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("CLASSIFICAÇÃO DA COPA", color = CombatColors.CyanNeon, style = MaterialTheme.typography.labelMedium)
-                        Spacer(Modifier.height(6.dp))
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            itemsIndexed(tournament.standings) { idx, d ->
+                        // Left: Per-lap split breakdown
+                        Column(
+                            modifier = Modifier
+                                .weight(1.05f)
+                                .fillMaxHeight()
+                                .background(CombatColors.PanelDark, RoundedCornerShape(12.dp))
+                                .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                .padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "TEMPOS POR VOLTA · ${selectedRacer?.name ?: "-"}",
+                                color = CombatColors.CyanNeon,
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                            val laps = selectedRacer?.lapTimes ?: emptyList()
+                            val myBestLap = laps.minOrNull() ?: selectedRacer?.bestLapTime ?: 0f
+                            val avgLap = if (laps.isNotEmpty()) laps.average().toFloat() else 0f
+                            if (laps.isEmpty()) {
+                                Box(
+                                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = if (selectedRacer?.finished == true && selectedRacer.finishTime > 0f) {
+                                            "Tempo total: ${formatRaceTime(selectedRacer.finishTime)}"
+                                        } else {
+                                            "Nenhuma volta completa registrada"
+                                        },
+                                        color = CombatColors.SlateMuted,
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                }
+                            } else {
+                                LazyColumn(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    itemsIndexed(laps) { idx, lapSec ->
+                                        val isBest = myBestLap > 0f && kotlin.math.abs(lapSec - myBestLap) < 0.005f
+                                        val isRecord = bestGlobalLap > 0f && kotlin.math.abs(lapSec - bestGlobalLap) < 0.005f
+                                        val delta = if (myBestLap > 0f) lapSec - myBestLap else 0f
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(
+                                                    when {
+                                                        isRecord -> Color(0xFF7E22CE).copy(alpha = 0.25f)
+                                                        isBest -> CombatColors.CyanNeon.copy(alpha = 0.16f)
+                                                        else -> Color.White.copy(alpha = 0.04f)
+                                                    },
+                                                    RoundedCornerShape(8.dp)
+                                                )
+                                                .border(
+                                                    width = if (isBest) 1.dp else 0.dp,
+                                                    color = if (isRecord) Color(0xFFC084FC) else CombatColors.CyanNeon.copy(alpha = 0.55f),
+                                                    shape = RoundedCornerShape(8.dp)
+                                                )
+                                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = "VOLTA ${idx + 1}",
+                                                    color = Color.White,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 12.sp
+                                                )
+                                                if (isRecord) {
+                                                    Text(
+                                                        "RECORDE",
+                                                        color = Color(0xFFE9D5FF),
+                                                        fontSize = 8.5.sp,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        modifier = Modifier
+                                                            .background(Color(0xFF7E22CE), RoundedCornerShape(4.dp))
+                                                            .padding(horizontal = 5.dp, vertical = 1.dp)
+                                                    )
+                                                } else if (isBest) {
+                                                    Text(
+                                                        "MELHOR",
+                                                        color = CombatColors.DeepSpace,
+                                                        fontSize = 8.5.sp,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        modifier = Modifier
+                                                            .background(CombatColors.CyanNeon, RoundedCornerShape(4.dp))
+                                                            .padding(horizontal = 5.dp, vertical = 1.dp)
+                                                    )
+                                                }
+                                            }
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = if (isBest) "BASE" else "+%.2fs".format(delta),
+                                                    color = if (isBest) CombatColors.EmeraldGo else CombatColors.SlateMuted,
+                                                    fontSize = 10.5.sp,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                                Text(
+                                                    text = formatRaceTime(lapSec),
+                                                    color = Color.White,
+                                                    fontFamily = OrbitronFamily,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 12.sp
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if (avgLap > 0f) {
                                 Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("MÉDIA POR VOLTA", color = CombatColors.SlateMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text(formatRaceTime(avgLap), color = CombatColors.AmberLight, fontFamily = OrbitronFamily, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                                }
+                            }
+                        }
+
+                        // Right: Telemetry stats grid & race highlights
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            selectedRacer?.let { r ->
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .background(
-                                            if (d.isPlayer) CombatColors.CyanNeon.copy(alpha = 0.16f) else Color.Transparent,
-                                            RoundedCornerShape(8.dp)
-                                        )
-                                        .padding(horizontal = 8.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        .background(CombatColors.PanelDark, RoundedCornerShape(12.dp))
+                                        .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                        .padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Text("${idx + 1}°", color = Color.White, style = MaterialTheme.typography.titleMedium, fontSize = 13.sp, modifier = Modifier.width(28.dp))
-                                    CountryFlagChip(d.countryCode)
-                                    Text(d.name, color = Color.White, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("+${d.lastStagePoints}", color = CombatColors.EmeraldGo, style = MaterialTheme.typography.labelSmall)
-                                    Text("${d.points} pts", color = CombatColors.AmberGold, style = MaterialTheme.typography.labelMedium)
+                                    Text(
+                                        text = "ESTATÍSTICAS · ${r.carName.uppercase()}",
+                                        color = CombatColors.AmberLight,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                        TelemetryStatBox("VEL. MÁXIMA", if (r.topSpeedKmh > 0) "${r.topSpeedKmh} km/h" else "--", CombatColors.CyanNeon, Modifier.weight(1f))
+                                        TelemetryStatBox("PONTUAÇÃO", "${r.fanScore} pts", CombatColors.AmberGold, Modifier.weight(1f))
+                                        TelemetryStatBox("DRIFT TOTAL", "%.1fs".format(r.totalDriftTime), Color(0xFF38BDF8), Modifier.weight(1f))
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                        TelemetryStatBox("NOCAUTES (KO)", "${r.kills}", CombatColors.RoseAlert, Modifier.weight(1f))
+                                        TelemetryStatBox("ACERTOS", "${r.weaponHits}", CombatColors.EmeraldGo, Modifier.weight(1f))
+                                        TelemetryStatBox("POWER-UPS", "${r.powerUpsUsed}", Color(0xFFC084FC), Modifier.weight(1f))
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                        TelemetryStatBox("DANO SOFRIDO", "${r.damageTaken} HP", Color(0xFFFB923C), Modifier.weight(1f))
+                                        TelemetryStatBox("DESTRUIÇÕES", "${r.wrecks}", CombatColors.RoseAlert, Modifier.weight(1f))
+                                        TelemetryStatBox("STATUS", if (r.finished) "${r.rank}° LUGAR" else "DNF ${r.progressPct}%", if (r.finished) CombatColors.EmeraldGo else CombatColors.RoseAlert, Modifier.weight(1f))
+                                    }
                                 }
+                            }
+
+                            // Race Highlights / Awards
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(CombatColors.PanelDark, RoundedCornerShape(12.dp))
+                                    .border(1.dp, Color(0xFFC084FC).copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                    .padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Text("DESTAQUES DA CORRIDA", color = Color(0xFFD8B4FE), style = MaterialTheme.typography.labelMedium)
+                                HighlightAwardRow("Volta Mais Rápida", fastestLapEntry?.let { "${it.name} · ${formatRaceTime(it.bestLapTime)}" } ?: "--", CombatColors.CyanNeon)
+                                HighlightAwardRow("Velocidade Máxima", topSpeedEntry?.let { "${it.name} · ${it.topSpeedKmh} km/h" } ?: "--", CombatColors.AmberGold)
+                                HighlightAwardRow("Mais Agressivo", topAggressorEntry?.let { "${it.name} · ${it.kills} KO / ${it.weaponHits} acertos" } ?: "--", CombatColors.RoseAlert)
+                                HighlightAwardRow("Rei do Drift", driftKingEntry?.let { "${it.name} · %.1fs".format(it.totalDriftTime) } ?: "--", Color(0xFF38BDF8))
                             }
                         }
                     }
@@ -1007,6 +1440,70 @@ fun ResultsModalOverlay(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ResultsTabButton(
+    label: String,
+    selected: Boolean,
+    accent: Color,
+    testTag: String,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .height(48.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) accent else CombatColors.PanelCard)
+            .border(1.2.dp, if (selected) accent else Color.White.copy(alpha = 0.16f), RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp)
+            .testTag(testTag),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            color = if (selected) CombatColors.DeepSpace else Color.White,
+            fontFamily = RajdhaniFamily,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 12.5.sp,
+            letterSpacing = 0.6.sp
+        )
+    }
+}
+
+@Composable
+private fun TelemetryStatBox(
+    label: String,
+    value: String,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .background(Color.White.copy(alpha = 0.04f), RoundedCornerShape(8.dp))
+            .border(1.dp, color.copy(alpha = 0.28f), RoundedCornerShape(8.dp))
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(1.dp)
+    ) {
+        Text(label, color = CombatColors.SlateMuted, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(value, color = color, fontFamily = OrbitronFamily, fontWeight = FontWeight.ExtraBold, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun HighlightAwardRow(label: String, value: String, accent: Color) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(accent.copy(alpha = 0.08f), RoundedCornerShape(7.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = CombatColors.SlateText, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
+        Text(value, color = accent, fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

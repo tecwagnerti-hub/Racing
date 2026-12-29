@@ -959,12 +959,10 @@ class CombatRoadRenderer(
             0f
         } else {
             when {
-                engine.currentWeather == WeatherType.RAIN || engine.currentWeather == WeatherType.STORM -> 0.80f
-                engine.currentTrackSpec.theme == TrackTheme.NEON || engine.currentTrackSpec.theme == TrackTheme.CYBERPUNK -> 0.58f
-                env.nightFactor > 0.5f -> 0.36f
-                engine.currentTrackSpec.theme == TrackTheme.RIO_COAST && engine.currentWeather == WeatherType.CLEAR -> 0f
-                engine.currentTrackSpec.theme == TrackTheme.FARM -> 0.18f
-                else -> 0.14f
+                engine.currentWeather == WeatherType.RAIN || engine.currentWeather == WeatherType.STORM -> 0.56f
+                engine.currentTrackSpec.theme == TrackTheme.NEON || engine.currentTrackSpec.theme == TrackTheme.CYBERPUNK -> 0.30f
+                env.nightFactor > 0.5f -> 0.16f
+                else -> 0f
             }
         }
         litShader.setFloat("uWetness", wetness)

@@ -1768,7 +1768,8 @@ class TrackBuilder(private val textures: TextureManager) {
                 lit, rc.roadMesh, id, viewProj,
                 useTexture = true, useVertexColor = false,
                 baseR = if (isFarm || isRio) 1f else rr, baseG = if (isFarm || isRio) 1f else rg, baseB = if (isFarm || isRio) 1f else rb,
-                roughness = if (isFarm) 0.90f else if (isRio) 0.68f else 0.56f, metalness = if (isFarm) 0.04f else if (isRio) 0.08f else 0.14f
+                roughness = if (isFarm) 0.94f else if (isRio) 0.88f else 0.86f,
+                metalness = if (isFarm) 0.02f else if (isRio) 0.02f else 0.03f
             )
 
             rc.gravelRoadMesh?.let { gm ->
@@ -1786,8 +1787,8 @@ class TrackBuilder(private val textures: TextureManager) {
 
             if (!isFarm) {
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures.curbTexId)
-                drawLit(lit, rc.leftCurbMesh, id, viewProj, useTexture = true, useVertexColor = false, roughness = 0.60f, metalness = 0.05f)
-                drawLit(lit, rc.rightCurbMesh, id, viewProj, useTexture = true, useVertexColor = false, roughness = 0.60f, metalness = 0.05f)
+                drawLit(lit, rc.leftCurbMesh, id, viewProj, useTexture = true, useVertexColor = false, roughness = 0.78f, metalness = 0.03f)
+                drawLit(lit, rc.rightCurbMesh, id, viewProj, useTexture = true, useVertexColor = false, roughness = 0.78f, metalness = 0.03f)
             }
 
             drawLit(lit, rc.shoulderMesh, id, viewProj, roughness = 0.85f, metalness = 0.04f)

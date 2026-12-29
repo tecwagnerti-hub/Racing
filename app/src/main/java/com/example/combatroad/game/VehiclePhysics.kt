@@ -38,6 +38,7 @@ data class StepPhysicsResult(
     val slipSpeed: Float = 0f,
     val loopFell: Boolean = false,
     val loopRespawned: Boolean = false,
+    val landedImpactStrength: Float = 0f,
     val brokenObstacleHits: List<Int> = emptyList(),
     val brokenSignHits: List<Int> = emptyList()
 )
@@ -119,6 +120,8 @@ object VehiclePhysics {
 
     const val REDLINE_START_RPM = 0.84f
     const val SPEED_UNITS_TO_KMH = 3.45f
+    /** Displayed speedometer scale reduced by 20% relative to raw physics units. */
+    const val DISPLAY_SPEED_UNITS_TO_KMH = SPEED_UNITS_TO_KMH * 0.80f
     const val SHUNT_MIN_INITIAL_KMH = 80f
     const val SHUNT_LAUNCH_BONUS_KMH = 5f
     const val SHUNT_TARGET_BONUS_KMH = 50f
@@ -486,6 +489,31 @@ object VehiclePhysics {
         return true
     }
 
+    private fun sanitizeRacerFiniteState(racer: RacerState) {
+        if (!racer.x.isFinite()) racer.x = 0f
+        if (!racer.y.isFinite()) racer.y = 0f
+        if (!racer.z.isFinite()) racer.z = 0f
+        if (!racer.vx.isFinite()) racer.vx = 0f
+        if (!racer.vz.isFinite()) racer.vz = 0f
+        if (!racer.heading.isFinite()) racer.heading = 0f
+        if (!racer.angularVel.isFinite()) racer.angularVel = 0f
+        if (!racer.steerAngle.isFinite()) racer.steerAngle = 0f
+        if (!racer.airHeight.isFinite()) racer.airHeight = 0f
+        if (!racer.verticalVel.isFinite()) racer.verticalVel = 0f
+        if (!racer.speed.isFinite()) racer.speed = 0f
+        racer.airHeight = racer.airHeight.coerceIn(0f, 22f)
+        racer.verticalVel = racer.verticalVel.coerceIn(-38f, 28f)
+        racer.angularVel = racer.angularVel.coerceIn(-12f, 12f)
+        val spdSq = racer.vx * racer.vx + racer.vz * racer.vz
+        val maxAbsSpd = 180f
+        if (spdSq > maxAbsSpd * maxAbsSpd) {
+            val scale = maxAbsSpd / sqrt(spdSq)
+            racer.vx *= scale
+            racer.vz *= scale
+        }
+        racer.speed = hypot(racer.vx, racer.vz)
+    }
+
     fun applyWeaponImpactToRacer(
         racer: RacerState,
         kind: PowerUpType,
@@ -496,11 +524,17 @@ object VehiclePhysics {
         impactSpeedUnits: Float = 45f
     ) {
         if (racer.wreckTimer > 0f) return
+        sanitizeRacerFiniteState(racer)
         racer.cleanRunTime = 0f
-        val latSign = if (lateralSign != null && lateralSign != 0f) sign(lateralSign) else (if (Random.nextFloat() < 0.5f) -1f else 1f)
+        val safeLateralSign = if (lateralSign != null && lateralSign.isFinite() && lateralSign != 0f) sign(lateralSign) else (if (Random.nextFloat() < 0.5f) -1f else 1f)
+        val latSign = safeLateralSign
+        val safePushDirX = if (pushDirX != null && pushDirX.isFinite()) pushDirX else null
+        val safePushDirZ = if (pushDirZ != null && pushDirZ.isFinite()) pushDirZ else null
+        val safePushStrength = if (pushStrength.isFinite()) pushStrength.coerceIn(0f, 80f) else 30f
+        val safeImpactSpd = if (impactSpeedUnits.isFinite()) impactSpeedUnits.coerceIn(0f, 160f) else 45f
         val rx = cos(racer.heading)
         val rz = -sin(racer.heading)
-        val impactRatio = ((impactSpeedUnits + racer.speed * 0.35f) / 68f).coerceIn(0.18f, 1.35f)
+        val impactRatio = ((safeImpactSpd + racer.speed * 0.35f) / 68f).coerceIn(0.18f, 1.35f)
 
         when (kind) {
             PowerUpType.MINE -> {
@@ -551,12 +585,11 @@ object VehiclePhysics {
                 triggerPitch(racer, 1f, 0.65f * scale)
             }
             PowerUpType.BARGE -> {
-                // Choque: strong radial push + heavy impact & slight lift from heat shockwave
-                val dx = pushDirX ?: (rx * latSign)
-                val dz = pushDirZ ?: (rz * latSign)
+                val dx = safePushDirX ?: (rx * latSign)
+                val dz = safePushDirZ ?: (rz * latSign)
                 racer.vx *= 0.48f; racer.vz *= 0.48f
-                racer.vx += dx * pushStrength
-                racer.vz += dz * pushStrength
+                racer.vx += dx * safePushStrength
+                racer.vz += dz * safePushStrength
                 racer.angularVel += latSign * 1.65f
                 racer.hitStunTimer = max(racer.hitStunTimer, 1.12f)
                 racer.verticalVel = max(racer.verticalVel, 5.6f)
@@ -566,16 +599,16 @@ object VehiclePhysics {
             }
             else -> {
                 racer.vx *= 0.5f; racer.vz *= 0.5f
-                val dx = pushDirX ?: (rx * latSign)
-                val dz = pushDirZ ?: (rz * latSign)
-                racer.vx += dx * pushStrength; racer.vz += dz * pushStrength
+                val dx = safePushDirX ?: (rx * latSign)
+                val dz = safePushDirZ ?: (rz * latSign)
+                racer.vx += dx * safePushStrength; racer.vz += dz * safePushStrength
                 racer.angularVel += latSign * 1.05f
                 racer.hitStunTimer = max(racer.hitStunTimer, 0.85f)
                 triggerBump(racer, latSign, 1.38f)
                 triggerPitch(racer, 1f, 0.95f)
             }
         }
-        racer.speed = hypot(racer.vx, racer.vz)
+        sanitizeRacerFiniteState(racer)
     }
 
     fun applyDamageToRacer(target: RacerState, rawDamage: Float): DamageApplyResult {
@@ -592,6 +625,7 @@ object VehiclePhysics {
         val mitigation = 1f - (target.carSpec.stats.armor / 100f) * 0.25f
         val dmg = (rawDamage * mitigation).roundToInt()
         target.hp = max(0f, target.hp - dmg)
+        target.damageTaken += dmg
         target.hitFlashTimer = 0.14f
         if (target.hp == 0f) {
             target.wreckTimer = 1.85f
@@ -721,6 +755,7 @@ object VehiclePhysics {
         brokenObstacles: Set<Int> = emptySet(),
         brokenSigns: Set<Int> = emptySet()
     ): StepPhysicsResult {
+        sanitizeRacerFiniteState(racer)
         val profile = getStyleHandlingProfile(racer.carSpec.bodyStyle)
         val metrics = computeVehicleMetrics(racer.carSpec.stats, racer.carSpec.bodyStyle, racer.carSpec.engineTorqueMult)
         racer.massKg = metrics.massKg
@@ -734,6 +769,7 @@ object VehiclePhysics {
         var obstacleKind: RoadsideObstacleKind? = null
         var rolloverTriggered = false
         var rolloverBounce = false
+        var landedImpactStrength = 0f
         var brokenObstacleHits: MutableList<Int>? = null
         var brokenSignHits: MutableList<Int>? = null
 
@@ -1098,10 +1134,21 @@ object VehiclePhysics {
                 } else {
                     val dProg = racer.progress - prevProg
                     if (dProg < -0.55f) {
+                        val exactCrossTime = max(0.01f, raceTime)
+                        if (racer.lap >= 1 && raceTime > 3f) {
+                            val lapDuration = exactCrossTime - racer.lapStartTime
+                            if (lapDuration > 2f) {
+                                racer.lapTimes.add(lapDuration)
+                                if (lapDuration > 4f && (racer.bestLapTime == 0f || lapDuration < racer.bestLapTime)) {
+                                    racer.bestLapTime = lapDuration
+                                }
+                            }
+                            racer.lapStartTime = exactCrossTime
+                        }
                         racer.lap++
                         if (racer.lap > totalLaps && !racer.finished) {
                             racer.finished = true
-                            racer.finishTime = max(0.01f, raceTime)
+                            racer.finishTime = exactCrossTime
                             racer.lap = totalLaps
                         }
                     } else if (dProg > 0.55f) {
@@ -1172,6 +1219,9 @@ object VehiclePhysics {
                 racer.driftTime = 0f
             }
             racer.driftTime += dt
+            if (!racer.finished && racer.wreckTimer <= 0f) {
+                racer.totalDriftTime += dt
+            }
         } else {
             racer.drifting = false
             racer.driftTime = 0f
@@ -1309,7 +1359,11 @@ object VehiclePhysics {
                     else -> 0.65f + (forwardSpeed / 18f) * 0.35f
                 }
                 val surfaceBrakeGrip = surfaceGripMult.coerceIn(0.56f, 1.04f)
-                longitudinalAccel -= input.brake * baseBrake * speedEfficiency * surfaceBrakeGrip
+                val finishBrakeMult = if (racer.finished) 1.65f else 1.0f
+                longitudinalAccel -= input.brake * baseBrake * speedEfficiency * surfaceBrakeGrip * finishBrakeMult
+            } else if (racer.finished) {
+                forwardSpeed = 0f
+                longitudinalAccel = 0f
             } else {
                 val reverseAccel = 14.5f
                 forwardSpeed = max(-18f, forwardSpeed - input.brake * reverseAccel * dt)
@@ -1439,6 +1493,31 @@ object VehiclePhysics {
             racer.vz = nfz * forwardSpeed + nrz * lateralSpeed
             racer.x += racer.vx * dt
             racer.z += racer.vz * dt
+        }
+
+        // Always integrate airborne gravity & touchdown for normal driving so power-up lifts
+        // (Mine, Shunt, Barge) ALWAYS land cleanly even on tracks without jumpZones.
+        if (racer.airHeight > 0f || racer.verticalVel > 0f) {
+            val prevVerticalVel = racer.verticalVel
+            val prevAirH = racer.airHeight
+            racer.verticalVel = (racer.verticalVel - 20.5f * dt).coerceIn(-38f, 28f)
+            racer.airHeight += racer.verticalVel * dt
+            if (racer.airHeight <= 0f) {
+                racer.airHeight = 0f
+                racer.verticalVel = 0f
+                val impactVy = max(abs(prevVerticalVel), prevAirH * 6.5f)
+                val landStrength = (impactVy / 16f).coerceIn(0.28f, 1.25f)
+                landedImpactStrength = landStrength
+                racer.suspDipVel = -(2.2f + landStrength * 3.6f)
+                racer.bumpPitchVel += (2.1f + landStrength * 4.0f)
+                racer.bumpRollVel += (Random.nextFloat() - 0.5f) * 2.0f * landStrength
+                val scrub = 1f - 0.03f * landStrength.coerceAtMost(1f)
+                racer.vx *= scrub
+                racer.vz *= scrub
+            } else if (racer.airHeight > 22f) {
+                racer.airHeight = 22f
+                racer.verticalVel = min(0f, racer.verticalVel)
+            }
         }
 
         val proj = TrackMath.projectPointToTrack(track, racer.x, racer.z, racer.trackIndex, racer.y)
@@ -1719,7 +1798,16 @@ object VehiclePhysics {
             }
         }
 
-        racer.speed = hypot(racer.vx, racer.vz)
+        sanitizeRacerFiniteState(racer)
+        if (!racer.finished && racer.wreckTimer <= 0f) {
+            val kmh = (racer.speed * DISPLAY_SPEED_UNITS_TO_KMH).roundToInt()
+            if (kmh in 1..750 && kmh > racer.topSpeedKmh) {
+                racer.topSpeedKmh = kmh
+            }
+            if (kmh >= 220) {
+                racer.highSpeedTimeSec += dt
+            }
+        }
         val signedFwd = racer.vx * sin(racer.heading) + racer.vz * cos(racer.heading)
         val brakeSlip = if (input.brake > 0.6f && signedFwd > 4f) 0.62f else 1f
         racer.wheelSpin = (racer.wheelSpin + (signedFwd * brakeSlip / 0.36f) * dt) % (PI.toFloat() * 2f)
@@ -1737,23 +1825,45 @@ object VehiclePhysics {
                 val overshoot = if (span > 1e-6f) ((racer.progress - finishProg) / span).coerceIn(0f, 1f) else 0f
                 val exactFinishTime = max(0.01f, raceTime - dt * overshoot)
                 val lapDuration = exactFinishTime - racer.lapStartTime
-                if (lapDuration > 4f && (racer.bestLapTime == 0f || lapDuration < racer.bestLapTime)) {
-                    racer.bestLapTime = lapDuration
+                if (lapDuration > 2f) {
+                    racer.lapTimes.add(lapDuration)
+                    if (lapDuration > 4f && (racer.bestLapTime == 0f || lapDuration < racer.bestLapTime)) {
+                        racer.bestLapTime = lapDuration
+                    }
                 }
                 racer.finished = true
                 racer.finishTime = exactFinishTime
             }
+            // Keep finished point-to-point cars safely inside the finish zone (never off-map)
+            if (racer.finished && racer.progress > 0.962f) {
+                val maxArc = track.totalLength * 0.962f
+                val clampedPose = sampleTrackAtArcDistance(track, maxArc, racer.trackIndex)
+                val latOff = proj.lateralOffset.coerceIn(-(halfRoad * 0.8f), halfRoad * 0.8f)
+                racer.x = clampedPose.x + clampedPose.rx * latOff
+                racer.y = clampedPose.y + clampedPose.ry * latOff
+                racer.z = clampedPose.z + clampedPose.rz * latOff
+                val vAlong = max(0f, racer.vx * clampedPose.tx + racer.vz * clampedPose.tz)
+                val dampStop = exp(-12f * dt)
+                racer.vx = clampedPose.tx * vAlong * dampStop
+                racer.vz = clampedPose.tz * vAlong * dampStop
+                racer.speed = hypot(racer.vx, racer.vz)
+                racer.progress = 0.962f
+                racer.trackIndex = clampedPose.index
+            }
             racer.totalDistance = racer.progress * track.totalLength
         } else {
             val deltaProg = racer.progress - prevProgress
-            if (deltaProg < -0.55f) {
+            if (deltaProg < -0.55f && !racer.finished) {
                 val lapSpan = 1f - prevProgress + racer.progress
                 val overshoot = if (lapSpan > 1e-6f) (racer.progress / lapSpan).coerceIn(0f, 1f) else 0f
                 val exactCrossTime = max(0.01f, raceTime - dt * overshoot)
                 if (racer.lap >= 1 && raceTime > 3f) {
                     val lapDuration = exactCrossTime - racer.lapStartTime
-                    if (lapDuration > 4f && (racer.bestLapTime == 0f || lapDuration < racer.bestLapTime)) {
-                        racer.bestLapTime = lapDuration
+                    if (lapDuration > 2f) {
+                        racer.lapTimes.add(lapDuration)
+                        if (lapDuration > 4f && (racer.bestLapTime == 0f || lapDuration < racer.bestLapTime)) {
+                            racer.bestLapTime = lapDuration
+                        }
                     }
                     racer.lapStartTime = exactCrossTime
                 }
@@ -1763,10 +1873,14 @@ object VehiclePhysics {
                     racer.finishTime = exactCrossTime
                     racer.lap = totalLaps
                 }
-            } else if (deltaProg > 0.55f) {
+            } else if (deltaProg > 0.55f && !racer.finished) {
                 racer.lap = max(0, racer.lap - 1)
             }
-            racer.totalDistance = (racer.lap - 1 + racer.progress) * track.totalLength
+            racer.totalDistance = if (racer.finished) {
+                totalLaps * track.totalLength
+            } else {
+                (racer.lap - 1 + racer.progress) * track.totalLength
+            }
         }
 
         if (wallImpact > 0.9f || (pillarImpact > 0f && !pillarGrazing) || obstacleImpact > 0f || rolloverTriggered) {
@@ -1786,6 +1900,7 @@ object VehiclePhysics {
             rolloverTriggered = rolloverTriggered,
             rolloverBounce = rolloverBounce,
             slipSpeed = slipSpeed,
+            landedImpactStrength = landedImpactStrength,
             brokenObstacleHits = brokenObstacleHits ?: emptyList(),
             brokenSignHits = brokenSignHits ?: emptyList()
         )
@@ -2281,7 +2396,7 @@ object VehiclePhysics {
     }
 
     fun resolveRacerPairCollision(a: RacerState, b: RacerState): PairCollisionResult {
-        if (a.wreckTimer > 0f || b.wreckTimer > 0f || a.loopFalling || b.loopFalling) return PairCollisionResult()
+        if (a.wreckTimer > 0f || b.wreckTimer > 0f || a.loopFalling || b.loopFalling || a.finished || b.finished) return PairCollisionResult()
         val cdx = b.x - a.x; val cdz = b.z - a.z
         val centerDistSq = cdx * cdx + cdz * cdz
         if (centerDistSq > 28f) return PairCollisionResult()
@@ -2460,6 +2575,8 @@ object VehiclePhysics {
                 applyDamageToRacer(b, dmg * massRatioB)
             }
         }
+        sanitizeRacerFiniteState(a)
+        sanitizeRacerFiniteState(b)
         return PairCollisionResult(
             collided = true,
             impactSpeed = impactSpeed,

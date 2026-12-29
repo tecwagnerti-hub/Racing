@@ -199,7 +199,15 @@ data class LanRacerSnapshot(
     val inDraft: Boolean,
     val activeSlot: Int,
     val slots: List<PowerUpType?>,
-    val slotCharges: List<Int>
+    val slotCharges: List<Int>,
+    val lapTimes: List<Float> = emptyList(),
+    val topSpeedKmh: Int = 0,
+    val kills: Int = 0,
+    val wrecks: Int = 0,
+    val weaponHits: Int = 0,
+    val powerUpsUsed: Int = 0,
+    val totalDriftTime: Float = 0f,
+    val damageTaken: Float = 0f
 )
 
 data class LanRaceSnapshot(

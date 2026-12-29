@@ -141,6 +141,34 @@ class CareerStorage(context: Context) {
                 }
             }
 
+            val unlockedAchs = mutableSetOf<String>()
+            json.optJSONArray("unlockedAchievementIds")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val s = arr.optString(i, "")
+                    if (s.isNotEmpty()) unlockedAchs.add(s)
+                }
+            }
+
+            val achStats = json.optJSONObject("achievementStats")?.let { obj ->
+                AchievementStats(
+                    currentWinStreak = obj.optInt("currentWinStreak", 0),
+                    bestWinStreak = obj.optInt("bestWinStreak", 0),
+                    racesEasy = obj.optInt("racesEasy", 0),
+                    racesMedium = obj.optInt("racesMedium", 0),
+                    racesHard = obj.optInt("racesHard", 0),
+                    racesSplitScreen = obj.optInt("racesSplitScreen", 0),
+                    racesLan = obj.optInt("racesLan", 0),
+                    racesOnline = obj.optInt("racesOnline", 0),
+                    totalDriftSeconds = obj.optDouble("totalDriftSeconds", 0.0).toFloat(),
+                    cleanRaces = obj.optInt("cleanRaces", 0),
+                    noPowerUpHardWins = obj.optInt("noPowerUpHardWins", 0),
+                    highSpeedSeconds = obj.optDouble("highSpeedSeconds", 0.0).toFloat(),
+                    timesWrecked = obj.optInt("timesWrecked", 0),
+                    enemiesWrecked = obj.optInt("enemiesWrecked", 0),
+                    cashPurchased = obj.optInt("cashPurchased", 0)
+                )
+            } ?: AchievementStats()
+
             CareerRecords(
                 bestLapsByTrack = bestLaps,
                 trophies = trophies,
@@ -157,7 +185,9 @@ class CareerStorage(context: Context) {
                 revealedCarIds = revealedCars,
                 bestStarsByTrack = bestStars,
                 purchasedBundleIds = bundles,
-                cheatPassPurchased = json.optBoolean("cheatPassPurchased", false)
+                cheatPassPurchased = json.optBoolean("cheatPassPurchased", false),
+                achievementStats = achStats,
+                unlockedAchievementIds = unlockedAchs
             )
         } catch (_: Exception) {
             CareerRecords()
@@ -244,6 +274,28 @@ class CareerStorage(context: Context) {
             put("purchasedBundleIds", bundleArr)
 
             put("cheatPassPurchased", records.cheatPassPurchased)
+
+            val s = records.achievementStats
+            put("achievementStats", JSONObject().apply {
+                put("currentWinStreak", s.currentWinStreak)
+                put("bestWinStreak", s.bestWinStreak)
+                put("racesEasy", s.racesEasy)
+                put("racesMedium", s.racesMedium)
+                put("racesHard", s.racesHard)
+                put("racesSplitScreen", s.racesSplitScreen)
+                put("racesLan", s.racesLan)
+                put("racesOnline", s.racesOnline)
+                put("totalDriftSeconds", s.totalDriftSeconds.toDouble())
+                put("cleanRaces", s.cleanRaces)
+                put("noPowerUpHardWins", s.noPowerUpHardWins)
+                put("highSpeedSeconds", s.highSpeedSeconds.toDouble())
+                put("timesWrecked", s.timesWrecked)
+                put("enemiesWrecked", s.enemiesWrecked)
+                put("cashPurchased", s.cashPurchased)
+            })
+            val achArr = JSONArray()
+            records.unlockedAchievementIds.forEach { achArr.put(it) }
+            put("unlockedAchievementIds", achArr)
         }
         prefs.edit().putString(KEY_DATA, json.toString()).apply()
     }

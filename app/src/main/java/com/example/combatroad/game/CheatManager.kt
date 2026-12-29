@@ -15,6 +15,15 @@ enum class CheatCodeId(
 object CheatManager {
     private val buffer = StringBuilder()
 
+    /** Exact secret hardware volume button sequence: -+--+-++ (Down, Up, Down, Down, Up, Down, Up, Up). */
+    const val VOLUME_CURRENCY_SEQUENCE = "-+--+-++"
+    const val SECRET_POINTS_REWARD = 5000
+    const val SECRET_CASH_REWARD = 1500
+    private const val VOLUME_STEP_TIMEOUT_MS = 4500L
+
+    private val volumeBuffer = StringBuilder()
+    private var lastVolumePressMs = 0L
+
     fun feedCharacter(ch: Char): CheatCodeId? {
         if (!ch.isLetter()) return null
         buffer.append(ch.uppercaseChar())
@@ -29,6 +38,32 @@ object CheatManager {
             }
         }
         return null
+    }
+
+    /**
+     * Feed a hardware volume key press. Returns true when the exact secret sequence
+     * (-+--+-++) is completed within the timeout window.
+     */
+    fun feedVolumeKey(isVolumeUp: Boolean, nowMs: Long): Boolean {
+        if (lastVolumePressMs > 0L && nowMs - lastVolumePressMs > VOLUME_STEP_TIMEOUT_MS) {
+            volumeBuffer.clear()
+        }
+        lastVolumePressMs = nowMs
+        volumeBuffer.append(if (isVolumeUp) '+' else '-')
+        if (volumeBuffer.length > VOLUME_CURRENCY_SEQUENCE.length) {
+            volumeBuffer.delete(0, volumeBuffer.length - VOLUME_CURRENCY_SEQUENCE.length)
+        }
+        if (volumeBuffer.toString() == VOLUME_CURRENCY_SEQUENCE) {
+            volumeBuffer.clear()
+            lastVolumePressMs = 0L
+            return true
+        }
+        return false
+    }
+
+    fun resetVolumeBuffer() {
+        volumeBuffer.clear()
+        lastVolumePressMs = 0L
     }
 
     fun matchExact(rawInput: String): CheatCodeId? {

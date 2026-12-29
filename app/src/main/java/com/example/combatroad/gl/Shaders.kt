@@ -319,7 +319,7 @@ void main() {
     vec3 tunnelDiffuse = vec3(0.0);
     vec3 tunnelSpec = vec3(0.0);
     if (uTunnelLightCount > 0) {
-        float specBoost = (uStudioMode > 0.5) ? 5.2 : (2.6 + uWetness * 3.2);
+        float specBoost = (uStudioMode > 0.5) ? 5.2 : (1.3 + uWetness * 2.1);
         for (int i = 0; i < 6; i++) {
             if (i >= uTunnelLightCount) break;
             vec3 lVec = uTunnelLights[i] - vWorldPos;

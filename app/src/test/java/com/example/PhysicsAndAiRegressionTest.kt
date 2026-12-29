@@ -224,4 +224,182 @@ class PhysicsAndAiRegressionTest {
             )
         }
     }
+
+    @Test
+    fun powerUpHitsRecoverBackToGroundOnTrackWithoutJumpZones() {
+        val car = Catalog.findCarById("bmw-m3-gtr")
+        val spec = Catalog.findTrackById("costa-do-sol")
+        assertTrue("Expected costa-do-sol to have no jumpZones for this test", spec.jumpZones.isEmpty())
+        val built = TrackMath.buildTrackData(spec.controlPoints, spec.roadWidth, 240)
+        val metrics = VehiclePhysics.computeVehicleMetrics(car.stats, car.bodyStyle, car.engineTorqueMult)
+
+        val powerUps = listOf(PowerUpType.MINE, PowerUpType.SHUNT, PowerUpType.BARGE)
+        for (kind in powerUps) {
+            val s0 = built.samples[0]
+            val racer = RacerState(
+                id = "r_${kind.name}",
+                name = "Teste",
+                isPlayer = true,
+                carSpec = car,
+                colorHex = car.primaryHex,
+                x = s0.x,
+                y = s0.y,
+                z = s0.z,
+                vx = s0.tx * 55f,
+                vz = s0.tz * 55f,
+                speed = 55f,
+                heading = atan2(s0.tx, s0.tz),
+                trackIndex = 0,
+                hp = metrics.maxHp,
+                maxHp = metrics.maxHp,
+                ghostHp = metrics.maxHp,
+                massKg = metrics.massKg
+            )
+            VehiclePhysics.applyWeaponImpactToRacer(racer, kind, impactSpeedUnits = 75f)
+            assertTrue("Expected $kind to lift racer off ground initially", racer.airHeight > 0.12f)
+
+            var sawLanding = false
+            val dt = 0.016f
+            repeat(240) { step ->
+                val res = VehiclePhysics.stepRacerPhysics(
+                    racer = racer,
+                    input = DriverInput(throttle = 1f, brake = 0f, steer = 0f),
+                    track = built,
+                    dt = dt,
+                    totalLaps = 3,
+                    raceTime = step * dt
+                )
+                if (res.landedImpactStrength > 0f) sawLanding = true
+            }
+            assertTrue("Expected $kind lift to touch down cleanly", sawLanding)
+            assertEquals("Expected airHeight==0 after landing for $kind", 0f, racer.airHeight, 0.001f)
+            assertEquals("Expected verticalVel==0 after landing for $kind", 0f, racer.verticalVel, 0.001f)
+            assertTrue("Expected car to keep accelerating after $kind hit (speed=${racer.speed})", racer.speed > 20f)
+        }
+    }
+
+    @Test
+    fun weaponImpactSanitizesNonFiniteAndExtremeValues() {
+        val car = Catalog.findCarById("bmw-m3-gtr")
+        val spec = Catalog.findTrackById("costa-do-sol")
+        val built = TrackMath.buildTrackData(spec.controlPoints, spec.roadWidth, 240)
+        val metrics = VehiclePhysics.computeVehicleMetrics(car.stats, car.bodyStyle, car.engineTorqueMult)
+        val s0 = built.samples[0]
+        val racer = RacerState(
+            id = "nan_test",
+            name = "NaN",
+            isPlayer = false,
+            carSpec = car,
+            colorHex = car.primaryHex,
+            x = s0.x, y = s0.y, z = s0.z,
+            vx = Float.NaN, vz = Float.POSITIVE_INFINITY,
+            heading = Float.NaN,
+            hp = metrics.maxHp, maxHp = metrics.maxHp, ghostHp = metrics.maxHp, massKg = metrics.massKg
+        )
+        VehiclePhysics.applyWeaponImpactToRacer(
+            racer = racer,
+            kind = PowerUpType.BARGE,
+            pushDirX = Float.NaN,
+            pushDirZ = Float.NEGATIVE_INFINITY,
+            pushStrength = 9999f,
+            impactSpeedUnits = Float.POSITIVE_INFINITY
+        )
+        VehiclePhysics.stepRacerPhysics(racer, DriverInput(throttle = 1f), built, 0.016f, 3, 1f)
+        assertTrue("vx must remain finite", racer.vx.isFinite())
+        assertTrue("vz must remain finite", racer.vz.isFinite())
+        assertTrue("x must remain finite", racer.x.isFinite())
+        assertTrue("z must remain finite", racer.z.isFinite())
+        assertTrue("speed must remain finite", racer.speed.isFinite())
+        assertTrue("airHeight must remain finite", racer.airHeight.isFinite())
+    }
+
+    @Test
+    fun finishedPointToPointCarStaysInsideTrackAndStopsCleanly() {
+        val car = Catalog.findCarById("sakura-drift")
+        val p2pSpec = Catalog.TRACKS_CATALOG.firstOrNull { it.isPointToPoint } ?: return
+        val built = TrackMath.buildTrackData(
+            p2pSpec.controlPoints,
+            p2pSpec.roadWidth,
+            240,
+            BuildTrackOptions(isPointToPoint = true)
+        )
+        val metrics = VehiclePhysics.computeVehicleMetrics(car.stats, car.bodyStyle, car.engineTorqueMult)
+        val idx = (built.samples.size * 0.92f).toInt().coerceIn(1, built.samples.size - 2)
+        val s = built.samples[idx]
+        val racer = RacerState(
+            id = "p2p_fin",
+            name = "P2P",
+            isPlayer = true,
+            carSpec = car,
+            colorHex = car.primaryHex,
+            x = s.x, y = s.y, z = s.z,
+            vx = s.tx * 70f, vz = s.tz * 70f,
+            speed = 70f,
+            heading = atan2(s.tx, s.tz),
+            trackIndex = idx,
+            progress = s.arcLength / built.totalLength,
+            finished = true,
+            hp = metrics.maxHp, maxHp = metrics.maxHp, ghostHp = metrics.maxHp, massKg = metrics.massKg
+        )
+        val dt = 0.016f
+        repeat(300) { step ->
+            VehiclePhysics.stepRacerPhysics(
+                racer = racer,
+                input = DriverInput(throttle = 0f, brake = 1f, steer = 0f),
+                track = built,
+                dt = dt,
+                totalLaps = 1,
+                raceTime = 60f + step * dt
+            )
+        }
+        assertTrue("Finished P2P car must not exceed 0.963 progress (got ${racer.progress})", racer.progress <= 0.963f)
+        assertTrue("Finished P2P car must decelerate to a halt (speed=${racer.speed})", racer.speed < 2.5f)
+    }
+
+    @Test
+    fun loopLapCrossingRecordsLapTimesAndTelemetry() {
+        val car = Catalog.findCarById("bmw-m3-gtr")
+        val spec = Catalog.findTrackById("costa-do-sol")
+        val built = TrackMath.buildTrackData(spec.controlPoints, spec.roadWidth, 240)
+        val metrics = VehiclePhysics.computeVehicleMetrics(car.stats, car.bodyStyle, car.engineTorqueMult)
+
+        val preIdx = built.samples.size - 2
+        val s = built.samples[preIdx]
+        val racer = RacerState(
+            id = "lap_rec",
+            name = "Telemetria",
+            isPlayer = true,
+            carSpec = car,
+            colorHex = car.primaryHex,
+            x = s.x, y = s.y, z = s.z,
+            vx = s.tx * 60f, vz = s.tz * 60f,
+            speed = 60f,
+            heading = atan2(s.tx, s.tz),
+            trackIndex = preIdx,
+            progress = s.arcLength / built.totalLength,
+            lap = 2,
+            lapStartTime = 24.0f,
+            hp = metrics.maxHp, maxHp = metrics.maxHp, ghostHp = metrics.maxHp, massKg = metrics.massKg
+        )
+        val dmgRes = VehiclePhysics.applyDamageToRacer(racer, 25f)
+        assertTrue("Damage should be recorded", dmgRes.damageApplied > 0)
+        assertTrue("damageTaken should accumulate", racer.damageTaken > 0f)
+
+        val dt = 0.016f
+        repeat(60) { step ->
+            VehiclePhysics.stepRacerPhysics(
+                racer = racer,
+                input = DriverInput(throttle = 1f, brake = 0f, steer = 0f),
+                track = built,
+                dt = dt,
+                totalLaps = 2,
+                raceTime = 49.5f + step * dt
+            )
+        }
+        assertTrue("Expected racer to finish after crossing final lap line", racer.finished)
+        assertEquals("Expected lapTimes to record completed lap", 1, racer.lapTimes.size)
+        assertTrue("Expected lap time around ~25.5s, got ${racer.lapTimes[0]}", racer.lapTimes[0] in 24f..28f)
+        assertTrue("Expected topSpeedKmh to be recorded", racer.topSpeedKmh > 100)
+        assertEquals("Expected bestLapTime to match recorded lap", racer.lapTimes[0], racer.bestLapTime, 0.01f)
+    }
 }

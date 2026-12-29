@@ -52,7 +52,7 @@ fun SplitScreenHudOverlay(
         uiVps.forEach { vp ->
             val vpHud = hud.splitViewports.firstOrNull { it.playerIndex == vp.playerIndex }
             val playerCfg = splitConfig.players.getOrNull(vp.playerIndex)
-            val useTouchForPane = hud.phase == GamePhase.PLAYING && !isUsingGamepad &&
+            val useTouchForPane = hud.phase == GamePhase.PLAYING && !isUsingGamepad && vpHud?.finished != true &&
                 (playerCfg?.controlScheme == SplitControlScheme.TOUCH || splitConfig.mobileTabletopNoGamepad)
 
             Box(
@@ -166,7 +166,40 @@ fun SplitScreenHudOverlay(
                         }
                     }
 
-                    if (vpHud.wrongWay || vpHud.wrecked || vpHud.incomingThreat) {
+                    if (vpHud.finished) {
+                        val accent = Color(vpHud.accentHex)
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .background(CombatColors.DeepSpace.copy(alpha = 0.86f), RoundedCornerShape(12.dp))
+                                .border(1.5.dp, if (vpHud.rank == 1) CombatColors.AmberGold else accent, RoundedCornerShape(12.dp))
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                                .testTag("split_finished_banner_${vpHud.playerIndex}"),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = if (vpHud.rank == 1) "FINALIZADO · 1° LUGAR" else "FINALIZADO · ${vpHud.rank}° LUGAR",
+                                color = if (vpHud.rank == 1) CombatColors.AmberGold else Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text(
+                                text = "TEMPO ${formatRaceTime(if (vpHud.finishTime > 0f) vpHud.finishTime else hud.raceTime)}" +
+                                    if (vpHud.bestLapTime > 0f) " · MELHOR ${formatRaceTime(vpHud.bestLapTime)}" else "",
+                                color = CombatColors.CyanNeon,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            val grace = hud.splitGraceRemainingSec
+                            Text(
+                                text = if (grace != null && grace > 0) "AGUARDANDO · ${grace}s" else "AGUARDANDO...",
+                                color = CombatColors.SlateText,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    } else if (vpHud.wrongWay || vpHud.wrecked || vpHud.incomingThreat) {
                         Text(
                             text = when {
                                 vpHud.wrecked -> "AVARIADO"
@@ -185,7 +218,7 @@ fun SplitScreenHudOverlay(
                         )
                     }
 
-                    if (vpHud.popup != null && !vpHud.wrecked) {
+                    if (!vpHud.finished && vpHud.popup != null && !vpHud.wrecked) {
                         BlurSplitCallout(
                             popup = vpHud.popup,
                             modifier = Modifier

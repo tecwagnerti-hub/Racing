@@ -1060,6 +1060,30 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         return true to "${bundle.title} desbloqueado!"
     }
 
+    /**
+     * Records verified Cash purchased through real billing/store flow and evaluates
+     * the corresponding achievement rewards.
+     */
+    fun recordCashPurchasedForAchievements(addedCash: Int) {
+        if (addedCash <= 0) return
+        val recs = _uiState.value.careerRecords
+        val achResult = AchievementsManager.evaluateCashPurchaseAchievements(recs, addedCash)
+        val nextRecords = achResult.nextRecords
+        storage.save(nextRecords)
+        val achNotice = if (achResult.newlyUnlocked.isNotEmpty()) {
+            audio.playFinishCelebration(1)
+            achResult.newlyUnlocked.joinToString(" | ") { spec ->
+                "Conquista: ${spec.title} (${AchievementsManager.formatRewardSummary(spec)})"
+            }
+        } else null
+        _uiState.update {
+            it.copy(
+                careerRecords = nextRecords,
+                cheatNotice = achNotice ?: it.cheatNotice
+            )
+        }
+    }
+
     fun buyPointPackWithCash(pack: StorePointPack): Pair<Boolean, String> {
         val recs = _uiState.value.careerRecords
         if (recs.cashBalance < pack.cashCost) {
@@ -1131,6 +1155,25 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun dismissCheatNotice() {
         _uiState.update { it.copy(cheatNotice = null) }
+    }
+
+    /** Secret hardware volume button cheat (-+--+-++): grants points and cash without requiring Cheat Pass. */
+    fun grantSecretCurrencyCheat(): String {
+        val prev = _uiState.value.careerRecords
+        val next = prev.copy(
+            careerPoints = prev.careerPoints + CheatManager.SECRET_POINTS_REWARD,
+            cashBalance = prev.cashBalance + CheatManager.SECRET_CASH_REWARD
+        )
+        storage.save(next)
+        audio.playFinishCelebration(1)
+        val msg = "TRAPAÇA ATIVADA! +${CheatManager.SECRET_POINTS_REWARD} PTS e +${CheatManager.SECRET_CASH_REWARD} CASH!"
+        _uiState.update {
+            it.copy(
+                careerRecords = next,
+                cheatNotice = msg
+            )
+        }
+        return msg
     }
 
     fun startQuickRace() {
@@ -1770,6 +1813,33 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
 
+        // Evaluate Achievements across ALL race modes (including Split Screen, LAN, Online, Quick, Career)
+        val snap = _hudSnapshot.value
+        val achResult = AchievementsManager.evaluateRaceAchievements(
+            prev = nextRecords,
+            raceMode = st.raceMode,
+            difficulty = st.difficulty,
+            rank = pRank,
+            driftSec = snap.localTotalDriftTime,
+            damageTaken = snap.localDamageTaken,
+            powerUpsUsed = snap.localPowerUpsUsed,
+            highSpeedSec = snap.localHighSpeedTimeSec,
+            timesWrecked = snap.localWrecks,
+            enemiesWrecked = snap.localKills,
+            isOnline = lanState.value.isInternetMode
+        )
+        nextRecords = achResult.nextRecords
+        val unlockedAchCarNames = achResult.newlyUnlocked
+            .mapNotNull { it.rewardCarId }
+            .distinct()
+            .mapNotNull { cid -> Catalog.CARS_CATALOG.firstOrNull { it.id == cid }?.name }
+        val achievementNotice = if (achResult.newlyUnlocked.isNotEmpty()) {
+            audio.playFinishCelebration(1)
+            achResult.newlyUnlocked.joinToString(" | ") { spec ->
+                "Conquista: ${spec.title} (${AchievementsManager.formatRewardSummary(spec)})"
+            }
+        } else null
+
         storage.save(nextRecords)
         if (st.raceMode == RaceMode.LAN && lanState.value.isHost) {
             val winnerEntry = results
@@ -1783,15 +1853,17 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             }
             lanManager.notifyHostRaceFinished()
         }
+        val combinedNewCarNames = (newlyRevealedCars.map { c -> c.name } + unlockedAchCarNames).distinct()
         _uiState.update {
             it.copy(
                 careerRecords = nextRecords,
                 tournamentState = nextCup,
                 lastEarnedCareerPoints = bonusBreakdown.totalPoints,
-                newlyUnlockedCarNames = newlyRevealedCars.map { c -> c.name },
+                newlyUnlockedCarNames = combinedNewCarNames,
                 pendingRevealCars = newlyRevealedCars,
                 lastBonusBreakdown = bonusBreakdown,
-                lastCareerStageResult = stageOutcomeInfo
+                lastCareerStageResult = stageOutcomeInfo,
+                cheatNotice = achievementNotice ?: it.cheatNotice
             )
         }
     }
@@ -1802,7 +1874,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (!canStepCarousel()) return
         val st = _uiState.value
         val list = if (st.raceMode == RaceMode.CAREER) {
-            CareerEconomy.getUnifiedCareerQueue()
+            CareerEconomy.getCareerGarageCars(st.careerRecords)
         } else {
             Catalog.getCarsByCategory(st.selectedCategory)
         }
@@ -1844,6 +1916,20 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onHardwareKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            if (event.repeatCount == 0) {
+                val triggered = CheatManager.feedVolumeKey(
+                    isVolumeUp = keyCode == KeyEvent.KEYCODE_VOLUME_UP,
+                    nowMs = android.os.SystemClock.elapsedRealtime()
+                )
+                if (triggered) {
+                    grantSecretCurrencyCheat()
+                    return true
+                }
+            }
+            return false
+        }
+
         val snap = _hudSnapshot.value
         val st = _uiState.value
 

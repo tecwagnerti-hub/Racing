@@ -1380,7 +1380,15 @@ class CombatRoadEngine(
                 onCurb = r.onCurb, inDraft = r.inDraft,
                 activeSlot = r.activeSlot,
                 slots = (0 until 3).map { r.slots[it] },
-                slotCharges = (0 until 3).map { r.slotCharges[it] }
+                slotCharges = (0 until 3).map { r.slotCharges[it] },
+                lapTimes = r.lapTimes.toList(),
+                topSpeedKmh = r.topSpeedKmh,
+                kills = r.kills,
+                wrecks = r.wrecks,
+                weaponHits = r.weaponHits,
+                powerUpsUsed = r.powerUpsUsed,
+                totalDriftTime = r.totalDriftTime,
+                damageTaken = r.damageTaken
             )
         }
         val pSnaps = if (includeWorld) {
@@ -1517,7 +1525,12 @@ class CombatRoadEngine(
             r.lap = bp.lap
             r.rank = bp.rank
             r.progress = bp.progress
+            val wasFinished = r.finished
             r.finished = bp.finished
+            if (!wasFinished && r.finished && r.playerIndex == localPlayerIndex) {
+                audio.playFinishCelebration(r.rank)
+                importantChange = true
+            }
             if (bp.wreckTimer > 0f && r.wreckTimer <= 0f) {
                 r.wreckMaxTimer = max(1.6f, bp.wreckTimer)
                 if (r.playerIndex == localPlayerIndex) importantChange = true
@@ -1622,8 +1635,24 @@ class CombatRoadEngine(
                     r.aiReplacedDisconnected = rs.aiReplacedDisconnected
                     r.lap = rs.lap; r.rank = rs.rank
                     r.progress = rs.progress; r.totalDistance = rs.totalDistance
+                    val wasFinished = r.finished
                     r.finished = rs.finished; r.finishTime = rs.finishTime
                     r.bestLapTime = rs.bestLapTime
+                    if (!wasFinished && r.finished && rs.playerIndex == localPlayerIndex) {
+                        audio.playFinishCelebration(r.rank)
+                        importantChange = true
+                    }
+                    if (rs.lapTimes.isNotEmpty() && r.lapTimes != rs.lapTimes) {
+                        r.lapTimes.clear()
+                        r.lapTimes.addAll(rs.lapTimes)
+                    }
+                    r.topSpeedKmh = max(r.topSpeedKmh, rs.topSpeedKmh)
+                    r.kills = rs.kills
+                    r.wrecks = rs.wrecks
+                    r.weaponHits = rs.weaponHits
+                    r.powerUpsUsed = rs.powerUpsUsed
+                    r.totalDriftTime = max(r.totalDriftTime, rs.totalDriftTime)
+                    r.damageTaken = max(r.damageTaken, rs.damageTaken)
                     if (rs.wreckTimer > 0f && r.wreckTimer <= 0f) {
                         r.wreckMaxTimer = max(1.6f, rs.wreckTimer)
                         if (rs.playerIndex == localPlayerIndex) importantChange = true
@@ -1956,8 +1985,9 @@ class CombatRoadEngine(
     }
 
     private fun activatePowerUp(racer: RacerState, backward: Boolean?) {
-        if (phase != GamePhase.PLAYING || countdownTimer > 0f || racer.wreckTimer > 0f) return
+        if (phase != GamePhase.PLAYING || countdownTimer > 0f || racer.wreckTimer > 0f || racer.finished) return
         val type = VehiclePhysics.consumeActiveSlot(racer) ?: return
+        racer.powerUpsUsed++
         val meta = Catalog.POWERUP_META[type]
 
         if (isLocalPrimaryRacer(racer)) {
@@ -2343,6 +2373,7 @@ class CombatRoadEngine(
         val localSlot = if (raceMode == RaceMode.LAN) localPlayerIndex else 0
         val attackerIsLocal = attacker.playerIndex == localSlot && attacker.isPlayer
         val victimIsLocal = victim.playerIndex == localSlot && victim.isPlayer
+        attacker.weaponHits++
         if (attacker.isPlayer) {
             attacker.fanScore += if (wrecked) 180 else 75
             if (wrecked) attacker.kills++
@@ -3164,10 +3195,11 @@ class CombatRoadEngine(
                     lastAudioBrake = human.brake
                 }
             } else if (r.finished) {
-                val postDecision = AiController.computeAiDecision(r, racers, emptyList(), builtTrack, playerDist, DifficultyLevel.PRO, dt)
-                input = postDecision.input.copy(throttle = postDecision.input.throttle * 0.6f)
+                // Blur-style post-finish behavior: zero throttle, gentle centering, smooth coast-down to a clean halt
+                // inside the finish zone (never driving off P2P maps or racing extra AI laps on loop tracks).
+                input = computeBlurPostFinishInput(r)
                 if (isLocalPrimaryRacer(r)) {
-                    lastAudioThrottle = input.throttle
+                    lastAudioThrottle = 0f
                     lastAudioBrake = input.brake
                 }
             } else if (r.isPlayer) {
@@ -3293,8 +3325,7 @@ class CombatRoadEngine(
                     r.speed *= boost
                 }
             }
-            // Broken wooden bridge launch & clean ballistic airtime arc over the figure-8 crossing
-            var landedImpactStrength = 0f
+            // Broken wooden bridge launch lip (gravity & touchdown now run unconditionally inside VehiclePhysics)
             if (currentTrackSpec.jumpZones.isNotEmpty() && r.wreckTimer <= 0f && r.rolloverTimer <= 0f && !r.inLoop && !r.loopFalling) {
                 val crossedLaunchLip = currentTrackSpec.jumpZones.any { jz ->
                     val hitStart = prevProgress < jz.start && r.progress >= jz.start && (r.progress - prevProgress) < 0.20f
@@ -3309,38 +3340,35 @@ class CombatRoadEngine(
                         awardPlayerPopup(0, "SALTO NA PONTE!", 150, "amber", iconKind = "JUMP")
                     }
                 }
-                if (r.airHeight > 0f) {
-                    val prevVerticalVel = r.verticalVel
-                    r.verticalVel -= 20.5f * dt
-                    r.airHeight += r.verticalVel * dt
-                    if (r.airHeight <= 0f) {
-                        r.airHeight = 0f
-                        r.verticalVel = 0f
-                        val impactVy = max(abs(prevVerticalVel), prevAirHeight * 6.5f)
-                        val landStrength = (impactVy / 16f).coerceIn(0.32f, 1.25f)
-                        landedImpactStrength = landStrength
-                        // Heavy chassis compression, nose-dive kick, subtle roll wobble, and slight landing scrub
-                        r.suspDipVel = -(2.4f + landStrength * 3.8f)
-                        r.bumpPitchVel += (2.4f + landStrength * 4.2f)
-                        r.bumpRollVel += (Random.nextFloat() - 0.5f) * 2.2f * landStrength
-                        val scrub = 1f - 0.03f * landStrength.coerceAtMost(1f)
-                        r.vx *= scrub; r.vz *= scrub; r.speed *= scrub
-                        // Spawn chunky tire-area dust clouds & metal sparks on hard touchdowns
-                        val fxL = sin(r.heading); val fzL = cos(r.heading)
-                        val rxL = cos(r.heading); val rzL = -sin(r.heading)
-                        val dustCount = (8 + (landStrength * 6f).toInt()).coerceIn(8, 16)
-                        spawnBurstParticles(r.x + fxL * 1.1f + rxL * 0.85f, r.y + 0.16f, r.z + fzL * 1.1f + rzL * 0.85f, dustCount / 2, 0.72f, 0.54f, 0.36f)
-                        spawnBurstParticles(r.x + fxL * 1.1f - rxL * 0.85f, r.y + 0.16f, r.z + fzL * 1.1f - rzL * 0.85f, dustCount / 2, 0.72f, 0.54f, 0.36f)
-                        spawnBurstParticles(r.x - fxL * 1.1f + rxL * 0.85f, r.y + 0.18f, r.z - fzL * 1.1f + rzL * 0.85f, dustCount / 2, 0.68f, 0.48f, 0.30f)
-                        spawnBurstParticles(r.x - fxL * 1.1f - rxL * 0.85f, r.y + 0.18f, r.z - fzL * 1.1f - rzL * 0.85f, dustCount / 2, 0.68f, 0.48f, 0.30f)
-                        if (landStrength > 0.65f) {
-                            spawnBurstParticles(r.x, r.y + 0.20f, r.z, 8, 1.0f, 0.76f, 0.26f)
-                        }
-                        if (r.isPlayer && r.playerIndex in camSmooth.indices) {
-                            camSmooth[r.playerIndex].camDipVel -= (2.8f + landStrength * 4.6f)
-                            triggerCameraShake(r.playerIndex, 0.26f + landStrength * 0.34f)
-                        }
-                    }
+            }
+            // Gently park finished cars once they finish coasting down (prevents slow creeping)
+            if (r.finished && !r.inLoop && !r.loopFalling && r.wreckTimer <= 0f && r.speed < 2.6f) {
+                val stopDamp = exp(-10f * dt)
+                r.vx *= stopDamp
+                r.vz *= stopDamp
+                if (hypot(r.vx, r.vz) < 0.22f) {
+                    r.vx = 0f; r.vz = 0f
+                }
+                r.speed = hypot(r.vx, r.vz)
+                r.angularVel = 0f
+                r.drifting = false
+                r.boostTimer = 0f
+            }
+            val landedImpactStrength = res.landedImpactStrength
+            if (landedImpactStrength > 0f) {
+                val fxL = sin(r.heading); val fzL = cos(r.heading)
+                val rxL = cos(r.heading); val rzL = -sin(r.heading)
+                val dustCount = (8 + (landedImpactStrength * 6f).toInt()).coerceIn(8, 16)
+                spawnBurstParticles(r.x + fxL * 1.1f + rxL * 0.85f, r.y + 0.16f, r.z + fzL * 1.1f + rzL * 0.85f, dustCount / 2, 0.72f, 0.54f, 0.36f)
+                spawnBurstParticles(r.x + fxL * 1.1f - rxL * 0.85f, r.y + 0.16f, r.z + fzL * 1.1f - rzL * 0.85f, dustCount / 2, 0.72f, 0.54f, 0.36f)
+                spawnBurstParticles(r.x - fxL * 1.1f + rxL * 0.85f, r.y + 0.18f, r.z - fzL * 1.1f + rzL * 0.85f, dustCount / 2, 0.68f, 0.48f, 0.30f)
+                spawnBurstParticles(r.x - fxL * 1.1f - rxL * 0.85f, r.y + 0.18f, r.z - fzL * 1.1f - rzL * 0.85f, dustCount / 2, 0.68f, 0.48f, 0.30f)
+                if (landedImpactStrength > 0.65f) {
+                    spawnBurstParticles(r.x, r.y + 0.20f, r.z, 8, 1.0f, 0.76f, 0.26f)
+                }
+                if (r.isPlayer && r.playerIndex in camSmooth.indices) {
+                    camSmooth[r.playerIndex].camDipVel -= (2.8f + landedImpactStrength * 4.6f)
+                    triggerCameraShake(r.playerIndex, 0.26f + landedImpactStrength * 0.34f)
                 }
             }
             if (isLocalPrimaryRacer(r)) {
@@ -4148,7 +4176,7 @@ class CombatRoadEngine(
                 if (r.id == p.ownerId && p.kind != ProjectileKind.MINE) continue
                 if (r.id == p.ownerId && p.kind == ProjectileKind.MINE) continue
                 if (p.kind == ProjectileKind.SNOWBALL && p.fallHeight > 2.6f) continue
-                if (r.wreckTimer > 0f || r.airHeight > 2.2f) continue
+                if (r.wreckTimer > 0f || r.airHeight > 2.2f || r.finished) continue
                 if (hypot(r.x - p.x, r.z - p.z) <= p.radius + 1.05f && abs(r.y - p.groundY.let { if (p.kind == ProjectileKind.SNOWBALL) it else p.y }) < 3.6f) {
                     val rawDmg = when (p.kind) {
                         ProjectileKind.SHUNT -> 34f
@@ -4588,12 +4616,7 @@ class CombatRoadEngine(
         audio.updatePoliceSiren(999f, false)
         haptics?.cancel()
 
-        // Ensure everyone has a finish time estimate
-        for (r in racers) {
-            if (!r.isPolice && !r.finished) {
-                r.finishTime = raceTime + max(0.5f, (totalLaps * builtTrack.totalLength - r.totalDistance) / max(15f, r.speed))
-            }
-        }
+        // Keep unfinished racers marked as finished = false (DNF) rather than fabricating fake finish times
         val sorted = TrackMath.computeRaceRankings(racers)
         if (raceMode == RaceMode.SPLIT) {
             splitWinnerIndex = sorted.firstOrNull { it.isPlayer }?.playerIndex
@@ -4605,9 +4628,7 @@ class CombatRoadEngine(
         val medal = if (raceMode == RaceMode.CAREER) CareerMissions.getMedalForRank(p0Rank) else CareerMedal.NONE
         val missionDone = careerMissionSnapshot?.completed == true
         val bestLap = racers.filter { it.isPlayer && it.bestLapTime > 0f }.minOfOrNull { it.bestLapTime } ?: 0f
-        val p0Entry = p0?.let {
-            RaceResultEntry(it.rank, it.id, it.name, it.countryCode, it.carSpec.name, it.carSpec.category, true, 0, false, it.finishTime, it.bestLapTime, it.fanScore, it.colorHex)
-        }
+        val p0Entry = p0?.let { buildRaceResultEntry(it) }
         onRecordResult(p0Entry, bestLap, currentTrackSpec.id, p0?.carSpec?.name ?: "", medal, missionDone, careerMissionSnapshot)
         hudDirty = true
         onHudUpdate(buildHudSnapshot())
@@ -4887,13 +4908,16 @@ class CombatRoadEngine(
         var activeUpY = camUpY
         var activeUpZ = camUpZ
 
-        if (phase == GamePhase.FINISHING || phase == GamePhase.GAMEOVER) {
-            val orbit = raceTime * 1.15f
-            desiredX = target.displayX + sin(orbit) * 8.5f
-            desiredY = target.displayY + target.displayAirHeight + 3.2f
-            desiredZ = target.displayZ + cos(orbit) * 8.5f
+        val showFinishOrbit = phase == GamePhase.FINISHING || phase == GamePhase.GAMEOVER || target.finished
+        if (showFinishOrbit) {
+            // Blur-style sleek heroic orbit around the finished car as it glides to a stop inside the finish zone
+            val orbit = raceTime * 0.68f + target.playerIndex * 0.7f
+            val orbitDist = 7.9f + sin(raceTime * 0.45f) * 0.75f
+            desiredX = target.displayX + sin(orbit) * orbitDist
+            desiredY = target.displayY + target.displayAirHeight + 2.65f
+            desiredZ = target.displayZ + cos(orbit) * orbitDist
             lookX = target.displayX
-            lookY = target.displayY + target.displayAirHeight + 1.0f
+            lookY = target.displayY + target.displayAirHeight + 0.95f
             lookZ = target.displayZ
             activeUpX = 0f; activeUpY = 1f; activeUpZ = 0f
         } else if (mode == CameraMode.BUMPER && !orbiting) {
@@ -4991,8 +5015,8 @@ class CombatRoadEngine(
             smooth.posX = desiredX; smooth.posY = desiredY; smooth.posZ = desiredZ
             smooth.lookX = lookX; smooth.lookY = lookY; smooth.lookZ = lookZ
             smooth.initialized = true
-        } else if (phase == GamePhase.FINISHING || phase == GamePhase.GAMEOVER) {
-            val orbitAlpha = 1f - exp(-10f * safeDt)
+        } else if (showFinishOrbit) {
+            val orbitAlpha = 1f - exp(-4.8f * safeDt)
             smooth.posX += (desiredX - smooth.posX) * orbitAlpha
             smooth.posY += (desiredY - smooth.posY) * orbitAlpha
             smooth.posZ += (desiredZ - smooth.posZ) * orbitAlpha
@@ -5125,13 +5149,7 @@ class CombatRoadEngine(
             racers.firstOrNull { it.isPlayer && it.playerIndex == 0 }
         }
         val sorted = TrackMath.computeRaceRankings(racers)
-        val results = sorted.map {
-            RaceResultEntry(
-                it.rank, it.id, it.name, it.countryCode, it.carSpec.name,
-                it.carSpec.category, it.isPlayer, it.playerIndex, it.isRival,
-                it.finishTime, it.bestLapTime, it.fanScore, it.colorHex
-            )
-        }
+        val results = sorted.map { buildRaceResultEntry(it) }
 
         val minimap = racers.map {
             MinimapRacerDot(it.x, it.z, it.isPlayer, it.playerIndex, it.isRival, it.isPolice, it.colorHex)
@@ -5216,7 +5234,7 @@ class CombatRoadEngine(
             totalLaps = totalLaps,
             raceTime = raceTime,
             bestLapTime = p0.bestLapTime,
-            speedKmh = (p0.speed * VehiclePhysics.SPEED_UNITS_TO_KMH).roundToInt(),
+            speedKmh = (p0.speed * VehiclePhysics.DISPLAY_SPEED_UNITS_TO_KMH).roundToInt(),
             rpmRatio = p0.rpmRatio,
             gear = p0.gear,
             gearCount = VehiclePhysics.getCarGearCount(p0.carSpec),
@@ -5271,7 +5289,18 @@ class CombatRoadEngine(
             playerNameplates = nameplates,
             wreckAttackerName = p0.wreckAttackerName,
             wreckWeaponName = wreckWeaponLabel,
-            wreckTimerRatio = wreckRatio
+            wreckTimerRatio = wreckRatio,
+            localFinished = p0.finished,
+            localFinishTime = p0.finishTime,
+            localLapTimes = p0.lapTimes.toList(),
+            localTopSpeedKmh = p0.topSpeedKmh,
+            localKills = p0.kills,
+            localWeaponHits = p0.weaponHits,
+            localPowerUpsUsed = p0.powerUpsUsed,
+            localTotalDriftTime = p0.totalDriftTime,
+            localDamageTaken = p0.damageTaken.roundToInt(),
+            localWrecks = p0.wrecks,
+            localHighSpeedTimeSec = p0.highSpeedTimeSec
         )
     }
 
@@ -5348,7 +5377,7 @@ class CombatRoadEngine(
             rank = r.rank,
             lap = r.lap.coerceIn(1, totalLaps),
             totalLaps = totalLaps,
-            speedKmh = (r.speed * VehiclePhysics.SPEED_UNITS_TO_KMH).roundToInt(),
+            speedKmh = (r.speed * VehiclePhysics.DISPLAY_SPEED_UNITS_TO_KMH).roundToInt(),
             rpmRatio = r.rpmRatio,
             gear = r.gear,
             gearCount = VehiclePhysics.getCarGearCount(r.carSpec),
@@ -5368,6 +5397,8 @@ class CombatRoadEngine(
             wrecked = r.wreckTimer > 0f,
             finished = r.finished,
             finishOrder = if (r.finished) r.finishOrder else 0,
+            finishTime = r.finishTime,
+            bestLapTime = r.bestLapTime,
             fanScore = r.fanScore,
             routeProgressPct = (r.progress * 100f).roundToInt().coerceIn(0, 100),
             distanceKmRemaining = ((totalLaps * builtTrack.totalLength - r.totalDistance).coerceAtLeast(0f) / 1000f),
@@ -5416,8 +5447,53 @@ class CombatRoadEngine(
         )
     }
 
+    private fun buildRaceResultEntry(r: RacerState): RaceResultEntry {
+        val totalLen = (totalLaps * builtTrack.totalLength).coerceAtLeast(1f)
+        val pct = if (r.finished) 100 else ((r.totalDistance / totalLen) * 100f).roundToInt().coerceIn(0, 99)
+        return RaceResultEntry(
+            rank = r.rank,
+            id = r.id,
+            name = r.name,
+            countryCode = r.countryCode,
+            carName = r.carSpec.name,
+            category = r.carSpec.category,
+            isPlayer = r.isPlayer,
+            playerIndex = r.playerIndex,
+            isRival = r.isRival,
+            finishTime = if (r.finished) r.finishTime else 0f,
+            bestLapTime = r.bestLapTime,
+            fanScore = r.fanScore,
+            colorHex = r.colorHex,
+            finished = r.finished,
+            progressPct = pct,
+            lapTimes = r.lapTimes.toList(),
+            topSpeedKmh = r.topSpeedKmh,
+            kills = r.kills,
+            wrecks = r.wrecks,
+            weaponHits = r.weaponHits,
+            powerUpsUsed = r.powerUpsUsed,
+            totalDriftTime = r.totalDriftTime,
+            damageTaken = r.damageTaken.roundToInt()
+        )
+    }
+
+    private fun computeBlurPostFinishInput(r: RacerState): DriverInput {
+        val proj = TrackMath.projectPointToTrack(builtTrack, r.x, r.z, r.trackIndex, r.y)
+        val roadYaw = atan2(proj.tx, proj.tz)
+        val centerBias = (-proj.lateralOffset / (builtTrack.roadWidth * 0.5f).coerceAtLeast(4f)).coerceIn(-1f, 1f) * 0.22f
+        val targetYaw = TrackMath.normalizeAngle(roadYaw + centerBias)
+        val yawErr = TrackMath.normalizeAngle(targetYaw - r.heading)
+        val steer = if (r.speed > 1.5f) (yawErr * 1.45f).coerceIn(-0.65f, 0.65f) else 0f
+        val brake = when {
+            r.speed <= 2.4f -> 0f
+            builtTrack.isPointToPoint && r.progress >= 0.935f -> 1.0f
+            else -> (r.speed / 40f).coerceIn(0.32f, 0.85f)
+        }
+        return DriverInput(throttle = 0f, brake = brake, steer = steer, drift = false)
+    }
+
     private fun computeWrongWay(r: RacerState): Boolean {
-        if (r.speed < 8f || r.wreckTimer > 0f || countdownTimer > 0f) return false
+        if (r.finished || r.speed < 8f || r.wreckTimer > 0f || countdownTimer > 0f) return false
         val s = builtTrack.samples[r.trackIndex.coerceIn(0, builtTrack.samples.size - 1)]
         val dot = if (r.useBasis3D || s.inLoop) {
             r.fwdX * s.tx + r.fwdY * s.ty + r.fwdZ * s.tz

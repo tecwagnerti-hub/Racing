@@ -101,7 +101,7 @@ fun RacingHudOverlay(
         // 0. Blur-style peripheral speed lines, Nitro green/cyan warp glow & low-armor edge pulse
         if (hud.phase == GamePhase.PLAYING) {
             val hpRatio = if (hud.maxHp > 0f) (hud.hp / hud.maxHp).coerceIn(0f, 1f) else 1f
-            val rawSpeedNorm = ((hud.speedKmh - 145f) / 255f).coerceIn(0f, 1.15f)
+            val rawSpeedNorm = ((hud.speedKmh - 115f) / 205f).coerceIn(0f, 1.15f)
             val speedFactor = (rawSpeedNorm * 0.35f + rawSpeedNorm * rawSpeedNorm * 0.65f).coerceIn(0f, 1f)
             val showSpeedFx = hud.boostActive || speedFactor > 0.02f
             val showLowHp = hpRatio < 0.34f && !hud.wrecked
@@ -474,7 +474,7 @@ fun RacingHudOverlay(
         }
 
         // 6b. Compact translucent Lap Banner (clean single-line ribbon, never blocks track horizon)
-        if (!hud.isPointToPoint && hud.phase == GamePhase.PLAYING) {
+        if (!hud.isPointToPoint && hud.phase == GamePhase.PLAYING && !hud.localFinished) {
             TopGearLapBanner(
                 lap = hud.lap,
                 totalLaps = hud.totalLaps,
@@ -491,8 +491,134 @@ fun RacingHudOverlay(
             )
         }
 
+        // 6c. Blur-style local post-finish waiting overlay (when local player finishes before others in multiplayer)
+        if (hud.phase == GamePhase.PLAYING && hud.localFinished) {
+            val isWin = hud.rank == 1
+            val isPodium = hud.rank <= 3
+            val accent = when {
+                isWin -> CombatColors.AmberGold
+                isPodium -> CombatColors.CyanNeon
+                else -> Color(0xFFE2E8F0)
+            }
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 18.dp, start = 16.dp, end = 16.dp)
+                    .widthIn(max = 460.dp)
+                    .background(CombatColors.DeepSpace.copy(alpha = 0.86f), RoundedCornerShape(16.dp))
+                    .border(1.6.dp, accent.copy(alpha = 0.85f), RoundedCornerShape(16.dp))
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .testTag("local_finished_wait_banner"),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.EmojiEvents,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = if (isWin) "VITÓRIA · 1° LUGAR" else "FINALIZADO · ${hud.rank}° LUGAR",
+                        color = Color.White,
+                        fontFamily = OrbitronFamily,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 15.sp,
+                        letterSpacing = 1.sp
+                    )
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("TEMPO", color = CombatColors.SlateMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            formatRaceTime(if (hud.localFinishTime > 0f) hud.localFinishTime else hud.raceTime),
+                            color = Color.White,
+                            fontFamily = OrbitronFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("MELHOR VOLTA", color = CombatColors.SlateMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (hud.bestLapTime > 0f) formatRaceTime(hud.bestLapTime) else "--:--.-",
+                            color = CombatColors.CyanNeon,
+                            fontFamily = OrbitronFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("PONTOS", color = CombatColors.SlateMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            "+${hud.fanScore}",
+                            color = CombatColors.AmberGold,
+                            fontFamily = OrbitronFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+                val waitLabel = if (hud.finishCountdown > 0) {
+                    if (hud.finishCountdown <= 30) {
+                        "AGUARDANDO PILOTOS · ENCERRANDO EM ${hud.finishCountdown}s"
+                    } else {
+                        val mins = hud.finishCountdown / 60
+                        val secs = hud.finishCountdown % 60
+                        "AGUARDANDO PILOTOS · %d:%02d".format(mins, secs)
+                    }
+                } else {
+                    "AGUARDANDO DEMAIS PILOTOS..."
+                }
+                Text(
+                    text = waitLabel,
+                    color = accent,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.6.sp
+                )
+                val topLive = hud.results.take(3)
+                if (topLive.isNotEmpty()) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        topLive.forEach { entry ->
+                            Row(
+                                modifier = Modifier
+                                    .background(
+                                        if (entry.isPlayer) CombatColors.CyanNeon.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.06f),
+                                        RoundedCornerShape(6.dp)
+                                    )
+                                    .padding(horizontal = 7.dp, vertical = 2.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("${entry.rank}°", color = CombatColors.AmberLight, fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(entry.name, color = Color.White, fontSize = 9.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    if (entry.finished && entry.finishTime > 0f) formatRaceTime(entry.finishTime) else "${entry.progressPct}%",
+                                    color = if (entry.finished) CombatColors.EmeraldGo else CombatColors.SlateMuted,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // 7. Critical Driving Alerts + Slim Translucent Feedback Stack (compact spacing below mirror/integrity/police)
-        if (hud.phase == GamePhase.PLAYING && (hud.wrongWay || hud.wrecked || hud.missileWarning != null || hud.finishCountdown > 0 || hud.combatFeed.isNotEmpty())) {
+        if (hud.phase == GamePhase.PLAYING && !hud.localFinished && (hud.wrongWay || hud.wrecked || hud.missileWarning != null || hud.finishCountdown > 0 || hud.combatFeed.isNotEmpty())) {
             val policeExtra = if (hud.policeActive && hud.policeAlertInfo != null) 24.dp else 0.dp
             val alertTopPad = when {
                 isNarrow && rearviewEnabled -> mirrorTopPad + mirrorHeight + 30.dp + policeExtra
@@ -549,6 +675,7 @@ fun RacingHudOverlay(
         // 9. Power-Up Weapon Bay (Bottom-Center in Joystick Mode only; Tilt mode uses floating 3D bags only)
         if (touchMode == TouchControlMode.JOYSTICK &&
             hud.phase == GamePhase.PLAYING &&
+            !hud.localFinished &&
             controlSettings.showPowerUpControls
         ) {
             Row(

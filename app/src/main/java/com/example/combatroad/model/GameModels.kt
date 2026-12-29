@@ -914,6 +914,13 @@ data class RacerState(
     var fanScore: Int = 0,
     var kills: Int = 0,
     var wrecks: Int = 0,
+    val lapTimes: MutableList<Float> = mutableListOf(),
+    var topSpeedKmh: Int = 0,
+    var powerUpsUsed: Int = 0,
+    var weaponHits: Int = 0,
+    var totalDriftTime: Float = 0f,
+    var damageTaken: Float = 0f,
+    var highSpeedTimeSec: Float = 0f,
     var arrowBoostCooldown: Float = 0f,
     var bumblebeeBotRatio: Float = 0f,
     var beeDashTimer: Float = 0f,
@@ -1201,7 +1208,17 @@ data class RaceResultEntry(
     val finishTime: Float,
     val bestLapTime: Float,
     val fanScore: Int,
-    val colorHex: Int
+    val colorHex: Int,
+    val finished: Boolean = true,
+    val progressPct: Int = 100,
+    val lapTimes: List<Float> = emptyList(),
+    val topSpeedKmh: Int = 0,
+    val kills: Int = 0,
+    val wrecks: Int = 0,
+    val weaponHits: Int = 0,
+    val powerUpsUsed: Int = 0,
+    val totalDriftTime: Float = 0f,
+    val damageTaken: Int = 0
 )
 
 @Immutable
@@ -1434,6 +1451,24 @@ data class RaceBonusBreakdown(
     val totalPoints: Int
 )
 
+data class AchievementStats(
+    val currentWinStreak: Int = 0,
+    val bestWinStreak: Int = 0,
+    val racesEasy: Int = 0,
+    val racesMedium: Int = 0,
+    val racesHard: Int = 0,
+    val racesSplitScreen: Int = 0,
+    val racesLan: Int = 0,
+    val racesOnline: Int = 0,
+    val totalDriftSeconds: Float = 0f,
+    val cleanRaces: Int = 0,
+    val noPowerUpHardWins: Int = 0,
+    val highSpeedSeconds: Float = 0f,
+    val timesWrecked: Int = 0,
+    val enemiesWrecked: Int = 0,
+    val cashPurchased: Int = 0
+)
+
 data class CareerRecords(
     val bestLapsByTrack: Map<String, BestLapRecord> = emptyMap(),
     val trophies: List<CupTrophyRecord> = emptyList(),
@@ -1450,7 +1485,9 @@ data class CareerRecords(
     val revealedCarIds: Set<String> = emptySet(),
     val bestStarsByTrack: Map<String, Int> = emptyMap(),
     val purchasedBundleIds: Set<String> = emptySet(),
-    val cheatPassPurchased: Boolean = false
+    val cheatPassPurchased: Boolean = false,
+    val achievementStats: AchievementStats = AchievementStats(),
+    val unlockedAchievementIds: Set<String> = emptySet()
 )
 
 data class PowerUpSlotUi(
@@ -1491,6 +1528,8 @@ data class SplitViewportHudSnapshot(
     val wrecked: Boolean,
     val finished: Boolean,
     val finishOrder: Int = 0,
+    val finishTime: Float = 0f,
+    val bestLapTime: Float = 0f,
     val fanScore: Int,
     val routeProgressPct: Int = 0,
     val distanceKmRemaining: Float = 0f,
@@ -1570,7 +1609,18 @@ data class HudSnapshot(
     val playerNameplates: List<PlayerNameplateUi> = emptyList(),
     val wreckAttackerName: String? = null,
     val wreckWeaponName: String? = null,
-    val wreckTimerRatio: Float = 0f
+    val wreckTimerRatio: Float = 0f,
+    val localFinished: Boolean = false,
+    val localFinishTime: Float = 0f,
+    val localLapTimes: List<Float> = emptyList(),
+    val localTopSpeedKmh: Int = 0,
+    val localKills: Int = 0,
+    val localWeaponHits: Int = 0,
+    val localPowerUpsUsed: Int = 0,
+    val localTotalDriftTime: Float = 0f,
+    val localDamageTaken: Int = 0,
+    val localWrecks: Int = 0,
+    val localHighSpeedTimeSec: Float = 0f
 )
 
 data class DriverInput(

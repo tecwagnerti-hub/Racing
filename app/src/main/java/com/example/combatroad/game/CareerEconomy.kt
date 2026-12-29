@@ -166,11 +166,39 @@ object CareerEconomy {
 
     /**
      * Unified Career car queue across ALL categories (including Brazuka), strictly ordered from
-     * weakest to strongest.
+     * weakest to strongest. Used for stable progression unlock pricing and queue position.
      */
     fun getUnifiedCareerQueue(): List<CarSpec> =
         Catalog.CARS_CATALOG.sortedWith(
             compareBy<CarSpec> { carStrength(it) }
+                .thenBy { it.stats.speed }
+                .thenBy { it.id }
+        )
+
+    /**
+     * Class progression tier for Career garage ordering.
+     * Brazuka popular Brazilian cars share the same tier as Class D.
+     */
+    fun careerClassRank(category: CarCategoryId): Int = when (category) {
+        CarCategoryId.BRAZUKA, CarCategoryId.D -> 0
+        CarCategoryId.C -> 1
+        CarCategoryId.B -> 2
+        CarCategoryId.A -> 3
+    }
+
+    /**
+     * Career garage display list: unlocked/purchased cars appear before locked cars,
+     * and within each group cars are ordered by class tier (Brazuka shares Class D)
+     * and then by power (carStrength).
+     */
+    fun getCareerGarageCars(records: CareerRecords): List<CarSpec> =
+        getCareerGarageCars { carId -> isCarUnlocked(carId, records) }
+
+    fun getCareerGarageCars(isUnlocked: (String) -> Boolean): List<CarSpec> =
+        getUnifiedCareerQueue().sortedWith(
+            compareBy<CarSpec> { if (isUnlocked(it.id)) 0 else 1 }
+                .thenBy { careerClassRank(it.category) }
+                .thenBy { carStrength(it) }
                 .thenBy { it.stats.speed }
                 .thenBy { it.id }
         )
@@ -184,8 +212,18 @@ object CareerEconomy {
         if (spec?.category == CarCategoryId.BRAZUKA || baseId == "outrun-spider-86" || idx < FREE_STARTER_CARS) {
             return CarUnlockCost(pointsCost = 0, cashCost = 0, queuePosition = idx + 1)
         }
-        val step = idx - FREE_STARTER_CARS + 1
-        val points = (70 * step + 18 * step * step).coerceAtLeast(80)
+        // Count only paid cars before this one so free Brazuka cars never inflate higher-class prices
+        var paidRank = 0
+        for (i in FREE_STARTER_CARS..idx) {
+            val c = queue[i]
+            if (c.category != CarCategoryId.BRAZUKA && c.id != "outrun-spider-86") {
+                paidRank++
+            }
+        }
+        paidRank = max(1, paidRank)
+        // Balanced curve: all 33 paid cars sum to ~88,000 PTS (~10h nonstop on Medium, less with achievements)
+        val rawPoints = 90 * paidRank + 3 * paidRank * paidRank
+        val points = max(100, (rawPoints / 50.0).roundToInt() * 50)
         val cash = max(25, ((points * 0.16f) / 5f).roundToInt() * 5)
         return CarUnlockCost(pointsCost = points, cashCost = cash, queuePosition = idx + 1)
     }

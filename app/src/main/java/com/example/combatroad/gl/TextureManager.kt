@@ -353,49 +353,126 @@ class TextureManager {
 
     private fun createAsphaltBitmap(): Bitmap {
         val size = 512
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        c.drawColor(Color.rgb(34, 38, 46))
-        val p = Paint()
-        // Tire wear dark racing grooves across left and right lanes
-        p.shader = LinearGradient(0f, 0f, size.toFloat(), 0f,
-            intArrayOf(
-                Color.rgb(44, 48, 58), Color.rgb(25, 28, 35), Color.rgb(40, 44, 54),
-                Color.rgb(40, 44, 54), Color.rgb(25, 28, 35), Color.rgb(44, 48, 58)
-            ),
-            floatArrayOf(0f, 0.24f, 0.44f, 0.56f, 0.76f, 1f),
-            Shader.TileMode.CLAMP
-        )
-        c.drawRect(0f, 0f, size.toFloat(), size.toFloat(), p)
-        p.shader = null
-
+        val pixels = IntArray(size * size)
         val rng = Random(42)
-        // Fine aggregate mineral grain
-        for (i in 0 until 6200) {
-            val v = rng.nextInt(24, 86)
-            p.color = Color.argb(85, v, v + 2, v + 6)
+
+        // Precompute subtle lane shading profile (crown + darker rubber tire tracks)
+        val laneR = IntArray(size)
+        val laneG = IntArray(size)
+        val laneB = IntArray(size)
+        for (x in 0 until size) {
+            val u = x.toFloat() / size.toFloat()
+            val trackL = kotlin.math.exp(-((u - 0.25f) * (u - 0.25f)) / 0.011f)
+            val trackR = kotlin.math.exp(-((u - 0.75f) * (u - 0.75f)) / 0.011f)
+            val edgeWear = kotlin.math.exp(-((u - 0.06f) * (u - 0.06f)) / 0.008f) +
+                kotlin.math.exp(-((u - 0.94f) * (u - 0.94f)) / 0.008f)
+            val wear = (trackL + trackR).coerceIn(0f, 1f)
+            val base = 52f - wear * 15f + edgeWear * 6f
+            laneR[x] = base.toInt().coerceIn(22, 74)
+            laneG[x] = (base + 2f).toInt().coerceIn(24, 76)
+            laneB[x] = (base + 5f).toInt().coerceIn(28, 82)
+        }
+
+        // Base multi-scale matte asphalt mineral aggregate (per-pixel fine grit)
+        for (y in 0 until size) {
+            val rowOff = y * size
+            val bandWave = sin(y * (2.0 * PI / size)).toFloat() * 2.2f
+            for (x in 0 until size) {
+                val n1 = rng.nextInt(-18, 19)
+                val n2 = if (rng.nextInt(9) == 0) rng.nextInt(-22, 27) else 0
+                val delta = n1 + n2 + bandWave.toInt()
+                val r = (laneR[x] + delta).coerceIn(14, 118)
+                val g = (laneG[x] + delta).coerceIn(16, 120)
+                val b = (laneB[x] + delta).coerceIn(19, 126)
+                pixels[rowOff + x] = Color.rgb(r, g, b)
+            }
+        }
+
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        bmp.setPixels(pixels, 0, size, 0, 0, size, size)
+        val c = Canvas(bmp)
+        val p = Paint()
+
+        // Coarse crushed-stone aggregate chips (wrapped seamlessly across top/bottom)
+        for (i in 0 until 9500) {
+            val tone = rng.nextInt(28, 98)
+            val alpha = rng.nextInt(60, 128)
+            p.color = Color.argb(alpha, tone, tone + 2, tone + 4)
             val x = rng.nextFloat() * size
             val y = rng.nextFloat() * size
-            val sz = if (i % 5 == 0) 2.6f else 1.8f
+            val sz = when {
+                i % 13 == 0 -> 3.6f
+                i % 4 == 0 -> 2.6f
+                else -> 1.8f
+            }
             c.drawRect(x, y, x + sz, y + sz, p)
+            if (y + sz > size) c.drawRect(x, y - size, x + sz, y - size + sz, p)
         }
-        // Subtle longitudinal rubber marbling & hairline tar seam
-        p.color = Color.argb(38, 12, 14, 20)
-        for (k in 0 until 14) {
-            val lx = 48f + rng.nextFloat() * (size - 96f)
-            c.drawRect(lx, 0f, lx + rng.nextFloat() * 3.5f + 1f, size.toFloat(), p)
+
+        // Subtle patched asphalt variation (matte tonal patches for road realism)
+        for (k in 0 until 10) {
+            val px = rng.nextFloat() * (size - 80f) + 20f
+            val py = rng.nextFloat() * size
+            val pw = 24f + rng.nextFloat() * 54f
+            val ph = 30f + rng.nextFloat() * 88f
+            val dark = k % 2 == 0
+            p.color = if (dark) Color.argb(26, 20, 22, 26) else Color.argb(20, 82, 86, 94)
+            c.drawRect(px, py, px + pw, py + ph, p)
+            if (py + ph > size) c.drawRect(px, py - size, px + pw, py - size + ph, p)
         }
-        // Crisp white edge lines with slight inner shadow border
-        p.color = Color.argb(75, 10, 14, 22)
+
+        // Longitudinal rubber tire marbling & subtle tar joint seams
+        for (k in 0 until 20) {
+            val lx = 36f + rng.nextFloat() * (size - 72f)
+            val lw = 1.2f + rng.nextFloat() * 4.2f
+            p.color = Color.argb(rng.nextInt(22, 48), 16, 18, 22)
+            c.drawRect(lx, 0f, lx + lw, size.toFloat(), p)
+        }
+        // Subtle weathered tar hairline cracks
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 1.6f
+        p.color = Color.argb(95, 14, 16, 20)
+        for (k in 0 until 5) {
+            val crack = Path()
+            var cx = 56f + rng.nextFloat() * (size - 112f)
+            var cy = rng.nextFloat() * size
+            crack.moveTo(cx, cy)
+            for (s in 0 until 7) {
+                cx += rng.nextFloat() * 18f - 9f
+                cy += 10f + rng.nextFloat() * 20f
+                crack.lineTo(cx, cy)
+            }
+            c.drawPath(crack, p)
+            c.save()
+            c.translate(0f, -size.toFloat())
+            c.drawPath(crack, p)
+            c.restore()
+        }
+        p.style = Paint.Style.FILL
+
+        // Crisp white edge lines with subtle dark gutter border
+        p.color = Color.argb(82, 12, 14, 18)
         c.drawRect(6f, 0f, 24f, size.toFloat(), p)
         c.drawRect(size - 24f, 0f, size - 6f, size.toFloat(), p)
-        p.color = Color.argb(235, 248, 250, 252)
+        p.color = Color.argb(230, 244, 246, 248)
         c.drawRect(8f, 0f, 21f, size.toFloat(), p)
         c.drawRect(size - 21f, 0f, size - 8f, size.toFloat(), p)
         // Amber dashed center line
-        p.color = Color.argb(240, 250, 204, 21)
+        p.color = Color.argb(232, 244, 198, 24)
         c.drawRect(size * 0.5f - 6f, 28f, size * 0.5f + 6f, 212f, p)
         c.drawRect(size * 0.5f - 6f, 284f, size * 0.5f + 6f, 468f, p)
+
+        // Very faint asphalt speckle over painted lines so markings blend naturally onto the surface
+        for (i in 0 until 320) {
+            p.color = Color.argb(rng.nextInt(26, 65), 34, 36, 42)
+            val lx = when (i % 3) {
+                0 -> 8f + rng.nextFloat() * 13f
+                1 -> size - 21f + rng.nextFloat() * 13f
+                else -> size * 0.5f - 6f + rng.nextFloat() * 12f
+            }
+            val ly = rng.nextFloat() * size
+            c.drawRect(lx, ly, lx + 2.2f, ly + 2.2f, p)
+        }
         return bmp
     }
 
@@ -2715,38 +2792,57 @@ class TextureManager {
 
     private fun createRioAsphaltBitmap(): Bitmap {
         val size = 512
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        c.drawColor(Color.rgb(72, 80, 92))
-        val p = Paint()
-        // Smooth clean slate-grey arcade asphalt matching all 4 Rio reference screenshots
-        p.shader = LinearGradient(
-            0f, 0f, size.toFloat(), 0f,
-            intArrayOf(
-                Color.rgb(80, 88, 100), Color.rgb(62, 69, 80), Color.rgb(76, 84, 96),
-                Color.rgb(60, 67, 78), Color.rgb(76, 84, 96), Color.rgb(62, 69, 80), Color.rgb(80, 88, 100)
-            ),
-            floatArrayOf(0f, 0.16f, 0.34f, 0.50f, 0.66f, 0.84f, 1f),
-            Shader.TileMode.CLAMP
-        )
-        c.drawRect(0f, 0f, size.toFloat(), size.toFloat(), p)
-        p.shader = null
-
+        val pixels = IntArray(size * size)
         val rng = Random(303)
-        for (i in 0 until 2400) {
-            val v = rng.nextInt(58, 102)
-            p.color = Color.argb(38, v, v + 4, v + 8)
+
+        // Textured coastal slate-grey asphalt with subtle lane wear
+        val laneBase = IntArray(size)
+        for (x in 0 until size) {
+            val u = x.toFloat() / size.toFloat()
+            val wear = (
+                kotlin.math.exp(-((u - 0.16f) * (u - 0.16f)) / 0.008f) +
+                kotlin.math.exp(-((u - 0.50f) * (u - 0.50f)) / 0.010f) +
+                kotlin.math.exp(-((u - 0.84f) * (u - 0.84f)) / 0.008f)
+            ).coerceIn(0f, 1f)
+            laneBase[x] = (74f - wear * 16f).toInt().coerceIn(44, 84)
+        }
+        for (y in 0 until size) {
+            val rowOff = y * size
+            for (x in 0 until size) {
+                val n1 = rng.nextInt(-15, 16)
+                val n2 = if (rng.nextInt(10) == 0) rng.nextInt(-18, 22) else 0
+                val d = n1 + n2
+                val base = laneBase[x]
+                pixels[rowOff + x] = Color.rgb(
+                    (base + d).coerceIn(30, 128),
+                    (base + 5 + d).coerceIn(34, 134),
+                    (base + 11 + d).coerceIn(40, 142)
+                )
+            }
+        }
+
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        bmp.setPixels(pixels, 0, size, 0, 0, size, size)
+        val c = Canvas(bmp)
+        val p = Paint()
+
+        // Crushed granite/quartz aggregate chips for authentic coastal road grain
+        for (i in 0 until 7200) {
+            val v = rng.nextInt(42, 114)
+            p.color = Color.argb(rng.nextInt(54, 110), v, v + 4, v + 8)
             val x = rng.nextFloat() * size
             val y = rng.nextFloat() * size
-            c.drawRect(x, y, x + 2.0f, y + 2.0f, p)
+            val sz = if (i % 6 == 0) 3.0f else 1.9f
+            c.drawRect(x, y, x + sz, y + sz, p)
+            if (y + sz > size) c.drawRect(x, y - size, x + sz, y - size + sz, p)
         }
-        // Subtle glossy racing tire track grooves
-        p.color = Color.argb(44, 24, 28, 36)
+        // Subtle matte tire wear tracks
+        p.color = Color.argb(38, 28, 32, 38)
         for (lx in floatArrayOf(102f, 128f, 232f, 258f, 366f, 392f)) {
-            c.drawRect(lx, 0f, lx + 10f, size.toFloat(), p)
+            c.drawRect(lx, 0f, lx + 11f, size.toFloat(), p)
         }
         // Razor-crisp solid white edge lines
-        p.color = Color.argb(250, 252, 253, 255)
+        p.color = Color.argb(242, 246, 248, 252)
         c.drawRect(9f, 0f, 20f, size.toFloat(), p)
         c.drawRect(size - 20f, 0f, size - 9f, size.toFloat(), p)
         // White dashed lane dividers (u=0 is RIGHT -s.rx, u=1 is LEFT +s.rx)
@@ -2755,10 +2851,17 @@ class TextureManager {
             c.drawRect(dx - 4f, 278f, dx + 4f, 436f, p)
         }
         // Vibrant double yellow divider lines just RIGHT of center (u = 0.38f)
-        p.color = Color.rgb(252, 206, 28)
+        p.color = Color.rgb(244, 198, 28)
         val yx = size * 0.38f
         c.drawRect(yx - 10f, 0f, yx - 3f, size.toFloat(), p)
         c.drawRect(yx + 3f, 0f, yx + 10f, size.toFloat(), p)
+        // Light road grain wear across lane paint
+        for (i in 0 until 260) {
+            p.color = Color.argb(rng.nextInt(24, 58), 58, 62, 70)
+            val lx = if (i % 2 == 0) yx - 10f + rng.nextFloat() * 20f else 9f + rng.nextFloat() * 11f
+            val ly = rng.nextFloat() * size
+            c.drawRect(lx, ly, lx + 2.0f, ly + 2.0f, p)
+        }
         return bmp
     }
 

@@ -117,6 +117,79 @@ class CombatRoadCoreTest {
     }
 
     @Test
+    fun volumeButtonSecretCheatMatchesExactSequence() {
+        CheatManager.resetVolumeBuffer()
+        val seq = "-+--+-++"
+        var now = 1000L
+        for (i in 0 until seq.length - 1) {
+            val matched = CheatManager.feedVolumeKey(isVolumeUp = seq[i] == '+', nowMs = now)
+            assertFalse("Should not trigger before final key press at index $i", matched)
+            now += 250L
+        }
+        assertTrue(
+            "Expected exact sequence -+--+-++ to trigger secret currency cheat",
+            CheatManager.feedVolumeKey(isVolumeUp = seq.last() == '+', nowMs = now)
+        )
+
+        // Wrong sequence must not trigger
+        now += 300L
+        for (ch in "--++--++") {
+            assertFalse(CheatManager.feedVolumeKey(isVolumeUp = ch == '+', nowMs = now))
+            now += 200L
+        }
+
+        // Timeout resets partial sequence
+        assertFalse(CheatManager.feedVolumeKey(isVolumeUp = false, nowMs = now))
+        now += 6000L
+        for (i in 0 until seq.length - 1) {
+            assertFalse(CheatManager.feedVolumeKey(isVolumeUp = seq[i] == '+', nowMs = now))
+            now += 200L
+        }
+        assertTrue(CheatManager.feedVolumeKey(isVolumeUp = seq.last() == '+', nowMs = now))
+    }
+
+    @Test
+    fun careerGarageCarsPlacesUnlockedFirstByClassWithBrazukaInDAndPower() {
+        val sampleA = Catalog.getCarsByCategory(CarCategoryId.A).first()
+        val sampleC = Catalog.getCarsByCategory(CarCategoryId.C).first()
+        val records = CareerRecords(unlockedCarIds = setOf(sampleA.id, sampleC.id))
+        val ordered = CareerEconomy.getCareerGarageCars(records)
+
+        assertEquals(Catalog.CARS_CATALOG.size, ordered.size)
+        assertEquals(0, CareerEconomy.careerClassRank(CarCategoryId.BRAZUKA))
+        assertEquals(0, CareerEconomy.careerClassRank(CarCategoryId.D))
+        assertEquals(1, CareerEconomy.careerClassRank(CarCategoryId.C))
+        assertEquals(2, CareerEconomy.careerClassRank(CarCategoryId.B))
+        assertEquals(3, CareerEconomy.careerClassRank(CarCategoryId.A))
+
+        val unlockedFlags = ordered.map { CareerEconomy.isCarUnlocked(it.id, records) }
+        val firstLockedIdx = unlockedFlags.indexOf(false)
+        assertTrue("Expected both unlocked and locked cars", firstLockedIdx > 0)
+        assertTrue(
+            "All unlocked cars must precede locked cars",
+            unlockedFlags.drop(firstLockedIdx).none { it }
+        )
+
+        val unlockedGroup = ordered.take(firstLockedIdx)
+        val lockedGroup = ordered.drop(firstLockedIdx)
+        for (group in listOf(unlockedGroup, lockedGroup)) {
+            for (i in 0 until group.size - 1) {
+                val a = group[i]
+                val b = group[i + 1]
+                val classA = CareerEconomy.careerClassRank(a.category)
+                val classB = CareerEconomy.careerClassRank(b.category)
+                assertTrue("Class order violated: ${a.category} before ${b.category}", classA <= classB)
+                if (classA == classB) {
+                    assertTrue(
+                        "Power order violated inside tier $classA: ${a.id} (${CareerEconomy.carStrength(a)}) before ${b.id} (${CareerEconomy.carStrength(b)})",
+                        CareerEconomy.carStrength(a) <= CareerEconomy.carStrength(b)
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
     fun camaro69SkinsAndPalettesMapCorrectly() {
         val camaro = Catalog.findCarById("camaro-ss-69-rat")
         assertEquals(CarBodyStyle.CAMARORAT, camaro.bodyStyle)
@@ -1115,5 +1188,84 @@ class CombatRoadCoreTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun careerUnlockCurveSumsToRoughlyTenHours() {
+        val paidCars = Catalog.CARS_CATALOG.filter { !CareerEconomy.isCarUnlocked(it.id, CareerRecords()) }
+        val totalPts = paidCars.sumOf { CareerEconomy.getUnlockCost(it.id).pointsCost }
+        val rimacCost = CareerEconomy.getUnlockCost("solaris-zero").pointsCost
+
+        assertTrue("Expected ~33 paid cars, got ${paidCars.size}", paidCars.size == 33)
+        assertTrue("Expected total paid points near 88,000 (~10h), got $totalPts", totalPts in 80_000..95_000)
+        assertEquals(6250, rimacCost)
+    }
+
+    @Test
+    fun achievementsUnlockCarsAndRewards() {
+        var recs = CareerRecords()
+
+        // Split-screen 3 races -> unlocks vortex-hatch (Class D)
+        repeat(3) {
+            val res = AchievementsManager.evaluateRaceAchievements(
+                prev = recs,
+                raceMode = RaceMode.SPLIT,
+                difficulty = DifficultyLevel.AMADOR,
+                rank = 2,
+                driftSec = 60f,
+                damageTaken = 0,
+                powerUpsUsed = 0,
+                highSpeedSec = 5f,
+                timesWrecked = 2,
+                enemiesWrecked = 4,
+                isOnline = false
+            )
+            recs = res.nextRecords
+        }
+        assertTrue("split_screen_3 should unlock", recs.unlockedAchievementIds.contains("split_screen_3"))
+        assertTrue("vortex-hatch should unlock", recs.unlockedCarIds.contains("vortex-hatch"))
+        assertTrue("clean_races_3 should unlock", recs.unlockedAchievementIds.contains("clean_races_3"))
+        assertTrue("sakura-drift should unlock", recs.unlockedCarIds.contains("sakura-drift"))
+        assertTrue("drift_3_min should unlock", recs.unlockedAchievementIds.contains("drift_3_min"))
+        assertTrue("high_speed_15s should unlock", recs.unlockedAchievementIds.contains("high_speed_15s"))
+        assertTrue("wrecked_5 should unlock", recs.unlockedAchievementIds.contains("wrecked_5"))
+        assertTrue("wreck_enemies_10 should unlock", recs.unlockedAchievementIds.contains("wreck_enemies_10"))
+
+        // 3 LAN/Online wins on LENDA with 0 power-ups -> unlocks titan-v8 (C), koenigsegg-agera-r (A), win_streak_3
+        repeat(3) {
+            val res = AchievementsManager.evaluateRaceAchievements(
+                prev = recs,
+                raceMode = RaceMode.LAN,
+                difficulty = DifficultyLevel.LENDA,
+                rank = 1,
+                driftSec = 0f,
+                damageTaken = 10,
+                powerUpsUsed = 0,
+                highSpeedSec = 0f,
+                timesWrecked = 0,
+                enemiesWrecked = 0,
+                isOnline = it == 2
+            )
+            recs = res.nextRecords
+        }
+        assertTrue("lan_online_3 should unlock", recs.unlockedAchievementIds.contains("lan_online_3"))
+        assertTrue("titan-v8 should unlock", recs.unlockedCarIds.contains("titan-v8"))
+        assertTrue("no_pu_hard_wins_3 should unlock", recs.unlockedAchievementIds.contains("no_pu_hard_wins_3"))
+        assertTrue("koenigsegg-agera-r should unlock", recs.unlockedCarIds.contains("koenigsegg-agera-r"))
+        assertTrue("win_streak_3 should unlock", recs.unlockedAchievementIds.contains("win_streak_3"))
+
+        // Cash purchase achievement
+        val cashRes = AchievementsManager.evaluateCashPurchaseAchievements(recs, 500)
+        assertTrue("buy_cash_500 should unlock", cashRes.nextRecords.unlockedAchievementIds.contains("buy_cash_500"))
+        assertTrue(cashRes.nextRecords.careerPoints > recs.careerPoints)
+    }
+
+    @Test
+    fun displaySpeedometerScaleIsReducedByTwentyPercent() {
+        val expected = VehiclePhysics.SPEED_UNITS_TO_KMH * 0.80f
+        assertTrue(
+            "DISPLAY_SPEED_UNITS_TO_KMH must equal SPEED_UNITS_TO_KMH * 0.80f",
+            kotlin.math.abs(VehiclePhysics.DISPLAY_SPEED_UNITS_TO_KMH - expected) < 0.001f
+        )
     }
 }

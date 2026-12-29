@@ -7,6 +7,7 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -206,7 +207,13 @@ class MainActivity : ComponentActivity() {
                 lastDpadMenuEmitMs = now
             }
             if (event.repeatCount == 0 || isDpad) {
-                if (viewModel.onHardwareKeyDown(normCode, event)) return true
+                val handled = viewModel.onHardwareKeyDown(normCode, event)
+                if (handled && (normCode == KeyEvent.KEYCODE_VOLUME_UP || normCode == KeyEvent.KEYCODE_VOLUME_DOWN)) {
+                    viewModel.uiState.value.cheatNotice?.let { msg ->
+                        Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                    }
+                }
+                if (handled) return true
             }
             if (normCode == KeyEvent.KEYCODE_BUTTON_A && viewModel.shouldTranslateButtonAToConfirm()) {
                 val synthetic = KeyEvent(
@@ -585,6 +592,7 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                                 selectedCar = selectedCar,
                                 careerPoints = uiState.careerRecords.careerPoints,
                                 cashBalance = uiState.careerRecords.cashBalance,
+                                careerRecords = uiState.careerRecords,
                                 focusZone = uiState.carSelectFocusZone,
                                 externalFeedback = uiState.carUnlockFeedback,
                                 unlockedCheck = { id -> viewModel.isCarUnlocked(id) },
