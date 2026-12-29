@@ -112,45 +112,51 @@ fun QuickRaceOverlay(
                 )
         )
 
-        // Top-left header bar with back button
+        // Top-left header bar with flat Grid 2 back control
         Row(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .statusBarsPadding()
-                .padding(start = 18.dp, top = 14.dp),
+                .padding(start = 20.dp, top = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             IconButton(
                 onClick = onBack,
                 modifier = Modifier
                     .size(48.dp)
-                    .background(Color(0x700B111D), RoundedCornerShape(12.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(12.dp))
+                    .background(Color(0x66090E17), RoundedCornerShape(2.dp))
+                    .border(0.75.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(2.dp))
                     .testTag("quick_race_back_button")
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Voltar ao menu principal",
-                    tint = Color.White
+                    tint = Color(0xFFF8FAFC)
                 )
             }
-            Column {
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(28.dp)
+                    .background(CombatColors.AmberGold)
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                 Text(
                     text = "SORTEIO RÁPIDO",
                     color = CombatColors.AmberGold,
                     fontFamily = OrbitronFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 9.sp,
-                    letterSpacing = 2.sp
+                    fontSize = 8.sp,
+                    letterSpacing = 1.8.sp
                 )
                 Text(
                     text = "CORRIDA RÁPIDA",
-                    color = Color.White,
+                    color = Color(0xFFF8FAFC),
                     fontFamily = RajdhaniFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 24.sp,
-                    letterSpacing = 2.sp
+                    letterSpacing = 2.4.sp
                 )
             }
         }
@@ -234,18 +240,17 @@ fun QuickRaceOverlay(
                 }
             }
 
-            // Action row: Re-roll & Start Race
+            // Action row: Re-roll & Start Race (Grid 2 flat stark white CTA)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
                     modifier = Modifier
                         .height(48.dp)
-                        .clip(chamferShape(10f))
-                        .background(Color(0x99111927))
-                        .border(1.dp, Color.White.copy(alpha = 0.24f), chamferShape(10f))
+                        .background(Color(0x88090E17), RoundedCornerShape(2.dp))
+                        .border(0.75.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(2.dp))
                         .clickable(onClick = onReroll)
                         .padding(horizontal = 18.dp)
                         .testTag("quick_race_reroll_button"),
@@ -255,45 +260,55 @@ fun QuickRaceOverlay(
                     Icon(
                         imageVector = Icons.Filled.Shuffle,
                         contentDescription = "Sortear novamente",
-                        tint = CombatColors.CyanNeon,
-                        modifier = Modifier.size(19.dp)
+                        tint = Color(0xFFF8FAFC),
+                        modifier = Modifier.size(17.dp)
                     )
                     Text(
                         text = "SORTEAR NOVO",
-                        color = Color.White,
+                        color = Color(0xFFF8FAFC),
                         fontFamily = RajdhaniFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
-                        letterSpacing = 1.3.sp,
+                        letterSpacing = 1.6.sp,
                         maxLines = 1
                     )
                 }
 
-                Button(
-                    onClick = onStartRace,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = CombatColors.AmberGold,
-                        contentColor = Color(0xFF070A11)
-                    ),
-                    shape = chamferShape(10f),
+                Row(
                     modifier = Modifier
                         .height(48.dp)
-                        .testTag("quick_race_start_button")
+                        .background(Color(0xFFF1F5F9), RoundedCornerShape(2.dp))
+                        .clickable(onClick = onStartRace)
+                        .testTag("quick_race_start_button"),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(21.dp)
+                    Box(
+                        modifier = Modifier
+                            .width(4.dp)
+                            .fillMaxHeight()
+                            .background(CombatColors.AmberGold)
                     )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "COMEÇAR CORRIDA",
-                        fontFamily = RajdhaniFamily,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 15.sp,
-                        letterSpacing = 1.5.sp,
-                        maxLines = 1
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.PlayArrow,
+                            contentDescription = null,
+                            tint = Color(0xFF070B11),
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = "COMEÇAR CORRIDA",
+                            color = Color(0xFF070B11),
+                            fontFamily = RajdhaniFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            letterSpacing = 1.8.sp,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }
@@ -310,59 +325,70 @@ private fun QuickRollSlotCard(
     swatchHex: Int? = null,
     modifier: Modifier = Modifier
 ) {
-    Column(
+    Row(
         modifier = modifier
-            .background(Color(0xA60B111C), chamferShape(10f))
-            .border(1.dp, accent.copy(alpha = 0.45f), chamferShape(10f))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp)
+            .height(IntrinsicSize.Min)
+            .background(Color(0xBA090E17), RoundedCornerShape(2.dp))
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .fillMaxHeight()
+                .background(accent)
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(14.dp)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = Color(0xFF94A3B8),
+                    modifier = Modifier.size(12.dp)
+                )
+                Text(
+                    text = label,
+                    color = Color(0xFF94A3B8),
+                    fontFamily = OrbitronFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 7.5.sp,
+                    letterSpacing = 1.4.sp,
+                    maxLines = 1
+                )
+                if (swatchHex != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 16.dp, height = 6.dp)
+                            .background(Color(swatchHex), RoundedCornerShape(1.dp))
+                            .border(0.5.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(1.dp))
+                    )
+                }
+            }
+            Text(
+                text = title.uppercase(),
+                color = Color(0xFFF8FAFC),
+                fontFamily = RajdhaniFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 17.sp,
+                letterSpacing = 1.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = label,
-                color = accent,
-                fontFamily = OrbitronFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 8.sp,
-                letterSpacing = 1.2.sp,
-                maxLines = 1
+                text = subtitle,
+                color = Color(0xFF94A3B8),
+                fontFamily = RajdhaniFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
-            if (swatchHex != null) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .background(Color(swatchHex), CircleShape)
-                        .border(0.75.dp, Color.White.copy(alpha = 0.55f), CircleShape)
-                )
-            }
         }
-        Text(
-            text = title,
-            color = Color.White,
-            fontFamily = RajdhaniFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 16.sp,
-            letterSpacing = 0.6.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            text = subtitle,
-            color = Color(0xFFCBD5E1),
-            fontFamily = RajdhaniFamily,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 11.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }

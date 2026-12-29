@@ -523,7 +523,7 @@ class CombatRoadRenderer(
                     y = 0.15f
                 )
             }
-            fakeRacer.x = 0f
+            fakeRacer.x = if (count == 1) engine.showcaseCarX else 0f
             fakeRacer.y = 0.15f
             fakeRacer.z = if (count == 1) engine.showcaseCarZ else 0f
             fakeRacer.heading = if (count == 1) engine.showcaseCarHeading else turnRad

@@ -24,10 +24,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -46,6 +46,9 @@ import com.example.combatroad.model.*
 import com.example.ui.hud.CareerMedalBadge
 import com.example.ui.hud.TrackMinimapCanvas
 import com.example.ui.theme.CombatColors
+import com.example.ui.theme.InterFamily
+import com.example.ui.theme.OrbitronFamily
+import com.example.ui.theme.RajdhaniFamily
 import kotlinx.coroutines.delay
 
 @Composable
@@ -98,30 +101,46 @@ fun TrackSelectOverlay(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(CombatColors.DeepSpace.copy(alpha = 0.88f))
+            .background(
+                Brush.horizontalGradient(
+                    listOf(
+                        Color(0xEB05080F),
+                        Color(0xC8060A12),
+                        Color(0x7A05080F),
+                        Color(0x4505080F)
+                    )
+                )
+            )
             .safeDrawingPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .padding(horizontal = 18.dp, vertical = 12.dp)
             .testTag("track_select_overlay")
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 1060.dp)
+                .widthIn(max = 1080.dp)
                 .align(Alignment.Center)
-                .background(CombatColors.DeepSpace.copy(alpha = 0.96f), RoundedCornerShape(20.dp))
-                .border(1.5.dp, CombatColors.CyanNeon.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color(0xE0070B12), Color(0xB80A1019))
+                    ),
+                    RoundedCornerShape(2.dp)
+                )
+                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(2.dp)),
+            verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
-            // Header
+            // Flat Grid 2 Header Bar
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
                     var backFocused by remember { mutableStateOf(false) }
                     IconButton(
@@ -130,22 +149,28 @@ fun TrackSelectOverlay(
                             .size(48.dp)
                             .onFocusChanged { backFocused = it.isFocused }
                             .background(
-                                if (backFocused) CombatColors.CyanNeon.copy(alpha = 0.28f) else CombatColors.PanelCard,
-                                RoundedCornerShape(12.dp)
+                                if (backFocused) Color(0xB81E293B) else Color(0x66090E17),
+                                RoundedCornerShape(2.dp)
                             )
                             .border(
-                                width = if (backFocused) 2.5.dp else 1.dp,
-                                color = if (backFocused) CombatColors.CyanNeon else Color.White.copy(alpha = 0.16f),
-                                shape = RoundedCornerShape(12.dp)
+                                width = 1.dp,
+                                color = if (backFocused) Color.White else Color.White.copy(alpha = 0.16f),
+                                shape = RoundedCornerShape(2.dp)
                             )
                             .testTag("track_select_back")
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Voltar aos Carros",
-                            tint = CombatColors.CyanNeon
+                            tint = Color.White
                         )
                     }
+                    Box(
+                        modifier = Modifier
+                            .width(3.dp)
+                            .height(34.dp)
+                            .background(CombatColors.AmberGold)
+                    )
                     Column {
                         Text(
                             text = when (raceMode) {
@@ -154,160 +179,209 @@ fun TrackSelectOverlay(
                                 RaceMode.STREET -> "COPA RACHA DE RUA"
                                 else -> "CONFIGURAR CORRIDA"
                             },
-                            color = CombatColors.CyanNeon,
-                            style = MaterialTheme.typography.labelSmall
+                            color = CombatColors.AmberGold,
+                            fontFamily = OrbitronFamily,
+                            fontSize = 8.sp,
+                            letterSpacing = 1.5.sp
                         )
                         Text(
-                            text = "${selectedCar.name} · PISTA E CLIMA",
-                            color = Color.White,
-                            style = MaterialTheme.typography.headlineMedium,
+                            text = "${selectedCar.name.uppercase()} · PISTA E CLIMA",
+                            color = Color(0xFFF8FAFC),
+                            fontFamily = RajdhaniFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 21.sp,
+                            letterSpacing = 2.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
+                Spacer(Modifier.width(10.dp))
+
+                // Stark off-white primary CTA strip
                 var startFocused by remember { mutableStateOf(false) }
-                Button(
-                    onClick = onStartRace,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (startFocused) Color(0xFFFFD54F) else CombatColors.AmberGold,
-                        contentColor = CombatColors.DeepSpace
-                    ),
-                    shape = RoundedCornerShape(12.dp),
+                Row(
                     modifier = Modifier
                         .height(48.dp)
                         .onFocusChanged { startFocused = it.isFocused }
-                        .border(
-                            width = if (startFocused) 2.5.dp else 0.dp,
-                            color = if (startFocused) Color.White else Color.Transparent,
-                            shape = RoundedCornerShape(12.dp)
+                        .background(
+                            if (startFocused) Color.White else Color(0xFFF1F5F9),
+                            RoundedCornerShape(2.dp)
                         )
-                        .testTag("track_start_race_button")
+                        .clickable(onClick = onStartRace)
+                        .testTag("track_start_race_button"),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = if (raceMode == RaceMode.TOURNAMENT || raceMode == RaceMode.STREET) "INICIAR COPA" else "INICIAR CORRIDA",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.ExtraBold
+                    Box(
+                        modifier = Modifier
+                            .width(4.dp)
+                            .fillMaxHeight()
+                            .background(CombatColors.AmberGold)
                     )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = if (raceMode == RaceMode.TOURNAMENT || raceMode == RaceMode.STREET) "INICIAR COPA" else "INICIAR CORRIDA",
+                            color = Color(0xFF070B11),
+                            fontFamily = RajdhaniFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            letterSpacing = 2.sp
+                        )
+                        Icon(
+                            imageVector = Icons.Filled.PlayArrow,
+                            contentDescription = null,
+                            tint = Color(0xFF070B11),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
+
+            HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
 
             // Two-Pane Body: Track List (left) + Track Preview & Rules (right)
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .padding(14.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Left: Track list
+                // Left: Flat Grid 2 Track list
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.weight(0.46f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier.weight(0.45f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     items(tracks, key = { it.id }) { trk ->
                         val selected = trk.id == selectedTrack.id
                         val accessible = raceMode != RaceMode.CAREER || CareerMissions.isCareerTrackAccessible(trk.id, career)
                         val medal = career.careerMedalsByTrack[trk.id] ?: CareerMedal.NONE
                         var rowFocused by remember { mutableStateOf(false) }
-                        val itemMod = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 52.dp)
-                            .let { m ->
-                                if (trk.id == selectedTrack.id || (selectedTrackIdx < 0 && trk == tracks.firstOrNull())) {
-                                    m.focusRequester(initialTrackFocus)
-                                } else m
-                            }
-                            .onFocusChanged { fs ->
-                                rowFocused = fs.isFocused
-                                if (fs.isFocused && accessible && trk.id != selectedTrack.id) {
-                                    onSelectTrack(trk.id)
-                                }
-                            }
-                            .onPreviewKeyEvent { ev ->
-                                if (ev.type == KeyEventType.KeyDown &&
-                                    (ev.key == Key.DirectionLeft || ev.key == Key.DirectionRight)
-                                ) {
-                                    val diffs = DifficultyLevel.entries
-                                    val cur = diffs.indexOf(difficulty).coerceAtLeast(0)
-                                    val delta = if (ev.key == Key.DirectionRight) 1 else -1
-                                    onSetDifficulty(diffs[(cur + delta + diffs.size) % diffs.size])
-                                    true
-                                } else false
-                            }
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(
-                                when {
-                                    rowFocused -> CombatColors.CyanNeon.copy(alpha = 0.24f)
-                                    selected -> CombatColors.CockpitBg
-                                    else -> CombatColors.PanelDark
-                                }
-                            )
-                            .border(
-                                width = if (rowFocused) 2.5.dp else if (selected) 2.dp else 1.dp,
-                                color = when {
-                                    rowFocused -> Color.White
-                                    selected -> CombatColors.CyanNeon
-                                    else -> Color.White.copy(alpha = 0.12f)
-                                },
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                            .clickable(enabled = accessible) { onSelectTrack(trk.id) }
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                            .testTag("track_item_${trk.id}")
                         Row(
-                            modifier = itemMod,
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 52.dp)
+                                .let { m ->
+                                    if (trk.id == selectedTrack.id || (selectedTrackIdx < 0 && trk == tracks.firstOrNull())) {
+                                        m.focusRequester(initialTrackFocus)
+                                    } else m
+                                }
+                                .onFocusChanged { fs ->
+                                    rowFocused = fs.isFocused
+                                    if (fs.isFocused && accessible && trk.id != selectedTrack.id) {
+                                        onSelectTrack(trk.id)
+                                    }
+                                }
+                                .onPreviewKeyEvent { ev ->
+                                    if (ev.type == KeyEventType.KeyDown &&
+                                        (ev.key == Key.DirectionLeft || ev.key == Key.DirectionRight)
+                                    ) {
+                                        val diffs = DifficultyLevel.entries
+                                        val cur = diffs.indexOf(difficulty).coerceAtLeast(0)
+                                        val delta = if (ev.key == Key.DirectionRight) 1 else -1
+                                        onSetDifficulty(diffs[(cur + delta + diffs.size) % diffs.size])
+                                        true
+                                    } else false
+                                }
+                                .background(
+                                    when {
+                                        selected -> if (rowFocused) Color.White else Color(0xFFF1F5F9)
+                                        rowFocused -> Color(0xB81E293B)
+                                        else -> Color(0x66090E17)
+                                    },
+                                    RoundedCornerShape(2.dp)
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    color = when {
+                                        rowFocused -> Color.White
+                                        selected -> CombatColors.AmberGold
+                                        else -> Color.White.copy(alpha = 0.08f)
+                                    },
+                                    shape = RoundedCornerShape(2.dp)
+                                )
+                                .clickable(enabled = accessible) { onSelectTrack(trk.id) }
+                                .testTag("track_item_${trk.id}"),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = trk.name,
-                                    color = if (accessible) Color.White else CombatColors.SlateMuted,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontSize = 13.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "${trk.location} · ${if (trk.isPointToPoint) "Ponto a Ponto" else "Circuito"}",
-                                    color = CombatColors.SlateMuted,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontSize = 9.5.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            if (!accessible) {
-                                Icon(
-                                    imageVector = Icons.Filled.Lock,
-                                    contentDescription = "Pista Bloqueada",
-                                    tint = CombatColors.RoseAlert,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            } else {
-                                val stars = career.bestStarsByTrack[trk.id] ?: 0
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    if (stars > 0) {
-                                        Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
-                                            for (s in 1..3) {
-                                                Icon(
-                                                    imageVector = Icons.Filled.Star,
-                                                    contentDescription = null,
-                                                    tint = if (s <= stars) Color(0xFFFACC15) else Color.White.copy(alpha = 0.2f),
-                                                    modifier = Modifier.size(12.dp)
-                                                )
+                            Box(
+                                modifier = Modifier
+                                    .width(if (selected || rowFocused) 4.dp else 2.dp)
+                                    .height(52.dp)
+                                    .background(
+                                        when {
+                                            selected -> CombatColors.AmberGold
+                                            !accessible -> CombatColors.RoseAlert.copy(alpha = 0.5f)
+                                            else -> Color.White.copy(alpha = 0.22f)
+                                        }
+                                    )
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = trk.name.uppercase(),
+                                        color = when {
+                                            selected -> Color(0xFF070B11)
+                                            accessible -> Color(0xFFF8FAFC)
+                                            else -> Color(0xFF64748B)
+                                        },
+                                        fontFamily = RajdhaniFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        letterSpacing = 1.2.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${trk.location} · ${if (trk.isPointToPoint) "PONTO A PONTO" else "CIRCUITO"}",
+                                        color = if (selected) Color(0xFF475569) else Color(0xFF94A3B8),
+                                        fontFamily = OrbitronFamily,
+                                        fontSize = 7.5.sp,
+                                        letterSpacing = 0.8.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                if (!accessible) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Lock,
+                                        contentDescription = "Pista Bloqueada",
+                                        tint = CombatColors.RoseAlert,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                } else {
+                                    val stars = career.bestStarsByTrack[trk.id] ?: 0
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        if (stars > 0) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                                                for (s in 1..3) {
+                                                    Icon(
+                                                        imageVector = Icons.Filled.Star,
+                                                        contentDescription = null,
+                                                        tint = if (s <= stars) CombatColors.AmberGold else if (selected) Color(0xFFCBD5E1) else Color.White.copy(alpha = 0.2f),
+                                                        modifier = Modifier.size(12.dp)
+                                                    )
+                                                }
                                             }
                                         }
-                                    }
-                                    if (medal != CareerMedal.NONE) {
-                                        CareerMedalBadge(medal = medal, compact = true)
+                                        if (medal != CareerMedal.NONE) {
+                                            CareerMedalBadge(medal = medal, compact = true)
+                                        }
                                     }
                                 }
                             }
@@ -315,16 +389,16 @@ fun TrackSelectOverlay(
                     }
                 }
 
-                // Right: Preview + Settings
+                // Right: Preview + Flat Rules Settings
                 Column(
                     modifier = Modifier
-                        .weight(0.54f)
+                        .weight(0.55f)
                         .fillMaxHeight()
                         .verticalScroll(rememberScrollState())
-                        .background(CombatColors.PanelDark, RoundedCornerShape(14.dp))
-                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .background(Color(0x66090E17), RoundedCornerShape(2.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(2.dp))
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -339,43 +413,61 @@ fun TrackSelectOverlay(
                         )
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(
-                                text = selectedTrack.name,
-                                color = Color.White,
-                                style = MaterialTheme.typography.titleMedium
+                                text = selectedTrack.name.uppercase(),
+                                color = Color(0xFFF8FAFC),
+                                fontFamily = RajdhaniFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 18.sp,
+                                letterSpacing = 1.6.sp
                             )
                             Text(
                                 text = selectedTrack.description,
-                                color = CombatColors.SlateMuted,
-                                style = MaterialTheme.typography.bodyMedium,
+                                color = Color(0xFF94A3B8),
+                                fontFamily = InterFamily,
                                 fontSize = 11.sp,
                                 maxLines = 3
                             )
                         }
                     }
 
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+
                     if (activeMission != null) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(CombatColors.PurpleCareer.copy(alpha = 0.16f), RoundedCornerShape(10.dp))
-                                .border(1.dp, CombatColors.PurpleCareer.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
-                                .padding(horizontal = 10.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                .height(IntrinsicSize.Min)
+                                .background(CombatColors.PurpleCareer.copy(alpha = 0.12f), RoundedCornerShape(2.dp))
+                                .border(1.dp, CombatColors.PurpleCareer.copy(alpha = 0.35f), RoundedCornerShape(2.dp)),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Filled.Flag, contentDescription = null, tint = CombatColors.PurpleCareer, modifier = Modifier.size(18.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "MISSÃO SECUNDÁRIA (+${CareerMissions.getScaledMissionPoints(activeMission, difficulty)} PTS)",
-                                    color = CombatColors.PurpleCareer,
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                                Text(
-                                    text = "${activeMission.title}: ${activeMission.description}",
-                                    color = Color.White,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontSize = 11.sp
-                                )
+                            Box(
+                                modifier = Modifier
+                                    .width(3.dp)
+                                    .fillMaxHeight()
+                                    .background(CombatColors.PurpleCareer)
+                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(Icons.Filled.Flag, contentDescription = null, tint = CombatColors.PurpleCareer, modifier = Modifier.size(16.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "MISSÃO SECUNDÁRIA (+${CareerMissions.getScaledMissionPoints(activeMission, difficulty)} PTS)",
+                                        color = CombatColors.PurpleCareer,
+                                        fontFamily = OrbitronFamily,
+                                        fontSize = 7.5.sp,
+                                        letterSpacing = 1.sp
+                                    )
+                                    Text(
+                                        text = "${activeMission.title}: ${activeMission.description}",
+                                        color = Color(0xFFF8FAFC),
+                                        fontFamily = InterFamily,
+                                        fontSize = 11.sp
+                                    )
+                                }
                             }
                         }
                     }
@@ -385,15 +477,20 @@ fun TrackSelectOverlay(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("DIFICULDADE DA IA  (◄ ►)", color = CombatColors.SlateMuted, style = MaterialTheme.typography.labelSmall)
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(
+                                text = "DIFICULDADE DA IA",
+                                color = Color(0xFF94A3B8),
+                                fontFamily = OrbitronFamily,
+                                fontSize = 8.sp,
+                                letterSpacing = 1.2.sp
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 DifficultyLevel.entries.forEach { d ->
-                                    val act = d == difficulty
                                     SelectableChip(
-                                        label = d.label,
-                                        selected = act,
-                                        accent = CombatColors.EmeraldGo,
+                                        label = d.label.uppercase(),
+                                        selected = d == difficulty,
+                                        accent = CombatColors.AmberGold,
                                         modifier = Modifier.weight(1f),
                                         onClick = { onSetDifficulty(d) }
                                     )
@@ -402,8 +499,14 @@ fun TrackSelectOverlay(
                         }
 
                         if (!selectedTrack.isPointToPoint && raceMode != RaceMode.CAREER && raceMode != RaceMode.STREET) {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("VOLTAS (3–9)", color = CombatColors.SlateMuted, style = MaterialTheme.typography.labelSmall)
+                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(
+                                    text = "VOLTAS (3–9)",
+                                    color = Color(0xFF94A3B8),
+                                    fontFamily = OrbitronFamily,
+                                    fontSize = 8.sp,
+                                    letterSpacing = 1.2.sp
+                                )
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -436,23 +539,29 @@ fun TrackSelectOverlay(
 
                     // Weather selector
                     if (raceMode != RaceMode.CAREER) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("CLIMA", color = CombatColors.SlateMuted, style = MaterialTheme.typography.labelSmall)
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(
+                                text = "CLIMA",
+                                color = Color(0xFF94A3B8),
+                                fontFamily = OrbitronFamily,
+                                fontSize = 8.sp,
+                                letterSpacing = 1.2.sp
+                            )
                             Row(
                                 modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 SelectableChip(
-                                    label = "Padrão",
+                                    label = "PADRÃO",
                                     selected = selectedWeather == null,
-                                    accent = CombatColors.CyanNeon,
+                                    accent = CombatColors.AmberGold,
                                     onClick = { onSetWeather(null) }
                                 )
                                 WeatherType.entries.forEach { w ->
                                     SelectableChip(
-                                        label = w.shortLabel,
+                                        label = w.shortLabel.uppercase(),
                                         selected = selectedWeather == w,
-                                        accent = CombatColors.CyanNeon,
+                                        accent = CombatColors.AmberGold,
                                         onClick = { onSetWeather(w) }
                                     )
                                 }
@@ -460,28 +569,29 @@ fun TrackSelectOverlay(
                         }
                     }
 
-                    // Traffic / Police / Animals toggles
+                    // Traffic / Police / Animals toggles (Grid 2 key-value rows)
                     if (raceMode == RaceMode.QUICK) {
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             SelectableChip(
-                                label = "Trânsito: ${if (trafficEnabled) "SIM" else "NÃO"}",
+                                label = "TRÂNSITO: ${if (trafficEnabled) "ON" else "OFF"}",
                                 selected = trafficEnabled,
                                 accent = CombatColors.AmberGold,
                                 modifier = Modifier.weight(1f),
                                 onClick = onToggleTraffic
                             )
                             SelectableChip(
-                                label = "Polícia: ${if (policeEnabled) "SIM" else "NÃO"}",
+                                label = "POLÍCIA: ${if (policeEnabled) "ON" else "OFF"}",
                                 selected = policeEnabled,
                                 accent = CombatColors.RoseAlert,
                                 modifier = Modifier.weight(1f),
                                 onClick = onTogglePolice
                             )
                             SelectableChip(
-                                label = "Animais: ${if (animalsEnabled) "SIM" else "NÃO"}",
+                                label = "ANIMAIS: ${if (animalsEnabled) "ON" else "OFF"}",
                                 selected = animalsEnabled,
                                 accent = CombatColors.EmeraldGo,
                                 modifier = Modifier.weight(1f),
@@ -508,22 +618,22 @@ private fun SelectableChip(
         modifier = modifier
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .onFocusChanged { focused = it.isFocused }
-            .clip(RoundedCornerShape(8.dp))
             .background(
                 when {
-                    focused -> accent
-                    selected -> accent.copy(alpha = 0.25f)
-                    else -> CombatColors.PanelCard
-                }
+                    selected -> if (focused) Color.White else Color(0xFFF1F5F9)
+                    focused -> Color(0xB81E293B)
+                    else -> Color(0x66090E17)
+                },
+                RoundedCornerShape(2.dp)
             )
             .border(
-                width = if (focused) 2.5.dp else 1.dp,
+                width = 1.dp,
                 color = when {
                     focused -> Color.White
                     selected -> accent
-                    else -> Color.White.copy(alpha = 0.14f)
+                    else -> Color.White.copy(alpha = 0.12f)
                 },
-                shape = RoundedCornerShape(8.dp)
+                shape = RoundedCornerShape(2.dp)
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp),
@@ -531,14 +641,11 @@ private fun SelectableChip(
     ) {
         Text(
             text = label,
-            color = when {
-                focused -> CombatColors.DeepSpace
-                selected -> Color.White
-                else -> CombatColors.SlateMuted
-            },
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (focused || selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-            fontSize = 11.sp,
+            color = if (selected) Color(0xFF070B11) else Color(0xFFF8FAFC),
+            fontFamily = RajdhaniFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 12.sp,
+            letterSpacing = 1.sp,
             maxLines = 1
         )
     }

@@ -49,6 +49,8 @@ import com.example.combatroad.game.VehiclePhysics
 import com.example.combatroad.model.*
 import com.example.combatroad.viewmodel.CarSelectFocusZone
 import com.example.ui.theme.CombatColors
+import com.example.ui.theme.OrbitronFamily
+import com.example.ui.theme.RajdhaniFamily
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -223,14 +225,14 @@ fun CarSelectOverlay(
                     onClick = onBack,
                     modifier = Modifier
                         .size(48.dp)
-                        .background(CombatColors.DeepSpace.copy(alpha = 0.88f), RoundedCornerShape(10.dp))
-                        .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(10.dp))
+                        .background(Color(0x99070B12), RoundedCornerShape(2.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(2.dp))
                         .testTag("car_select_back")
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Voltar",
-                        tint = CombatColors.AmberGold
+                        tint = Color.White
                     )
                 }
 
@@ -238,61 +240,78 @@ fun CarSelectOverlay(
                     // Class-free Career progress & currency bar
                     Row(
                         modifier = Modifier
-                            .background(CombatColors.DeepSpace.copy(alpha = 0.88f), RoundedCornerShape(10.dp))
-                            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(10.dp))
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .height(48.dp)
+                            .background(Color(0x99070B12), RoundedCornerShape(2.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(2.dp))
+                            .padding(horizontal = 14.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = "CARREIRA · #${unlockCost.queuePosition}/${displayCars.size}",
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.ExtraBold
+                            color = Color(0xFFF8FAFC),
+                            fontFamily = OrbitronFamily,
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp
                         )
+                        Box(Modifier.width(1.dp).height(18.dp).background(Color.White.copy(alpha = 0.14f)))
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Icon(Icons.Filled.EmojiEvents, contentDescription = null, tint = CombatColors.CyanNeon, modifier = Modifier.size(14.dp))
-                            Text("$careerPoints PTS", color = CombatColors.CyanNeon, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            Icon(Icons.Filled.EmojiEvents, contentDescription = null, tint = CombatColors.CyanNeon, modifier = Modifier.size(13.dp))
+                            Text("$careerPoints PTS", color = CombatColors.CyanNeon, fontFamily = OrbitronFamily, fontSize = 8.5.sp, fontWeight = FontWeight.Bold)
                         }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Icon(Icons.Filled.Diamond, contentDescription = null, tint = Color(0xFFFACC15), modifier = Modifier.size(14.dp))
-                            Text("$cashBalance CASH", color = Color(0xFFFACC15), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            Icon(Icons.Filled.Diamond, contentDescription = null, tint = CombatColors.AmberGold, modifier = Modifier.size(13.dp))
+                            Text("$cashBalance CASH", color = CombatColors.AmberGold, fontFamily = OrbitronFamily, fontSize = 8.5.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 } else {
-                    // Category tabs (only outside Career mode)
+                    // Flat Grid 2 Category tabs (only outside Career mode)
                     Row(
                         modifier = Modifier
-                            .background(CombatColors.DeepSpace.copy(alpha = 0.86f), RoundedCornerShape(10.dp))
-                            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(10.dp))
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            .height(48.dp)
+                            .background(Color(0x99070B12), RoundedCornerShape(2.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(2.dp))
+                            .padding(2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         categories.forEach { cat ->
                             val active = cat == selectedCategory
                             Box(
                                 modifier = Modifier
-                                    .defaultMinSize(minWidth = 48.dp, minHeight = 40.dp)
-                                    .clip(RoundedCornerShape(7.dp))
+                                    .defaultMinSize(minWidth = 48.dp)
+                                    .fillMaxHeight()
                                     .background(
-                                        if (active) Color(cat.accentHex) else Color.Transparent
+                                        if (active) Color(0xFFF1F5F9) else Color.Transparent,
+                                        RoundedCornerShape(1.dp)
                                     )
                                     .clickable { onSelectCategory(cat) }
                                     .padding(horizontal = 10.dp),
                                 contentAlignment = Alignment.Center
                             ) {
+                                if (active) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.BottomCenter)
+                                            .fillMaxWidth()
+                                            .height(2.dp)
+                                            .background(Color(cat.accentHex))
+                                    )
+                                }
                                 Text(
                                     text = if (cat == CarCategoryId.BRAZUKA) "BR" else cat.id,
-                                    color = if (active) CombatColors.DeepSpace else Color.White,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.ExtraBold
+                                    color = if (active) Color(0xFF070B11) else Color(0xFFCBD5E1),
+                                    fontFamily = RajdhaniFamily,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.2.sp
                                 )
                             }
                         }
@@ -300,41 +319,68 @@ fun CarSelectOverlay(
                 }
             }
 
-            Button(
-                onClick = onNext,
-                enabled = unlocked,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = CombatColors.AmberGold,
-                    contentColor = CombatColors.DeepSpace,
-                    disabledContainerColor = CombatColors.PanelCard,
-                    disabledContentColor = CombatColors.SlateMuted
-                ),
-                shape = RoundedCornerShape(10.dp),
+            // Stark off-white Grid 2 primary CTA strip
+            Row(
                 modifier = Modifier
                     .height(48.dp)
-                    .testTag("car_select_next_button")
-            ) {
-                if (!unlocked) {
-                    Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("${unlockCost.pointsCost} PTS / ${unlockCost.cashCost} C", style = MaterialTheme.typography.labelMedium)
-                } else {
-                    Text(
-                        text = "ESCOLHER PISTA",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.ExtraBold
+                    .background(
+                        if (unlocked) Color(0xFFF1F5F9) else Color(0x99070B12),
+                        RoundedCornerShape(2.dp)
                     )
-                    Spacer(Modifier.width(6.dp))
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+                    .border(
+                        width = 1.dp,
+                        color = if (unlocked) Color(0xFFF1F5F9) else Color.White.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(2.dp)
+                    )
+                    .clickable(enabled = unlocked, onClick = onNext)
+                    .testTag("car_select_next_button"),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(if (unlocked) 4.dp else 2.dp)
+                        .fillMaxHeight()
+                        .background(if (unlocked) CombatColors.AmberGold else CombatColors.RoseAlert.copy(alpha = 0.6f))
+                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (!unlocked) {
+                        Icon(Icons.Filled.Lock, contentDescription = null, tint = CombatColors.RoseAlert, modifier = Modifier.size(16.dp))
+                        Text(
+                            text = "${unlockCost.pointsCost} PTS / ${unlockCost.cashCost} C",
+                            color = Color(0xFF94A3B8),
+                            fontFamily = OrbitronFamily,
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    } else {
+                        Text(
+                            text = "ESCOLHER PISTA",
+                            color = Color(0xFF070B11),
+                            fontFamily = RajdhaniFamily,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.8.sp
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            tint = Color(0xFF070B11),
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
                 }
             }
         }
 
-        // Left vehicle badge & full technical spec sheet (shown for secret cars too to spark curiosity)
+        // Left vehicle specification panel — clean GRID 2 flat motorsport telemetry style
         val borderAccent = when {
-            hideDetails -> Color(selectedCar.category.accentHex).copy(alpha = 0.85f)
+            hideDetails -> CombatColors.RoseAlert
             needsPurchase -> CombatColors.AmberGold
-            isCareer -> CombatColors.CyanNeon
+            isCareer -> Color(0xFFF8FAFC)
             else -> Color(selectedCar.category.accentHex)
         }
         val styleColor = when (handlingStyle) {
@@ -342,402 +388,464 @@ fun CarSelectOverlay(
             HandlingStyle.GRIP -> CombatColors.CyanNeon
             HandlingStyle.BALANCED -> CombatColors.EmeraldGo
         }
-        Column(
+        Row(
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .padding(start = 16.dp, bottom = 74.dp, top = 58.dp)
+                .padding(start = 18.dp, bottom = 76.dp, top = 60.dp)
                 .width(268.dp)
+                .height(IntrinsicSize.Min)
                 .background(
-                    Brush.verticalGradient(
+                    Brush.horizontalGradient(
                         listOf(
-                            CombatColors.DeepSpace.copy(alpha = 0.92f),
-                            CombatColors.PanelDark.copy(alpha = 0.88f)
+                            Color(0xD9070B11),
+                            Color(0xB80B1018),
+                            Color(0x780B1018)
                         )
                     ),
-                    RoundedCornerShape(12.dp)
+                    RoundedCornerShape(2.dp)
                 )
-                .border(1.dp, borderAccent.copy(alpha = 0.62f), RoundedCornerShape(12.dp))
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 11.dp, vertical = 9.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val headerLabel = if (isCareer) {
-                    val classTag = if (selectedCar.category == CarCategoryId.BRAZUKA) "BR·D" else selectedCar.category.id
-                    val posLabel = if (selectedCarIdx >= 0 && displayCars.isNotEmpty()) {
-                        " (${selectedCarIdx + 1}/${displayCars.size})"
-                    } else ""
-                    "CLASSE $classTag$posLabel"
-                } else {
-                    val posLabel = if (selectedCarIdx >= 0 && displayCars.isNotEmpty()) {
-                        " · ${selectedCarIdx + 1}/${displayCars.size}"
-                    } else ""
-                    (if (selectedCar.category == CarCategoryId.BRAZUKA) "BRAZUKA" else "CLASSE ${selectedCar.category.id}") + posLabel
-                }
-                Text(
-                    text = headerLabel,
-                    color = if (isCareer) CombatColors.CyanNeon else Color(selectedCar.category.accentHex),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontSize = 9.5.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                if (hideDetails) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                        modifier = Modifier
-                            .background(CombatColors.RoseAlert.copy(alpha = 0.16f), RoundedCornerShape(5.dp))
-                            .border(1.dp, CombatColors.RoseAlert.copy(alpha = 0.55f), RoundedCornerShape(5.dp))
-                            .padding(horizontal = 5.dp, vertical = 2.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Lock,
-                            contentDescription = "Secreto e bloqueado",
-                            tint = CombatColors.RoseAlert,
-                            modifier = Modifier.size(10.dp)
-                        )
-                        Text(
-                            text = "SECRETO",
-                            color = CombatColors.RoseAlert,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontSize = 8.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .background(styleColor.copy(alpha = 0.16f), RoundedCornerShape(5.dp))
-                            .border(1.dp, styleColor.copy(alpha = 0.6f), RoundedCornerShape(5.dp))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = handlingStyle.label,
-                            color = styleColor,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontSize = 8.sp
-                        )
-                    }
-                }
-            }
-
-            Text(
-                text = selectedCar.name,
-                color = Color.White,
-                style = MaterialTheme.typography.titleLarge,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.ExtraBold,
-                lineHeight = 20.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+            // Crisp vertical GRID 2 motorsport accent rail
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .fillMaxHeight()
+                    .background(borderAccent)
             )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "\"$codename\"",
-                    color = CombatColors.AmberGold,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 11.5.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                if (hideDetails) {
-                    Spacer(Modifier.width(6.dp))
-                    Box(
-                        modifier = Modifier
-                            .background(styleColor.copy(alpha = 0.16f), RoundedCornerShape(4.dp))
-                            .border(1.dp, styleColor.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
-                            .padding(horizontal = 5.dp, vertical = 1.dp)
-                    ) {
-                        Text(
-                            text = handlingStyle.label,
-                            color = styleColor,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontSize = 7.5.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(2.5.dp)) {
-                StatProgressRow("VELOCIDADE", selectedCar.stats.speed, CombatColors.CyanNeon)
-                StatProgressRow("ACELERAÇÃO", selectedCar.stats.acceleration, CombatColors.AmberGold)
-                StatProgressRow("ADERÊNCIA", selectedCar.stats.handling, CombatColors.EmeraldGo)
-                StatProgressRow("BLINDAGEM", selectedCar.stats.armor, CombatColors.RoseAlert)
-            }
-
-            // Compact technical specification sheet (Ficha Técnica)
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color.White.copy(alpha = 0.04f), RoundedCornerShape(8.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(8.dp))
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    TechSpecChip("VEL MÁX", "$topSpeedKmh km/h", CombatColors.CyanNeon, Modifier.weight(1f))
-                    TechSpecChip("0–100", zeroToHundredLabel, CombatColors.AmberGold, Modifier.weight(1f))
-                    TechSpecChip("MOTOR", engineLabel, Color(0xFFE2E8F0), Modifier.weight(1f))
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    TechSpecChip("TORQUE", "$torqueNm Nm", CombatColors.EmeraldGo, Modifier.weight(1f))
-                    TechSpecChip("PESO", "$massKg kg", Color(0xFFCBD5E1), Modifier.weight(1f))
-                    TechSpecChip("CÂMBIO", gearLabel, Color(0xFFFACC15), Modifier.weight(1f))
-                }
-            }
-
-            val achievementForCar = remember(selectedCar.id) {
-                AchievementsManager.findAchievementForCar(selectedCar.id)
-            }
-            if (!unlocked && achievementForCar != null) {
-                val curVal = careerRecords?.let { AchievementsManager.getCurrentValue(achievementForCar, it) } ?: 0f
-                val targetVal = achievementForCar.targetValue
-                val frac = (curVal / targetVal.coerceAtLeast(1f)).coerceIn(0f, 1f)
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(CombatColors.EmeraldGo.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
-                        .border(1.dp, CombatColors.EmeraldGo.copy(alpha = 0.58f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 8.dp, vertical = 5.dp)
-                        .testTag("car_achievement_mission_pill"),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
+                // Header meta bar (class + sharp inverted style/secret tag)
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        val headerLabel = if (isCareer) {
+                            val classTag = if (selectedCar.category == CarCategoryId.BRAZUKA) "BR·D" else selectedCar.category.id
+                            val posLabel = if (selectedCarIdx >= 0 && displayCars.isNotEmpty()) {
+                                "  ${(selectedCarIdx + 1).toString().padStart(2, '0')}/${displayCars.size.toString().padStart(2, '0')}"
+                            } else ""
+                            "CLASSE $classTag$posLabel"
+                        } else {
+                            val posLabel = if (selectedCarIdx >= 0 && displayCars.isNotEmpty()) {
+                                "  ${(selectedCarIdx + 1).toString().padStart(2, '0')}/${displayCars.size.toString().padStart(2, '0')}"
+                            } else ""
+                            (if (selectedCar.category == CarCategoryId.BRAZUKA) "BRAZUKA" else "CLASSE ${selectedCar.category.id}") + posLabel
+                        }
+                        Text(
+                            text = headerLabel,
+                            color = Color(0xFF94A3B8),
+                            fontFamily = OrbitronFamily,
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.4.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.EmojiEvents,
-                                contentDescription = null,
-                                tint = CombatColors.EmeraldGo,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Text(
-                                text = "CONQUISTA: ${achievementForCar.title.uppercase()}",
-                                color = CombatColors.EmeraldGo,
-                                fontSize = 8.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        if (careerRecords != null) {
-                            Text(
-                                text = "${curVal.toInt().coerceAtMost(targetVal.toInt())}/${targetVal.toInt()}",
-                                color = Color.White,
-                                fontSize = 8.5.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                        }
-                    }
-                    Text(
-                        text = achievementForCar.description,
-                        color = Color.White.copy(alpha = 0.88f),
-                        fontSize = 8.5.sp,
-                        lineHeight = 11.sp
-                    )
-                    if (careerRecords != null) {
-                        LinearProgressIndicator(
-                            progress = { frac },
-                            color = CombatColors.EmeraldGo,
-                            trackColor = Color.White.copy(alpha = 0.14f),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(4.dp)
-                                .clip(RoundedCornerShape(4.dp))
                         )
+                        if (hideDetails) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                modifier = Modifier
+                                    .background(CombatColors.RoseAlert, RoundedCornerShape(1.dp))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Lock,
+                                    contentDescription = "Secreto e bloqueado",
+                                    tint = Color(0xFF070B11),
+                                    modifier = Modifier.size(9.dp)
+                                )
+                                Text(
+                                    text = "SECRETO",
+                                    color = Color(0xFF070B11),
+                                    fontFamily = OrbitronFamily,
+                                    fontSize = 7.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.8.sp
+                                )
+                            }
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .background(styleColor, RoundedCornerShape(1.dp))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = handlingStyle.label,
+                                    color = Color(0xFF070B11),
+                                    fontFamily = OrbitronFamily,
+                                    fontSize = 7.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.9.sp
+                                )
+                            }
+                        }
                     }
-                }
-            }
 
-            if (hideDetails) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Button(
-                        onClick = { unlockFeedback = onUnlockWithPoints(selectedCar.id) },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = CombatColors.CyanNeon,
-                            contentColor = CombatColors.DeepSpace
-                        ),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .graphicsLayer {
-                                val s = if (ptsFocused) 1.06f else 1f
-                                scaleX = s; scaleY = s
-                            }
-                            .then(
-                                if (ptsFocused) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(8.dp))
-                                else Modifier
-                            )
-                            .testTag("car_unlock_points_button")
-                    ) {
-                        Text("${unlockCost.pointsCost} PTS", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                    }
-                    Button(
-                        onClick = { unlockFeedback = onUnlockWithCash(selectedCar.id) },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFFACC15),
-                            contentColor = CombatColors.DeepSpace
-                        ),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .graphicsLayer {
-                                val s = if (cashFocused) 1.06f else 1f
-                                scaleX = s; scaleY = s
-                            }
-                            .then(
-                                if (cashFocused) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(8.dp))
-                                else Modifier
-                            )
-                            .testTag("car_unlock_cash_button")
-                    ) {
-                        Text("${unlockCost.cashCost} CASH", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                    }
-                }
-                displayedFeedback?.let { msg ->
                     Text(
-                        text = msg,
-                        color = CombatColors.AmberLight,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontSize = 10.sp
-                    )
-                }
-            } else if (needsPurchase) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(CombatColors.AmberGold.copy(alpha = 0.14f), RoundedCornerShape(6.dp))
-                        .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
-                        .padding(horizontal = 7.dp, vertical = 3.dp)
-                ) {
-                    Icon(Icons.Filled.ShoppingCart, contentDescription = null, tint = CombatColors.AmberGold, modifier = Modifier.size(11.dp))
-                    Text(
-                        text = "COMPRE COM PONTOS OU CASH PARA CORRER",
-                        color = CombatColors.AmberLight,
-                        fontSize = 8.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        text = selectedCar.name.uppercase(),
+                        color = Color(0xFFF8FAFC),
+                        fontFamily = RajdhaniFamily,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.2.sp,
+                        lineHeight = 23.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Button(
-                        onClick = { unlockFeedback = onUnlockWithPoints(selectedCar.id) },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = CombatColors.CyanNeon,
-                            contentColor = CombatColors.DeepSpace
-                        ),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .graphicsLayer {
-                                val s = if (ptsFocused) 1.06f else 1f
-                                scaleX = s; scaleY = s
-                            }
-                            .then(
-                                if (ptsFocused) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(8.dp))
-                                else Modifier
-                            )
-                            .testTag("car_buy_points_button")
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("${unlockCost.pointsCost} PTS", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                    }
-                    Button(
-                        onClick = { unlockFeedback = onUnlockWithCash(selectedCar.id) },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFFACC15),
-                            contentColor = CombatColors.DeepSpace
-                        ),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .graphicsLayer {
-                                val s = if (cashFocused) 1.06f else 1f
-                                scaleX = s; scaleY = s
+                        Text(
+                            text = codename.uppercase(),
+                            color = CombatColors.AmberGold.copy(alpha = 0.92f),
+                            fontFamily = RajdhaniFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 11.sp,
+                            letterSpacing = 1.4.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (hideDetails) {
+                            Spacer(Modifier.width(6.dp))
+                            Box(
+                                modifier = Modifier
+                                    .background(styleColor, RoundedCornerShape(1.dp))
+                                    .padding(horizontal = 5.dp, vertical = 1.5.dp)
+                            ) {
+                                Text(
+                                    text = handlingStyle.label,
+                                    color = Color(0xFF070B11),
+                                    fontFamily = OrbitronFamily,
+                                    fontSize = 6.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
-                            .then(
-                                if (cashFocused) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(8.dp))
-                                else Modifier
-                            )
-                            .testTag("car_buy_cash_button")
-                    ) {
-                        Text("${unlockCost.cashCost} CASH", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                        }
                     }
                 }
-                displayedFeedback?.let { msg ->
-                    Text(
-                        text = msg,
-                        color = CombatColors.AmberLight,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontSize = 10.sp
-                    )
-                }
-            } else if (palettes.isNotEmpty()) {
-                Row(
+
+                // Hairline divider
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    palettes.take(6).forEach { pal ->
-                        val active = selectedCar.paletteId == pal.id
+                        .height(1.dp)
+                        .background(Color.White.copy(alpha = 0.14f))
+                )
+
+                // Flat GRID 2 performance bars
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    StatProgressRow("VELOCIDADE", selectedCar.stats.speed, Color(0xFFF8FAFC))
+                    StatProgressRow("ACELERAÇÃO", selectedCar.stats.acceleration, CombatColors.AmberGold)
+                    StatProgressRow("ADERÊNCIA", selectedCar.stats.handling, Color(0xFFE2E8F0))
+                    StatProgressRow("BLINDAGEM", selectedCar.stats.armor, Color(0xFFCBD5E1))
+                }
+
+                // Hairline divider
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(Color.White.copy(alpha = 0.14f))
+                )
+
+                // Typographic 2x3 motorsport technical readout (zero nested rounded boxes)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        TechSpecChip("VEL MÁX", "$topSpeedKmh KM/H", Color(0xFFF8FAFC), Modifier.weight(1f))
+                        TechSpecChip("0–100", zeroToHundredLabel, CombatColors.AmberGold, Modifier.weight(1f))
+                        TechSpecChip("MOTOR", engineLabel, Color(0xFFE2E8F0), Modifier.weight(1f))
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        TechSpecChip("TORQUE", "$torqueNm NM", Color(0xFFE2E8F0), Modifier.weight(1f))
+                        TechSpecChip("PESO", "$massKg KG", Color(0xFFCBD5E1), Modifier.weight(1f))
+                        TechSpecChip("CÂMBIO", gearLabel, Color(0xFFF8FAFC), Modifier.weight(1f))
+                    }
+                }
+
+                val achievementForCar = remember(selectedCar.id) {
+                    AchievementsManager.findAchievementForCar(selectedCar.id)
+                }
+                if (!unlocked && achievementForCar != null) {
+                    val curVal = careerRecords?.let { AchievementsManager.getCurrentValue(achievementForCar, it) } ?: 0f
+                    val targetVal = achievementForCar.targetValue
+                    val frac = (curVal / targetVal.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min)
+                            .background(CombatColors.EmeraldGo.copy(alpha = 0.12f))
+                            .testTag("car_achievement_mission_pill")
+                    ) {
                         Box(
                             modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(Color(pal.primaryHex))
-                                .border(
-                                    width = if (active) 2.5.dp else 1.dp,
-                                    color = if (active) Color.White else Color.White.copy(alpha = 0.35f),
-                                    shape = CircleShape
-                                )
-                                .clickable { onSelectPalette(selectedCar.id, pal.id) }
+                                .width(2.5.dp)
+                                .fillMaxHeight()
+                                .background(CombatColors.EmeraldGo)
                         )
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 8.dp, vertical = 5.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.EmojiEvents,
+                                        contentDescription = null,
+                                        tint = CombatColors.EmeraldGo,
+                                        modifier = Modifier.size(11.dp)
+                                    )
+                                    Text(
+                                        text = achievementForCar.title.uppercase(),
+                                        color = CombatColors.EmeraldGo,
+                                        fontFamily = RajdhaniFamily,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 1.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                if (careerRecords != null) {
+                                    Text(
+                                        text = "${curVal.toInt().coerceAtMost(targetVal.toInt())}/${targetVal.toInt()}",
+                                        color = Color.White,
+                                        fontFamily = OrbitronFamily,
+                                        fontSize = 8.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                            Text(
+                                text = achievementForCar.description,
+                                color = Color.White.copy(alpha = 0.80f),
+                                fontFamily = RajdhaniFamily,
+                                fontSize = 10.sp,
+                                lineHeight = 12.sp
+                            )
+                            if (careerRecords != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(2.dp)
+                                        .background(Color.White.copy(alpha = 0.14f))
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxHeight()
+                                            .fillMaxWidth(frac)
+                                            .background(CombatColors.EmeraldGo)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (hideDetails) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Button(
+                            onClick = { unlockFeedback = onUnlockWithPoints(selectedCar.id) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFFF1F5F9),
+                                contentColor = Color(0xFF070B11)
+                            ),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            shape = RoundedCornerShape(2.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .graphicsLayer {
+                                    val s = if (ptsFocused) 1.04f else 1f
+                                    scaleX = s; scaleY = s
+                                }
+                                .then(
+                                    if (ptsFocused) Modifier.border(2.dp, CombatColors.AmberGold, RoundedCornerShape(2.dp))
+                                    else Modifier
+                                )
+                                .testTag("car_unlock_points_button")
+                        ) {
+                            Text("${unlockCost.pointsCost} PTS", fontFamily = RajdhaniFamily, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1)
+                        }
+                        Button(
+                            onClick = { unlockFeedback = onUnlockWithCash(selectedCar.id) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = CombatColors.AmberGold,
+                                contentColor = Color(0xFF070B11)
+                            ),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            shape = RoundedCornerShape(2.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .graphicsLayer {
+                                    val s = if (cashFocused) 1.04f else 1f
+                                    scaleX = s; scaleY = s
+                                }
+                                .then(
+                                    if (cashFocused) Modifier.border(2.dp, Color.White, RoundedCornerShape(2.dp))
+                                    else Modifier
+                                )
+                                .testTag("car_unlock_cash_button")
+                        ) {
+                            Text("${unlockCost.cashCost} CASH", fontFamily = RajdhaniFamily, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1)
+                        }
+                    }
+                    displayedFeedback?.let { msg ->
+                        Text(
+                            text = msg,
+                            color = CombatColors.AmberLight,
+                            fontFamily = RajdhaniFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 11.sp
+                        )
+                    }
+                } else if (needsPurchase) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Filled.ShoppingCart, contentDescription = null, tint = CombatColors.AmberGold, modifier = Modifier.size(12.dp))
+                        Text(
+                            text = "DESBLOQUEIE COM PONTOS OU CASH",
+                            color = CombatColors.AmberGold,
+                            fontFamily = OrbitronFamily,
+                            fontSize = 7.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Button(
+                            onClick = { unlockFeedback = onUnlockWithPoints(selectedCar.id) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFFF1F5F9),
+                                contentColor = Color(0xFF070B11)
+                            ),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            shape = RoundedCornerShape(2.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .graphicsLayer {
+                                    val s = if (ptsFocused) 1.04f else 1f
+                                    scaleX = s; scaleY = s
+                                }
+                                .then(
+                                    if (ptsFocused) Modifier.border(2.dp, CombatColors.AmberGold, RoundedCornerShape(2.dp))
+                                    else Modifier
+                                )
+                                .testTag("car_buy_points_button")
+                        ) {
+                            Text("${unlockCost.pointsCost} PTS", fontFamily = RajdhaniFamily, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1)
+                        }
+                        Button(
+                            onClick = { unlockFeedback = onUnlockWithCash(selectedCar.id) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = CombatColors.AmberGold,
+                                contentColor = Color(0xFF070B11)
+                            ),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            shape = RoundedCornerShape(2.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .graphicsLayer {
+                                    val s = if (cashFocused) 1.04f else 1f
+                                    scaleX = s; scaleY = s
+                                }
+                                .then(
+                                    if (cashFocused) Modifier.border(2.dp, Color.White, RoundedCornerShape(2.dp))
+                                    else Modifier
+                                )
+                                .testTag("car_buy_cash_button")
+                        ) {
+                            Text("${unlockCost.cashCost} CASH", fontFamily = RajdhaniFamily, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1)
+                        }
+                    }
+                    displayedFeedback?.let { msg ->
+                        Text(
+                            text = msg,
+                            color = CombatColors.AmberLight,
+                            fontFamily = RajdhaniFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 11.sp
+                        )
+                    }
+                } else if (palettes.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "COR",
+                            color = Color(0xFF94A3B8),
+                            fontFamily = OrbitronFamily,
+                            fontSize = 7.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp,
+                            modifier = Modifier.padding(end = 3.dp)
+                        )
+                        palettes.take(6).forEach { pal ->
+                            val active = selectedCar.paletteId == pal.id
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .clickable { onSelectPalette(selectedCar.id, pal.id) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(if (active) 14.dp else 10.dp)
+                                        .background(Color(pal.primaryHex), RoundedCornerShape(1.dp))
+                                        .border(
+                                            width = if (active) 1.8.dp else 0.75.dp,
+                                            color = if (active) Color.White else Color.White.copy(alpha = 0.28f),
+                                            shape = RoundedCornerShape(1.dp)
+                                        )
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -764,128 +872,136 @@ fun CarSelectOverlay(
                 Row(
                     modifier = Modifier
                         .defaultMinSize(minHeight = 52.dp)
-                        .width(178.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .width(184.dp)
+                        .height(IntrinsicSize.Min)
                         .background(
                             when {
-                                maskCard && selected -> Color(0xFF141B29)
-                                maskCard -> Color(0xE8070B12)
-                                selected -> CombatColors.CockpitBg.copy(alpha = 0.96f)
-                                else -> CombatColors.DeepSpace.copy(alpha = 0.85f)
-                            }
+                                selected -> Color(0xFFF1F5F9)
+                                maskCard -> Color(0xD905080F)
+                                else -> Color(0xBA070B12)
+                            },
+                            RoundedCornerShape(2.dp)
                         )
                         .border(
-                            width = if (selected) 2.dp else 1.dp,
-                            color = if (selected) CombatColors.AmberGold else Color.White.copy(alpha = if (maskCard) 0.12f else 0.16f),
-                            shape = RoundedCornerShape(12.dp)
+                            width = 1.dp,
+                            color = if (selected) CombatColors.AmberGold else Color.White.copy(alpha = if (maskCard) 0.08f else 0.14f),
+                            shape = RoundedCornerShape(2.dp)
                         )
                         .clickable { onSelectCar(car.id) }
-                        .padding(horizontal = 10.dp, vertical = 8.dp)
                         .testTag("car_card_${car.id}"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (maskCard) {
-                        Box(
-                            modifier = Modifier
-                                .size(22.dp)
-                                .background(Color(0xFF1E293B), CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
+                    Box(
+                        modifier = Modifier
+                            .width(if (selected) 4.dp else 2.dp)
+                            .fillMaxHeight()
+                            .background(
+                                when {
+                                    selected -> CombatColors.AmberGold
+                                    maskCard -> CombatColors.RoseAlert.copy(alpha = 0.55f)
+                                    else -> Color(car.primaryHex)
+                                }
+                            )
+                    )
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (maskCard) {
                             Icon(
                                 imageVector = Icons.Filled.Lock,
                                 contentDescription = "Bloqueado",
-                                tint = CombatColors.RoseAlert,
-                                modifier = Modifier.size(12.dp)
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = car.name,
-                                    color = Color(0xFFE2E8F0),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontSize = 12.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                if (isCareer) {
-                                    Text(
-                                        text = if (car.category == CarCategoryId.BRAZUKA) "BR" else car.category.id,
-                                        color = Color(car.category.accentHex),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontSize = 7.5.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                }
-                            }
-                            Text(
-                                text = "SECRETO · ${cardCost?.pointsCost ?: 0} pts · ${cardCost?.cashCost ?: 0} C",
-                                color = Color(0xFFFACC15).copy(alpha = 0.9f),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontSize = 8.5.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .size(14.dp)
-                                .background(Color(car.primaryHex), CircleShape)
-                                .border(1.dp, Color.White.copy(alpha = 0.6f), CircleShape)
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = car.name,
-                                    color = Color.White,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontSize = 12.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                if (isCareer) {
-                                    Text(
-                                        text = if (car.category == CarCategoryId.BRAZUKA) "BR" else car.category.id,
-                                        color = Color(car.category.accentHex),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontSize = 7.5.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                }
-                            }
-                            Text(
-                                text = if (cardNeedsBuy) "COMPRAR · ${cardCost?.pointsCost ?: 0} pts" else "\"${car.codename.ifBlank { car.tagline }}\"",
-                                color = if (cardNeedsBuy) CombatColors.AmberLight else CombatColors.AmberGold.copy(alpha = 0.9f),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontSize = 9.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        if (cardNeedsBuy) {
-                            Icon(
-                                imageVector = Icons.Filled.ShoppingCart,
-                                contentDescription = "Comprar",
-                                tint = CombatColors.AmberGold,
+                                tint = if (selected) CombatColors.RoseAlert else CombatColors.RoseAlert.copy(alpha = 0.8f),
                                 modifier = Modifier.size(14.dp)
                             )
-                        } else if (!isOpen) {
-                            Icon(
-                                imageVector = Icons.Filled.Lock,
-                                contentDescription = "Bloqueado",
-                                tint = CombatColors.RoseAlert,
-                                modifier = Modifier.size(14.dp)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = car.name.uppercase(),
+                                        color = if (selected) Color(0xFF070B11) else Color(0xFFE2E8F0),
+                                        fontFamily = RajdhaniFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.5.sp,
+                                        letterSpacing = 0.8.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (isCareer) {
+                                        Text(
+                                            text = if (car.category == CarCategoryId.BRAZUKA) "BR" else car.category.id,
+                                            color = if (selected) Color(0xFF475569) else Color(car.category.accentHex),
+                                            fontFamily = OrbitronFamily,
+                                            fontSize = 7.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "${cardCost?.pointsCost ?: 0} PTS · ${cardCost?.cashCost ?: 0} C",
+                                    color = if (selected) Color(0xFF475569) else CombatColors.AmberGold.copy(alpha = 0.88f),
+                                    fontFamily = OrbitronFamily,
+                                    fontSize = 7.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .width(4.dp)
+                                    .height(16.dp)
+                                    .background(Color(car.primaryHex))
                             )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = car.name.uppercase(),
+                                        color = if (selected) Color(0xFF070B11) else Color(0xFFF8FAFC),
+                                        fontFamily = RajdhaniFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.5.sp,
+                                        letterSpacing = 0.8.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (isCareer) {
+                                        Text(
+                                            text = if (car.category == CarCategoryId.BRAZUKA) "BR" else car.category.id,
+                                            color = if (selected) Color(0xFF475569) else Color(car.category.accentHex),
+                                            fontFamily = OrbitronFamily,
+                                            fontSize = 7.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = if (cardNeedsBuy) "COMPRAR · ${cardCost?.pointsCost ?: 0} PTS" else car.codename.ifBlank { car.tagline },
+                                    color = if (selected) Color(0xFF475569) else if (cardNeedsBuy) CombatColors.AmberLight else Color(0xFF94A3B8),
+                                    fontFamily = OrbitronFamily,
+                                    fontSize = 7.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (cardNeedsBuy) {
+                                Icon(
+                                    imageVector = Icons.Filled.ShoppingCart,
+                                    contentDescription = "Comprar",
+                                    tint = if (selected) Color(0xFF070B11) else CombatColors.AmberGold,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -896,17 +1012,33 @@ fun CarSelectOverlay(
 
 @Composable
 private fun StatProgressRow(label: String, value: Int, color: Color) {
-    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(text = label, color = CombatColors.SlateMuted, style = MaterialTheme.typography.labelSmall, fontSize = 8.sp)
-            Text(text = "$value", color = Color.White, style = MaterialTheme.typography.labelSmall, fontSize = 8.5.sp, fontWeight = FontWeight.Bold)
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom
+        ) {
+            Text(
+                text = label,
+                color = Color(0xFF94A3B8),
+                fontFamily = OrbitronFamily,
+                fontSize = 7.5.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 1.sp
+            )
+            Text(
+                text = "$value",
+                color = Color(0xFFF8FAFC),
+                fontFamily = OrbitronFamily,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(4.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(Color.White.copy(alpha = 0.12f))
+                .height(3.dp)
+                .background(Color.White.copy(alpha = 0.14f))
         ) {
             Box(
                 modifier = Modifier
@@ -921,24 +1053,25 @@ private fun StatProgressRow(label: String, value: Int, color: Color) {
 @Composable
 private fun TechSpecChip(label: String, value: String, valueColor: Color, modifier: Modifier = Modifier) {
     Column(
-        modifier = modifier
-            .background(Color(0x8804070D), RoundedCornerShape(5.dp))
-            .padding(horizontal = 4.dp, vertical = 2.5.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        modifier = modifier,
+        horizontalAlignment = Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(1.dp)
     ) {
         Text(
             text = label,
-            color = CombatColors.SlateMuted,
-            style = MaterialTheme.typography.labelSmall,
+            color = Color(0xFF64748B),
+            fontFamily = OrbitronFamily,
             fontSize = 6.5.sp,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 0.8.sp,
             maxLines = 1
         )
         Text(
             text = value,
             color = valueColor,
-            style = MaterialTheme.typography.labelSmall,
-            fontSize = 8.5.sp,
-            fontWeight = FontWeight.ExtraBold,
+            fontFamily = RajdhaniFamily,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

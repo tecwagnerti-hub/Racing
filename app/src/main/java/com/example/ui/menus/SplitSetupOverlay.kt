@@ -121,29 +121,19 @@ fun SplitSetupOverlay(
                 .widthIn(max = 1120.dp)
                 .align(Alignment.Center)
                 .background(
-                    Brush.linearGradient(
+                    Brush.horizontalGradient(
                         listOf(
-                            Color(0xF00B111E),
-                            Color(0xF4080C15)
+                            Color(0xE8070B12),
+                            Color(0xC20A1019)
                         )
                     ),
-                    RoundedCornerShape(20.dp)
+                    RoundedCornerShape(2.dp)
                 )
-                .border(
-                    width = 1.2.dp,
-                    brush = Brush.linearGradient(
-                        listOf(
-                            CombatColors.IndigoSplit.copy(alpha = 0.6f),
-                            Color.White.copy(alpha = 0.14f),
-                            CombatColors.CyanNeon.copy(alpha = 0.45f)
-                        )
-                    ),
-                    shape = RoundedCornerShape(20.dp)
-                )
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(2.dp))
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // ===== TOP HEADER BAR =====
+            // ===== TOP GRID 2 HEADER BAR =====
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -161,61 +151,60 @@ fun SplitSetupOverlay(
                             .size(48.dp)
                             .onFocusChanged { backFocused = it.isFocused }
                             .background(
-                                if (backFocused) CombatColors.IndigoSplit else Color(0xFF131B29),
-                                RoundedCornerShape(12.dp)
+                                if (backFocused) Color(0xB81E293B) else Color(0x66090E17),
+                                RoundedCornerShape(2.dp)
                             )
                             .border(
-                                width = if (backFocused) 2.5.dp else 1.dp,
-                                color = if (backFocused) Color.White else CombatColors.IndigoSplit.copy(alpha = 0.45f),
-                                shape = RoundedCornerShape(12.dp)
+                                width = 1.dp,
+                                color = if (backFocused) Color.White else Color.White.copy(alpha = 0.16f),
+                                shape = RoundedCornerShape(2.dp)
                             )
                             .testTag("split_setup_back")
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Voltar ao Hub",
-                            tint = if (backFocused) Color.White else CombatColors.CyanNeon
+                            tint = Color.White
                         )
                     }
+
+                    Box(
+                        modifier = Modifier
+                            .width(3.dp)
+                            .height(34.dp)
+                            .background(CombatColors.AmberGold)
+                    )
 
                     Column(modifier = Modifier.weight(1f)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .background(CombatColors.IndigoSplit.copy(alpha = 0.28f), RoundedCornerShape(4.dp))
-                                    .border(1.dp, CombatColors.IndigoSplit.copy(alpha = 0.65f), RoundedCornerShape(4.dp))
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                            ) {
-                                Text(
-                                    text = "ETAPA 1/2",
-                                    color = Color(0xFFC7D2FE),
-                                    fontFamily = OrbitronFamily,
-                                    fontSize = 8.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.8.sp
-                                )
-                            }
+                            Text(
+                                text = "ETAPA 1/2",
+                                color = CombatColors.AmberGold,
+                                fontFamily = OrbitronFamily,
+                                fontSize = 7.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.2.sp
+                            )
                             Text(
                                 text = "${config.playerCount}P · CLASSE ${if (config.category == CarCategoryId.BRAZUKA) "BR" else config.category.id} · ${if (selectedTrack.isPointToPoint) "P2P" else "${config.laps.coerceIn(3, 9)} VOLTAS"}",
-                                color = CombatColors.SlateMuted,
+                                color = Color(0xFF94A3B8),
                                 fontFamily = OrbitronFamily,
-                                fontSize = 8.5.sp,
-                                letterSpacing = 0.6.sp,
+                                fontSize = 7.5.sp,
+                                letterSpacing = 0.8.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
                         Text(
                             text = "TELA DIVIDIDA",
-                            color = Color.White,
+                            color = Color(0xFFF8FAFC),
                             fontFamily = RajdhaniFamily,
                             fontWeight = FontWeight.Bold,
-                            fontStyle = FontStyle.Italic,
-                            fontSize = 22.sp,
-                            letterSpacing = 1.2.sp,
+                            fontSize = 24.sp,
+                            letterSpacing = 2.6.sp,
                             maxLines = 1
                         )
                     }
@@ -224,36 +213,48 @@ fun SplitSetupOverlay(
                 Spacer(Modifier.width(8.dp))
 
                 var nextFocused by remember { mutableStateOf(false) }
-                Button(
-                    onClick = onNext,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (nextFocused) Color(0xFF7DD3FC) else CombatColors.CyanNeon,
-                        contentColor = CombatColors.DeepSpace
-                    ),
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                Row(
                     modifier = Modifier
                         .height(48.dp)
                         .focusRequester(initialFocus)
                         .onFocusChanged { nextFocused = it.isFocused }
-                        .then(
-                            if (nextFocused) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(12.dp))
-                            else Modifier
+                        .background(
+                            if (nextFocused) Color.White else Color(0xFFF1F5F9),
+                            RoundedCornerShape(2.dp)
                         )
-                        .testTag("split_setup_next_button")
+                        .clickable(onClick = onNext)
+                        .testTag("split_setup_next_button"),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "ESCOLHER CARROS",
-                        fontFamily = RajdhaniFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontStyle = FontStyle.Italic,
-                        fontSize = 15.sp,
-                        letterSpacing = 0.8.sp
+                    Box(
+                        modifier = Modifier
+                            .width(4.dp)
+                            .fillMaxHeight()
+                            .background(CombatColors.AmberGold)
                     )
-                    Spacer(Modifier.width(6.dp))
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "ESCOLHER CARROS",
+                            color = Color(0xFF070B11),
+                            fontFamily = RajdhaniFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            letterSpacing = 1.8.sp
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            tint = Color(0xFF070B11),
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
                 }
             }
+            HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
 
             // ===== MAIN BODY (ADAPTIVE 2-COLUMN / STACKED) =====
             BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -337,8 +338,8 @@ fun SplitSetupOverlay(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0x9905080F), RoundedCornerShape(8.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(8.dp))
+                    .background(Color(0x8805080F), RoundedCornerShape(2.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(2.dp))
                     .padding(horizontal = 10.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -367,9 +368,9 @@ private fun SplitCardContainer(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xCC0D1320), RoundedCornerShape(14.dp))
-            .border(1.dp, accent.copy(alpha = 0.34f), RoundedCornerShape(14.dp))
-            .padding(10.dp),
+            .background(Color(0x66090E17), RoundedCornerShape(2.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(2.dp))
+            .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(
@@ -379,39 +380,36 @@ private fun SplitCardContainer(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(20.dp)
-                        .background(accent.copy(alpha = 0.18f), RoundedCornerShape(5.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(13.dp))
-                }
+                        .width(3.dp)
+                        .height(14.dp)
+                        .background(accent)
+                )
+                Icon(icon, contentDescription = null, tint = Color(0xFFCBD5E1), modifier = Modifier.size(14.dp))
                 Text(
                     text = title,
-                    color = accent,
+                    color = Color(0xFFF8FAFC),
                     fontFamily = OrbitronFamily,
-                    fontSize = 9.sp,
+                    fontSize = 8.5.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.9.sp
+                    letterSpacing = 1.2.sp
                 )
             }
             if (badge != null) {
                 Text(
                     text = badge,
-                    color = Color.White.copy(alpha = 0.88f),
+                    color = accent,
                     fontFamily = OrbitronFamily,
-                    fontSize = 8.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.5.sp,
-                    modifier = Modifier
-                        .background(accent.copy(alpha = 0.18f), RoundedCornerShape(5.dp))
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                    fontSize = 7.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp
                 )
             }
         }
+        HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
         content()
     }
 }
@@ -440,7 +438,7 @@ private fun PlayersLayoutCard(
                         .weight(1f)
                         .defaultMinSize(minHeight = 68.dp)
                         .onFocusChanged { pFocused = it.isFocused }
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(2.dp))
                         .background(
                             when {
                                 pFocused -> CombatColors.IndigoSplit.copy(alpha = 0.45f)
@@ -455,7 +453,7 @@ private fun PlayersLayoutCard(
                                 act -> CombatColors.IndigoSplit
                                 else -> Color.White.copy(alpha = 0.10f)
                             },
-                            shape = RoundedCornerShape(10.dp)
+                            shape = RoundedCornerShape(2.dp)
                         )
                         .clickable {
                             onChangeConfig(
@@ -496,12 +494,12 @@ private fun PlayersLayoutCard(
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 48.dp)
                     .onFocusChanged { tblFocused = it.isFocused }
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(2.dp))
                     .background(if (active) CombatColors.AmberGold.copy(alpha = 0.20f) else Color(0xFF131B2A))
                     .border(
                         width = if (tblFocused) 2.5.dp else 1.dp,
                         color = if (tblFocused) Color.White else if (active) CombatColors.AmberGold else Color.White.copy(alpha = 0.10f),
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(2.dp)
                     )
                     .clickable {
                         onChangeConfig(config.copy(mobileTabletopNoGamepad = !config.mobileTabletopNoGamepad))
@@ -543,7 +541,7 @@ private fun PlayersLayoutCard(
                     modifier = Modifier
                         .background(
                             if (active) CombatColors.AmberGold else Color.White.copy(alpha = 0.10f),
-                            RoundedCornerShape(6.dp)
+                            RoundedCornerShape(2.dp)
                         )
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
@@ -635,7 +633,7 @@ private fun ClassAndModeCard(
                         .weight(1f)
                         .defaultMinSize(minHeight = 48.dp)
                         .onFocusChanged { catFocused = it.isFocused }
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(2.dp))
                         .background(if (act) accent else Color(0xFF131B2A))
                         .border(
                             width = if (catFocused) 2.5.dp else 1.dp,
@@ -644,7 +642,7 @@ private fun ClassAndModeCard(
                                 act -> Color.White.copy(alpha = 0.55f)
                                 else -> accent.copy(alpha = 0.30f)
                             },
-                            shape = RoundedCornerShape(8.dp)
+                            shape = RoundedCornerShape(2.dp)
                         )
                         .clickable {
                             val updatedPlayers = config.players.mapIndexed { idx, p ->
@@ -711,12 +709,12 @@ private fun ClassAndModeCard(
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 48.dp)
                                 .onFocusChanged { smFocused = it.isFocused }
-                                .clip(RoundedCornerShape(9.dp))
+                                .clip(RoundedCornerShape(2.dp))
                                 .background(if (act) smAccent.copy(alpha = 0.20f) else Color(0xFF131B2A))
                                 .border(
                                     width = if (smFocused) 2.5.dp else 1.dp,
                                     color = if (smFocused) Color.White else if (act) smAccent else Color.White.copy(alpha = 0.10f),
-                                    shape = RoundedCornerShape(9.dp)
+                                    shape = RoundedCornerShape(2.dp)
                                 )
                                 .clickable {
                                     onChangeConfig(
@@ -783,12 +781,12 @@ private fun ClassAndModeCard(
                             .weight(1f)
                             .defaultMinSize(minHeight = 48.dp)
                             .onFocusChanged { tfFocused = it.isFocused }
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(2.dp))
                             .background(if (act) CombatColors.AmberGold else Color(0xFF131B2A))
                             .border(
                                 width = if (tfFocused) 2.5.dp else 1.dp,
                                 color = if (tfFocused) Color.White else if (act) Color.White.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.10f),
-                                shape = RoundedCornerShape(8.dp)
+                                shape = RoundedCornerShape(2.dp)
                             )
                             .clickable { onChangeConfig(config.copy(timeLimitSec = sec)) },
                         contentAlignment = Alignment.Center
@@ -846,8 +844,8 @@ private fun TrackAndGridCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .background(trackAccent.copy(alpha = 0.20f), RoundedCornerShape(4.dp))
-                            .border(1.dp, trackAccent.copy(alpha = 0.55f), RoundedCornerShape(4.dp))
+                            .background(trackAccent.copy(alpha = 0.20f), RoundedCornerShape(2.dp))
+                            .border(1.dp, trackAccent.copy(alpha = 0.55f), RoundedCornerShape(2.dp))
                             .padding(horizontal = 5.dp, vertical = 1.dp)
                     ) {
                         Text(
@@ -891,11 +889,11 @@ private fun TrackAndGridCard(
                         modifier = Modifier
                             .size(48.dp)
                             .onFocusChanged { prevFocused = it.isFocused }
-                            .background(Color(0xFF131B2A), RoundedCornerShape(9.dp))
+                            .background(Color(0xFF131B2A), RoundedCornerShape(2.dp))
                             .border(
                                 width = if (prevFocused) 2.5.dp else 1.dp,
                                 color = if (prevFocused) Color.White else Color.White.copy(alpha = 0.14f),
-                                shape = RoundedCornerShape(9.dp)
+                                shape = RoundedCornerShape(2.dp)
                             )
                     ) {
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Pista anterior", tint = CombatColors.CyanNeon)
@@ -909,11 +907,11 @@ private fun TrackAndGridCard(
                         modifier = Modifier
                             .size(48.dp)
                             .onFocusChanged { nextFocused = it.isFocused }
-                            .background(Color(0xFF131B2A), RoundedCornerShape(9.dp))
+                            .background(Color(0xFF131B2A), RoundedCornerShape(2.dp))
                             .border(
                                 width = if (nextFocused) 2.5.dp else 1.dp,
                                 color = if (nextFocused) Color.White else Color.White.copy(alpha = 0.14f),
-                                shape = RoundedCornerShape(9.dp)
+                                shape = RoundedCornerShape(2.dp)
                             )
                     ) {
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Próxima pista", tint = CombatColors.CyanNeon)
@@ -928,11 +926,11 @@ private fun TrackAndGridCard(
                         modifier = Modifier
                             .size(48.dp)
                             .onFocusChanged { rndFocused = it.isFocused }
-                            .background(Color(0xFF131B2A), RoundedCornerShape(9.dp))
+                            .background(Color(0xFF131B2A), RoundedCornerShape(2.dp))
                             .border(
                                 width = if (rndFocused) 2.5.dp else 1.dp,
                                 color = if (rndFocused) Color.White else CombatColors.AmberGold.copy(alpha = 0.35f),
-                                shape = RoundedCornerShape(9.dp)
+                                shape = RoundedCornerShape(2.dp)
                             )
                     ) {
                         Icon(Icons.Filled.Shuffle, contentDescription = "Pista aleatória", tint = CombatColors.AmberLight, modifier = Modifier.size(18.dp))
@@ -956,12 +954,12 @@ private fun TrackAndGridCard(
                     modifier = Modifier
                         .defaultMinSize(minHeight = 48.dp)
                         .onFocusChanged { tFocused = it.isFocused }
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(2.dp))
                         .background(if (act) dot.copy(alpha = 0.24f) else Color(0xFF131B2A))
                         .border(
                             width = if (tFocused) 2.5.dp else 1.dp,
                             color = if (tFocused) Color.White else if (act) dot else Color.White.copy(alpha = 0.10f),
-                            shape = RoundedCornerShape(8.dp)
+                            shape = RoundedCornerShape(2.dp)
                         )
                         .clickable {
                             onChangeConfig(
@@ -1001,8 +999,8 @@ private fun TrackAndGridCard(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .background(Color(0xFF111827), RoundedCornerShape(10.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
+                    .background(Color(0xFF111827), RoundedCornerShape(2.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(2.dp))
                     .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -1014,7 +1012,7 @@ private fun TrackAndGridCard(
                         .size(48.dp)
                         .onFocusChanged { minusFocused = it.isFocused }
                         .then(
-                            if (minusFocused) Modifier.border(2.dp, Color.White, RoundedCornerShape(8.dp))
+                            if (minusFocused) Modifier.border(2.dp, Color.White, RoundedCornerShape(2.dp))
                             else Modifier
                         )
                 ) {
@@ -1061,7 +1059,7 @@ private fun TrackAndGridCard(
                                 } else false
                             }
                             .then(
-                                if (sliderFocused) Modifier.border(2.dp, CombatColors.CyanNeon, RoundedCornerShape(6.dp))
+                                if (sliderFocused) Modifier.border(2.dp, CombatColors.CyanNeon, RoundedCornerShape(2.dp))
                                 else Modifier
                             )
                     )
@@ -1073,7 +1071,7 @@ private fun TrackAndGridCard(
                         .size(48.dp)
                         .onFocusChanged { plusFocused = it.isFocused }
                         .then(
-                            if (plusFocused) Modifier.border(2.dp, Color.White, RoundedCornerShape(8.dp))
+                            if (plusFocused) Modifier.border(2.dp, Color.White, RoundedCornerShape(2.dp))
                             else Modifier
                         )
                 ) {
@@ -1086,12 +1084,12 @@ private fun TrackAndGridCard(
                 modifier = Modifier
                     .defaultMinSize(minWidth = 76.dp, minHeight = 48.dp)
                     .onFocusChanged { lapFocused = it.isFocused }
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(2.dp))
                     .background(if (selectedTrack.isPointToPoint) Color(0xFF131B2A) else CombatColors.AmberGold.copy(alpha = 0.16f))
                     .border(
                         width = if (lapFocused) 2.5.dp else 1.dp,
                         color = if (lapFocused) Color.White else CombatColors.AmberGold.copy(alpha = if (selectedTrack.isPointToPoint) 0.25f else 0.6f),
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(2.dp)
                     )
                     .clickable(enabled = !selectedTrack.isPointToPoint) {
                         val cur = config.laps.coerceIn(3, 9)
@@ -1144,12 +1142,12 @@ private fun PowerUpsCard(
                     .weight(1f)
                     .defaultMinSize(minHeight = 48.dp)
                     .onFocusChanged { puFocused = it.isFocused }
-                    .clip(RoundedCornerShape(9.dp))
+                    .clip(RoundedCornerShape(2.dp))
                     .background(if (puOn) CombatColors.EmeraldGo.copy(alpha = 0.22f) else CombatColors.RoseAlert.copy(alpha = 0.20f))
                     .border(
                         width = if (puFocused) 2.5.dp else 1.dp,
                         color = if (puFocused) Color.White else if (puOn) CombatColors.EmeraldGo else CombatColors.RoseAlert,
-                        shape = RoundedCornerShape(9.dp)
+                        shape = RoundedCornerShape(2.dp)
                     )
                     .clickable { onChangeConfig(config.copy(powerUpsEnabled = !config.powerUpsEnabled)) }
                     .padding(horizontal = 8.dp),
@@ -1178,12 +1176,12 @@ private fun PowerUpsCard(
                     .weight(1f)
                     .defaultMinSize(minHeight = 48.dp)
                     .onFocusChanged { spFocused = it.isFocused }
-                    .clip(RoundedCornerShape(9.dp))
+                    .clip(RoundedCornerShape(2.dp))
                     .background(Color(0xFF131B2A))
                     .border(
                         width = if (spFocused) 2.5.dp else 1.dp,
                         color = if (spFocused) Color.White else CombatColors.CyanNeon.copy(alpha = 0.35f),
-                        shape = RoundedCornerShape(9.dp)
+                        shape = RoundedCornerShape(2.dp)
                     )
                     .clickable(enabled = puOn) {
                         onChangeConfig(config.copy(powerUpRespawnRandom = !config.powerUpRespawnRandom))
@@ -1230,12 +1228,12 @@ private fun PowerUpsCard(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .onFocusChanged { allFocused = it.isFocused }
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(2.dp))
                         .background(Color(0xFF1A2233))
                         .border(
                             width = if (allFocused) 2.dp else 1.dp,
                             color = if (allFocused) Color.White else CombatColors.PurpleCareer.copy(alpha = 0.45f),
-                            shape = RoundedCornerShape(6.dp)
+                            shape = RoundedCornerShape(2.dp)
                         )
                         .clickable {
                             onChangeConfig(config.copy(allowedPowerUps = PowerUpType.ALL_STANDARD))
@@ -1268,7 +1266,7 @@ private fun PowerUpsCard(
                         modifier = Modifier
                             .size(48.dp)
                             .onFocusChanged { gFocused = it.isFocused }
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(2.dp))
                             .background(
                                 if (allowed) pupColor.copy(alpha = 0.16f)
                                 else Color(0xFF0E131D)
@@ -1280,7 +1278,7 @@ private fun PowerUpsCard(
                                     allowed -> pupColor.copy(alpha = 0.85f)
                                     else -> Color.White.copy(alpha = 0.10f)
                                 },
-                                shape = RoundedCornerShape(10.dp)
+                                shape = RoundedCornerShape(2.dp)
                             )
                             .clickable {
                                 val nextAllowed = if (allowed) {
@@ -1344,12 +1342,12 @@ private fun RaceExtrasCard(
                         .weight(1f)
                         .defaultMinSize(minHeight = 48.dp)
                         .onFocusChanged { dFocused = it.isFocused }
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(2.dp))
                         .background(if (act) dColor.copy(alpha = 0.22f) else Color(0xFF131B2A))
                         .border(
                             width = if (dFocused) 2.5.dp else 1.dp,
                             color = if (dFocused) Color.White else if (act) dColor else Color.White.copy(alpha = 0.10f),
-                            shape = RoundedCornerShape(8.dp)
+                            shape = RoundedCornerShape(2.dp)
                         )
                         .clickable { onChangeConfig(config.copy(difficulty = diff)) },
                     contentAlignment = Alignment.Center
@@ -1380,12 +1378,12 @@ private fun RaceExtrasCard(
                 modifier = Modifier
                     .defaultMinSize(minHeight = 48.dp)
                     .onFocusChanged { wFocused = it.isFocused }
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(2.dp))
                     .background(CombatColors.CyanNeon.copy(alpha = 0.15f))
                     .border(
                         width = if (wFocused) 2.5.dp else 1.dp,
                         color = if (wFocused) Color.White else CombatColors.CyanNeon.copy(alpha = 0.45f),
-                        shape = RoundedCornerShape(8.dp)
+                        shape = RoundedCornerShape(2.dp)
                     )
                     .clickable {
                         val cur = weatherOptions.indexOf(config.weather).coerceAtLeast(0)
@@ -1443,12 +1441,12 @@ private fun ExtraToggleChip(
         modifier = Modifier
             .defaultMinSize(minHeight = 48.dp)
             .onFocusChanged { focused = it.isFocused }
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(2.dp))
             .background(if (active) accent.copy(alpha = 0.22f) else Color(0xFF131B2A))
             .border(
                 width = if (focused) 2.5.dp else 1.dp,
                 color = if (focused) Color.White else if (active) accent else Color.White.copy(alpha = 0.10f),
-                shape = RoundedCornerShape(8.dp)
+                shape = RoundedCornerShape(2.dp)
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 9.dp),

@@ -78,99 +78,70 @@ fun bladeShape(slantFraction: Float = 0.16f): GenericShape = GenericShape { size
 }
 
 /**
- * Right-angled automotive HUD chamfer shape (sleek cut on bottom-right and top-left).
+ * Clean GRID 2 motorsport panel shapes (razor-sharp subtle micro-chamfer).
  */
-val AaaCardShape = chamferShape(cutDp = 18f, topLeftBottomRightOnly = true)
-val AaaCompactShape = chamferShape(cutDp = 11f, topLeftBottomRightOnly = true)
-val AaaFullChamferShape = chamferShape(cutDp = 12f, topLeftBottomRightOnly = false)
-val AaaBladeShape = bladeShape(slantFraction = 0.18f)
+val AaaCardShape = chamferShape(cutDp = 3f, topLeftBottomRightOnly = false)
+val AaaCompactShape = chamferShape(cutDp = 2f, topLeftBottomRightOnly = false)
+val AaaFullChamferShape = chamferShape(cutDp = 4f, topLeftBottomRightOnly = false)
+val AaaBladeShape = bladeShape(slantFraction = 0.08f)
 
 /**
- * Renders subtle diagonal carbon-fiber weave lines, metallic top sheen, and precision corner ticks
- * over a deep smoked-glass surface so UI elements look crafted like a AAA motorsport cockpit.
+ * Flat matte slate translucent panel in GRID 2 motorsport style:
+ * clean hairline borders, subtle vertical accent edge, zero noisy neon glow.
  */
 fun Modifier.aaaCarbonGlassPanel(
-    accent: Color = CombatColors.CyanNeon,
+    accent: Color = CombatColors.AmberGold,
     shape: GenericShape = AaaCardShape,
-    baseAlpha: Float = 0.88f,
-    borderWidth: Dp = 1.4.dp,
-    carbonAlpha: Float = 0.045f,
-    showCornerTicks: Boolean = true,
+    baseAlpha: Float = 0.86f,
+    borderWidth: Dp = 1.dp,
+    carbonAlpha: Float = 0.014f,
+    showCornerTicks: Boolean = false,
     showTopAccentBar: Boolean = false
 ): Modifier = this
     .clip(shape)
     .background(
-        Brush.verticalGradient(
+        Brush.horizontalGradient(
             colors = listOf(
-                Color(0xFF172133).copy(alpha = baseAlpha),
-                Color(0xFF0A0F1A).copy(alpha = (baseAlpha + 0.06f).coerceAtMost(0.97f)),
-                Color(0xFF05080F).copy(alpha = (baseAlpha + 0.08f).coerceAtMost(0.98f))
+                Color(0xFF0A0F18).copy(alpha = (baseAlpha + 0.06f).coerceAtMost(0.95f)),
+                Color(0xFF070B12).copy(alpha = baseAlpha)
             )
         )
     )
     .drawWithContent {
-        // Subtle diagonal carbon-fiber micro-hatch
-        val step = 14f
-        val lineColor = Color.White.copy(alpha = carbonAlpha)
-        var x = -size.height
-        while (x < size.width + size.height) {
-            drawLine(
-                color = lineColor,
-                start = Offset(x, size.height),
-                end = Offset(x + size.height, 0f),
-                strokeWidth = 1.1f
-            )
-            x += step
+        if (carbonAlpha > 0.005f) {
+            val step = 18f
+            val lineColor = Color.White.copy(alpha = carbonAlpha.coerceAtMost(0.02f))
+            var x = -size.height
+            while (x < size.width + size.height) {
+                drawLine(
+                    color = lineColor,
+                    start = Offset(x, size.height),
+                    end = Offset(x + size.height, 0f),
+                    strokeWidth = 0.8f
+                )
+                x += step
+            }
         }
-        // Subtle glass specular top sweep
-        drawRect(
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = 0.085f),
-                    Color.White.copy(alpha = 0.02f),
-                    Color.Transparent
-                ),
-                startY = 0f,
-                endY = size.height * 0.42f
-            )
-        )
         drawContent()
-        // Optional sharp top accent blade
         if (showTopAccentBar) {
             drawRect(
-                brush = Brush.horizontalGradient(
-                    colors = listOf(
-                        accent.copy(alpha = 0.95f),
-                        accent.copy(alpha = 0.55f),
-                        Color.Transparent
-                    )
-                ),
+                color = accent.copy(alpha = 0.90f),
                 topLeft = Offset.Zero,
-                size = Size(size.width * 0.72f, 3.2f)
+                size = Size(size.width, 2.5f)
             )
         }
-        // Precision machined corner ticks
         if (showCornerTicks) {
-            val tickLen = minOf(size.width, size.height) * 0.16f
-            val tickColor = accent.copy(alpha = 0.85f)
-            val sw = 2.4f
-            // Top-right bracket
-            drawLine(tickColor, Offset(size.width - tickLen, 1.5f), Offset(size.width - 1.5f, 1.5f), strokeWidth = sw)
-            drawLine(tickColor, Offset(size.width - 1.5f, 1.5f), Offset(size.width - 1.5f, tickLen), strokeWidth = sw)
-            // Bottom-left bracket
-            drawLine(tickColor, Offset(1.5f, size.height - tickLen), Offset(1.5f, size.height - 1.5f), strokeWidth = sw)
-            drawLine(tickColor, Offset(1.5f, size.height - 1.5f), Offset(tickLen, size.height - 1.5f), strokeWidth = sw)
+            // Subtle crisp left accent rail instead of bulky sci-fi corner brackets
+            drawRect(
+                color = accent.copy(alpha = 0.85f),
+                topLeft = Offset.Zero,
+                size = Size(3f, size.height)
+            )
         }
     }
     .border(
-        width = borderWidth,
-        brush = Brush.linearGradient(
-            colors = listOf(
-                accent.copy(alpha = 0.78f),
-                Color.White.copy(alpha = 0.22f),
-                accent.copy(alpha = 0.28f)
-            )
-        ),
+        width = borderWidth.coerceAtMost(1.dp),
+        color = Color.White.copy(alpha = 0.14f),
         shape = shape
     )
 
@@ -198,14 +169,14 @@ fun Modifier.aaaGlowHalo(
 }
 
 /**
- * High-impact primary CTA button in AAA chamfered motorsport style with spring press feedback.
+ * Crisp flat primary CTA button in GRID 2 motorsport style (zero neon halo or plastic sheen).
  */
 @Composable
 fun AaaPrimaryButton(
     text: String,
     icon: ImageVector? = null,
     accent: Color = CombatColors.AmberGold,
-    contentColor: Color = Color(0xFF06090F),
+    contentColor: Color = Color(0xFF070B11),
     enabled: Boolean = true,
     tag: String? = null,
     onClick: () -> Unit,
@@ -214,55 +185,22 @@ fun AaaPrimaryButton(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.955f else 1f,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = 900f),
+        targetValue = if (pressed) 0.97f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 900f),
         label = "aaa_btn_scale"
     )
-    val shape = remember { chamferShape(cutDp = 16f, topLeftBottomRightOnly = true) }
+    val shape = remember { chamferShape(cutDp = 2f, topLeftBottomRightOnly = false) }
 
     Box(
         modifier = modifier
-            .defaultMinSize(minHeight = 50.dp)
+            .defaultMinSize(minHeight = 48.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .aaaGlowHalo(accent, alpha = if (enabled) (if (pressed) 0.42f else 0.22f) else 0f)
             .clip(shape)
             .background(
-                if (enabled) {
-                    Brush.horizontalGradient(
-                        colors = listOf(
-                            accent,
-                            Color(
-                                red = (accent.red * 1.14f).coerceAtMost(1f),
-                                green = (accent.green * 1.12f).coerceAtMost(1f),
-                                blue = (accent.blue * 1.08f).coerceAtMost(1f)
-                            ),
-                            accent
-                        )
-                    )
-                } else {
-                    Brush.horizontalGradient(listOf(Color(0xFF283142), Color(0xFF1F2735)))
-                }
-            )
-            .drawWithContent {
-                drawContent()
-                // Crisp metallic top sheen line
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(Color.White.copy(alpha = if (enabled) 0.36f else 0.08f), Color.Transparent),
-                        startY = 0f,
-                        endY = size.height * 0.45f
-                    )
-                )
-            }
-            .border(
-                width = 1.4.dp,
-                brush = Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = if (enabled) 0.78f else 0.16f), Color.Black.copy(alpha = 0.35f))
-                ),
-                shape = shape
+                if (enabled) accent else Color(0xFF1F2735)
             )
             .clickable(
                 interactionSource = interactionSource,

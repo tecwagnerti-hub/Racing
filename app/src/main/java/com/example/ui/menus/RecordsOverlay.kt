@@ -19,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -57,18 +58,32 @@ fun RecordsOverlay(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(CombatColors.DeepSpace.copy(alpha = 0.88f))
+            .background(
+                Brush.horizontalGradient(
+                    listOf(
+                        Color(0xEB05080F),
+                        Color(0xC8060A12),
+                        Color(0x7005080F),
+                        Color(0x4505080F)
+                    )
+                )
+            )
             .safeDrawingPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .padding(horizontal = 18.dp, vertical = 12.dp)
             .testTag("records_overlay")
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 1020.dp)
+                .widthIn(max = 1040.dp)
                 .align(Alignment.Center)
-                .background(CombatColors.DeepSpace.copy(alpha = 0.96f), RoundedCornerShape(20.dp))
-                .border(1.5.dp, CombatColors.CyanNeon.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color(0xE0070B12), Color(0xB80A1019))
+                    ),
+                    RoundedCornerShape(2.dp)
+                )
+                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(2.dp))
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -86,22 +101,34 @@ fun RecordsOverlay(
                         onClick = onBack,
                         modifier = Modifier
                             .size(48.dp)
-                            .background(CombatColors.PanelCard, RoundedCornerShape(12.dp))
-                            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(12.dp))
+                            .background(Color(0x66090E17), RoundedCornerShape(2.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(2.dp))
                             .testTag("records_back_button")
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Voltar ao Hub",
-                            tint = CombatColors.CyanNeon
+                            tint = Color.White
                         )
                     }
+                    Box(
+                        modifier = Modifier
+                            .width(3.dp)
+                            .height(34.dp)
+                            .background(CombatColors.AmberGold)
+                    )
                     Column {
-                        Text("HISTÓRICO DO PILOTO", color = CombatColors.EmeraldGo, style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            text = "HISTÓRICO DO PILOTO",
+                            color = CombatColors.AmberGold,
+                            style = MaterialTheme.typography.labelSmall,
+                            letterSpacing = 1.4.sp
+                        )
                         Text(
                             text = if (selectedTab == 0) "RECORDES & TROFÉUS" else "CONQUISTAS ($unlockedAchCount/${achievementProgress.size})",
-                            color = Color.White,
-                            style = MaterialTheme.typography.headlineMedium
+                            color = Color(0xFFF8FAFC),
+                            style = MaterialTheme.typography.headlineMedium,
+                            letterSpacing = 1.6.sp
                         )
                     }
                 }
@@ -113,15 +140,17 @@ fun RecordsOverlay(
                 }
             }
 
+            HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+
             // Tab switcher
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 RecordsTabButton(
                     label = "RECORDES & TROFÉUS",
                     selected = selectedTab == 0,
-                    accent = CombatColors.CyanNeon,
+                    accent = CombatColors.AmberGold,
                     tag = "records_tab_overview",
                     onClick = { selectedTab = 0 },
                     modifier = Modifier.weight(1f)
@@ -158,8 +187,8 @@ fun RecordsOverlay(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .background(CombatColors.PanelDark, RoundedCornerShape(10.dp))
-                                        .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(10.dp))
+                                        .background(CombatColors.PanelDark, RoundedCornerShape(2.dp))
+                                        .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(2.dp))
                                         .padding(horizontal = 12.dp, vertical = 8.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
@@ -205,8 +234,8 @@ fun RecordsOverlay(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .background(CombatColors.PanelDark, RoundedCornerShape(12.dp))
-                                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
+                                        .background(CombatColors.PanelDark, RoundedCornerShape(2.dp))
+                                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(2.dp))
                                         .padding(18.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center
@@ -226,8 +255,8 @@ fun RecordsOverlay(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .background(CombatColors.PanelDark, RoundedCornerShape(10.dp))
-                                                .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                                                .background(CombatColors.PanelDark, RoundedCornerShape(2.dp))
+                                                .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.35f), RoundedCornerShape(2.dp))
                                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically
@@ -242,7 +271,7 @@ fun RecordsOverlay(
                                                                 2 -> Color(0xFFCBD5E1)
                                                                 else -> Color(0xFFD97706)
                                                             },
-                                                            RoundedCornerShape(8.dp)
+                                                            RoundedCornerShape(2.dp)
                                                         ),
                                                     contentAlignment = Alignment.Center
                                                 ) {
@@ -299,7 +328,7 @@ fun RecordsOverlay(
                         containerColor = CombatColors.AmberGold,
                         contentColor = CombatColors.DeepSpace
                     ),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(2.dp),
                     modifier = Modifier
                         .height(48.dp)
                         .testTag("records_quick_start")
@@ -325,12 +354,12 @@ private fun RecordsTabButton(
     Box(
         modifier = modifier
             .height(48.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(2.dp))
             .background(if (selected) accent.copy(alpha = 0.2f) else CombatColors.PanelDark)
             .border(
                 width = if (selected) 1.5.dp else 1.dp,
                 color = if (selected) accent else Color.White.copy(alpha = 0.14f),
-                shape = RoundedCornerShape(10.dp)
+                shape = RoundedCornerShape(2.dp)
             )
             .clickable(onClick = onClick)
             .testTag(tag),
@@ -367,9 +396,9 @@ private fun AchievementRowCard(item: AchievementProgress) {
             .fillMaxWidth()
             .background(
                 if (item.unlocked) CombatColors.EmeraldGo.copy(alpha = 0.08f) else CombatColors.PanelDark,
-                RoundedCornerShape(12.dp)
+                RoundedCornerShape(2.dp)
             )
-            .border(1.dp, accent.copy(alpha = if (item.unlocked) 0.55f else 0.22f), RoundedCornerShape(12.dp))
+            .border(1.dp, accent.copy(alpha = if (item.unlocked) 0.55f else 0.22f), RoundedCornerShape(2.dp))
             .padding(horizontal = 12.dp, vertical = 9.dp)
             .testTag("achievement_card_${spec.id}"),
         verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -407,8 +436,8 @@ private fun AchievementRowCard(item: AchievementProgress) {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                                 modifier = Modifier
-                                    .background(Color(rewardCar.category.accentHex).copy(alpha = 0.18f), RoundedCornerShape(5.dp))
-                                    .border(1.dp, Color(rewardCar.category.accentHex).copy(alpha = 0.55f), RoundedCornerShape(5.dp))
+                                    .background(Color(rewardCar.category.accentHex).copy(alpha = 0.18f), RoundedCornerShape(2.dp))
+                                    .border(1.dp, Color(rewardCar.category.accentHex).copy(alpha = 0.55f), RoundedCornerShape(2.dp))
                                     .padding(horizontal = 5.dp, vertical = 1.dp)
                             ) {
                                 Icon(
@@ -457,7 +486,7 @@ private fun AchievementRowCard(item: AchievementProgress) {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(6.dp)
-                .clip(RoundedCornerShape(6.dp))
+                .clip(RoundedCornerShape(2.dp))
         )
     }
 }
@@ -466,8 +495,8 @@ private fun AchievementRowCard(item: AchievementProgress) {
 private fun InfoBadge(text: String, accent: Color) {
     Box(
         modifier = Modifier
-            .background(accent.copy(alpha = 0.16f), RoundedCornerShape(8.dp))
-            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+            .background(accent.copy(alpha = 0.16f), RoundedCornerShape(2.dp))
+            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(2.dp))
             .padding(horizontal = 8.dp, vertical = 5.dp)
     ) {
         Text(text = text, color = Color.White, style = MaterialTheme.typography.labelSmall)

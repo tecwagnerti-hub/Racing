@@ -228,7 +228,7 @@ fun CarUnlockRevealOverlay(
                         containerColor = if (isLast) CombatColors.AmberGold else rarityColor,
                         contentColor = CombatColors.DeepSpace
                     ),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(2.dp),
                     modifier = Modifier
                         .height(48.dp)
                         .testTag("reveal_next_card_button")
@@ -288,7 +288,7 @@ private fun CollectibleCarStickerCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = 264.dp)
-                .clip(RoundedCornerShape(22.dp))
+                .clip(RoundedCornerShape(2.dp))
                 .background(
                     Brush.linearGradient(
                         colors = listOf(
@@ -308,7 +308,7 @@ private fun CollectibleCarStickerCard(
                             rarityColor.copy(alpha = 0.95f)
                         )
                     ),
-                    shape = RoundedCornerShape(22.dp)
+                    shape = RoundedCornerShape(2.dp)
                 )
                 .drawWithContent {
                     drawContent()
@@ -337,7 +337,7 @@ private fun CollectibleCarStickerCard(
                 modifier = Modifier
                     .weight(0.42f)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(2.dp))
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
@@ -347,7 +347,7 @@ private fun CollectibleCarStickerCard(
                             )
                         )
                     )
-                    .border(1.5.dp, rarityColor.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                    .border(1.5.dp, rarityColor.copy(alpha = 0.45f), RoundedCornerShape(2.dp))
                     .padding(10.dp)
             ) {
                 Row(
@@ -363,7 +363,7 @@ private fun CollectibleCarStickerCard(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Black,
                         modifier = Modifier
-                            .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+                            .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(2.dp))
                             .padding(horizontal = 7.dp, vertical = 2.dp)
                     )
                     Text(
@@ -372,7 +372,7 @@ private fun CollectibleCarStickerCard(
                         fontSize = 9.sp,
                         fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier
-                            .background(rarityColor, RoundedCornerShape(6.dp))
+                            .background(rarityColor, RoundedCornerShape(2.dp))
                             .padding(horizontal = 7.dp, vertical = 2.dp)
                     )
                 }
@@ -489,8 +489,8 @@ private fun CollectibleCarStickerCard(
                         Row(
                             modifier = Modifier
                                 .weight(1f)
-                                .background(CombatColors.CyanNeon.copy(alpha = 0.14f), RoundedCornerShape(10.dp))
-                                .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                                .background(CombatColors.CyanNeon.copy(alpha = 0.14f), RoundedCornerShape(2.dp))
+                                .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.55f), RoundedCornerShape(2.dp))
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
@@ -508,8 +508,8 @@ private fun CollectibleCarStickerCard(
                         Row(
                             modifier = Modifier
                                 .weight(1f)
-                                .background(Color(0xFFFACC15).copy(alpha = 0.14f), RoundedCornerShape(10.dp))
-                                .border(1.dp, Color(0xFFFACC15).copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                                .background(Color(0xFFFACC15).copy(alpha = 0.14f), RoundedCornerShape(2.dp))
+                                .border(1.dp, Color(0xFFFACC15).copy(alpha = 0.55f), RoundedCornerShape(2.dp))
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically

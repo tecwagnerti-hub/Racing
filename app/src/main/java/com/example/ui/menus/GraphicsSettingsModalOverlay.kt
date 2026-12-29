@@ -9,7 +9,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -19,10 +20,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -38,6 +39,9 @@ import com.example.combatroad.model.AntiAliasingMode
 import com.example.combatroad.model.GraphicsQuality
 import com.example.combatroad.model.GraphicsSettings
 import com.example.ui.theme.CombatColors
+import com.example.ui.theme.InterFamily
+import com.example.ui.theme.OrbitronFamily
+import com.example.ui.theme.RajdhaniFamily
 import kotlinx.coroutines.delay
 
 @Composable
@@ -62,466 +66,443 @@ fun GraphicsSettingsModalOverlay(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xC8040814))
+            .background(
+                Brush.horizontalGradient(
+                    listOf(
+                        Color(0xEB05080F),
+                        Color(0xBA060A12),
+                        Color(0x6605080F),
+                        Color(0x3805080F)
+                    )
+                )
+            )
             .safeDrawingPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 24.dp, vertical = 14.dp)
             .clickable(onClick = onDismiss)
             .testTag("graphics_settings_modal"),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.CenterStart
     ) {
         Column(
             modifier = Modifier
-                .widthIn(max = 460.dp)
+                .widthIn(min = 320.dp, max = 440.dp)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .clip(RoundedCornerShape(18.dp))
-                .background(CombatColors.DeepSpace.copy(alpha = 0.97f))
-                .border(1.5.dp, CombatColors.CyanNeon.copy(alpha = 0.42f), RoundedCornerShape(18.dp))
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color(0xE8070B12), Color(0xB80A1019))
+                    ),
+                    RoundedCornerShape(2.dp)
+                )
+                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(2.dp))
                 .clickable(enabled = false, onClick = {})
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Header
+            // Top bar matching PauseModalOverlay SETTINGS layer
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .clickable(onClick = onDismiss)
+                    .padding(horizontal = 12.dp)
+                    .testTag("graphics_close_button"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .background(CombatColors.CyanNeon.copy(alpha = 0.16f), RoundedCornerShape(9.dp))
-                            .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.45f), RoundedCornerShape(9.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Tune,
-                            contentDescription = null,
-                            tint = CombatColors.CyanNeon,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    Column {
-                        Text(
-                            text = "GRÁFICOS & PERFORMANCE",
-                            color = Color.White,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                        Text(
-                            text = if (currentFps > 0) "Taxa atual: $currentFps FPS" else "Ajuste ao seu aparelho",
-                            color = CombatColors.EmeraldGo,
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                    }
-                }
-                var closeFocused by remember { mutableStateOf(false) }
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .onFocusChanged { closeFocused = it.isFocused }
-                        .background(
-                            if (closeFocused) CombatColors.CyanNeon.copy(alpha = 0.25f) else Color.Transparent,
-                            RoundedCornerShape(10.dp)
-                        )
-                        .border(
-                            width = if (closeFocused) 2.dp else 0.dp,
-                            color = if (closeFocused) Color.White else Color.Transparent,
-                            shape = RoundedCornerShape(10.dp)
-                        )
-                        .testTag("graphics_close_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = "Fechar configurações gráficas",
-                        tint = if (closeFocused) Color.White else CombatColors.SlateText
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Fechar configurações gráficas",
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "GRÁFICOS & PERFORMANCE",
+                        color = Color(0xFFF8FAFC),
+                        fontFamily = OrbitronFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 10.5.sp,
+                        letterSpacing = 1.6.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = if (currentFps > 0) "TAXA ATUAL: $currentFps FPS" else "AJUSTE AO SEU APARELHO",
+                        color = if (currentFps > 0) CombatColors.EmeraldGo else Color(0xFF94A3B8),
+                        fontFamily = OrbitronFamily,
+                        fontSize = 7.5.sp,
+                        letterSpacing = 1.2.sp
                     )
                 }
-            }
-
-            // Quality presets
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "NÍVEL GRÁFICO  (◄ ►)",
-                    color = CombatColors.AmberLight,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    GraphicsQuality.entries.forEach { preset ->
-                        val selected = settings.quality == preset
-                        val accent = when (preset) {
-                            GraphicsQuality.LOW -> CombatColors.EmeraldGo
-                            GraphicsQuality.MEDIUM -> CombatColors.CyanNeon
-                            GraphicsQuality.HIGH -> CombatColors.AmberGold
-                            GraphicsQuality.ULTRA -> CombatColors.PurpleCareer
-                        }
-                        var focused by remember { mutableStateOf(false) }
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .let { if (preset == settings.quality) it.focusRequester(initialFocus) else it }
-                                .onFocusChanged { focused = it.isFocused }
-                                .onPreviewKeyEvent { ev ->
-                                    if (ev.type == KeyEventType.KeyDown) {
-                                        val items = GraphicsQuality.entries
-                                        val cur = items.indexOf(settings.quality).coerceAtLeast(0)
-                                        when (ev.key) {
-                                            Key.DirectionLeft -> {
-                                                if (cur > 0) onSelectQuality(items[cur - 1])
-                                                true
-                                            }
-                                            Key.DirectionRight -> {
-                                                if (cur < items.lastIndex) onSelectQuality(items[cur + 1])
-                                                true
-                                            }
-                                            else -> false
-                                        }
-                                    } else false
-                                }
-                                .clip(RoundedCornerShape(11.dp))
-                                .background(
-                                    when {
-                                        focused -> accent.copy(alpha = 0.42f)
-                                        selected -> accent.copy(alpha = 0.22f)
-                                        else -> CombatColors.PanelCard
-                                    }
-                                )
-                                .border(
-                                    width = if (focused) 2.5.dp else if (selected) 1.5.dp else 1.dp,
-                                    color = when {
-                                        focused -> Color.White
-                                        selected -> accent
-                                        else -> Color.White.copy(alpha = 0.14f)
-                                    },
-                                    shape = RoundedCornerShape(11.dp)
-                                )
-                                .clickable { onSelectQuality(preset) }
-                                .padding(horizontal = 4.dp, vertical = 6.dp)
-                                .testTag("gfx_quality_${preset.id}"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = preset.label,
-                                    color = if (selected) Color.White else CombatColors.SlateText,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "${(preset.resolutionScale * 100).toInt()}%",
-                                    color = if (selected) accent else CombatColors.SlateMuted,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontSize = 9.sp
-                                )
-                            }
-                        }
-                    }
-                }
-                Text(
-                    text = settings.quality.subtitle,
-                    color = CombatColors.SlateMuted,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontSize = 11.sp
+                Box(
+                    modifier = Modifier
+                        .width(24.dp)
+                        .height(2.dp)
+                        .background(CombatColors.AmberGold)
                 )
             }
+            HorizontalDivider(color = Color.White.copy(alpha = 0.16f))
 
-            // Anti-Aliasing selector
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "ANTI-SERRILHADO  (◄ ►)",
-                    color = CombatColors.CyanNeon,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    val supportedAa = AntiAliasingMode.entries.filter {
-                        it.msaaSamples == 0 || maxSupportedMsaa == 0 || maxSupportedMsaa >= it.msaaSamples
-                    }
-                    AntiAliasingMode.entries.forEach { mode ->
-                        val supported = mode.msaaSamples == 0 || maxSupportedMsaa == 0 || maxSupportedMsaa >= mode.msaaSamples
-                        val selected = settings.antiAliasing == mode
-                        var focused by remember { mutableStateOf(false) }
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .onFocusChanged { focused = it.isFocused }
-                                .onPreviewKeyEvent { ev ->
-                                    if (ev.type == KeyEventType.KeyDown && supportedAa.isNotEmpty()) {
-                                        val cur = supportedAa.indexOf(settings.antiAliasing).coerceAtLeast(0)
-                                        when (ev.key) {
-                                            Key.DirectionLeft -> {
-                                                if (cur > 0) onSelectAntiAliasing(supportedAa[cur - 1])
-                                                true
+            Column(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Quality presets
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "NÍVEL GRÁFICO",
+                        color = CombatColors.AmberGold,
+                        fontFamily = OrbitronFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 8.5.sp,
+                        letterSpacing = 1.4.sp
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        GraphicsQuality.entries.forEach { preset ->
+                            val selected = settings.quality == preset
+                            var focused by remember { mutableStateOf(false) }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .let { if (preset == settings.quality) it.focusRequester(initialFocus) else it }
+                                    .onFocusChanged { focused = it.isFocused }
+                                    .onPreviewKeyEvent { ev ->
+                                        if (ev.type == KeyEventType.KeyDown) {
+                                            val items = GraphicsQuality.entries
+                                            val cur = items.indexOf(settings.quality).coerceAtLeast(0)
+                                            when (ev.key) {
+                                                Key.DirectionLeft -> {
+                                                    if (cur > 0) onSelectQuality(items[cur - 1])
+                                                    true
+                                                }
+                                                Key.DirectionRight -> {
+                                                    if (cur < items.lastIndex) onSelectQuality(items[cur + 1])
+                                                    true
+                                                }
+                                                else -> false
                                             }
-                                            Key.DirectionRight -> {
-                                                if (cur < supportedAa.lastIndex) onSelectAntiAliasing(supportedAa[cur + 1])
-                                                true
-                                            }
-                                            else -> false
-                                        }
-                                    } else false
-                                }
-                                .clip(RoundedCornerShape(11.dp))
-                                .background(
-                                    when {
-                                        focused -> CombatColors.CyanNeon.copy(alpha = 0.42f)
-                                        selected -> CombatColors.CyanNeon.copy(alpha = 0.22f)
-                                        !supported -> CombatColors.PanelCard.copy(alpha = 0.45f)
-                                        else -> CombatColors.PanelCard
+                                        } else false
                                     }
-                                )
-                                .border(
-                                    width = if (focused) 2.5.dp else if (selected) 1.5.dp else 1.dp,
-                                    color = when {
-                                        focused -> Color.White
-                                        selected -> CombatColors.CyanNeon
-                                        !supported -> Color.White.copy(alpha = 0.06f)
-                                        else -> Color.White.copy(alpha = 0.14f)
-                                    },
-                                    shape = RoundedCornerShape(11.dp)
-                                )
-                                .clickable(enabled = supported) { onSelectAntiAliasing(mode) }
-                                .padding(horizontal = 4.dp, vertical = 6.dp)
-                                .testTag("gfx_aa_${mode.id}"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = mode.label,
-                                    color = when {
-                                        selected -> Color.White
-                                        !supported -> CombatColors.SlateMuted.copy(alpha = 0.5f)
-                                        else -> CombatColors.SlateText
-                                    },
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                    maxLines = 1
-                                )
-                                if (mode.msaaSamples > 0) {
+                                    .background(
+                                        when {
+                                            selected -> if (focused) Color.White else Color(0xFFF1F5F9)
+                                            focused -> Color(0xB81E293B)
+                                            else -> Color(0x66090E17)
+                                        },
+                                        RoundedCornerShape(2.dp)
+                                    )
+                                    .border(
+                                        width = if (focused && !selected) 1.5.dp else 1.dp,
+                                        color = if (focused) Color.White else if (selected) CombatColors.AmberGold else Color.White.copy(alpha = 0.12f),
+                                        shape = RoundedCornerShape(2.dp)
+                                    )
+                                    .clickable { onSelectQuality(preset) }
+                                    .testTag("gfx_quality_${preset.id}"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (selected) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.CenterStart)
+                                            .width(3.dp)
+                                            .fillMaxHeight()
+                                            .background(CombatColors.AmberGold)
+                                    )
+                                }
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
+                                ) {
                                     Text(
-                                        text = if (supported) "MSAA" else "Indisp.",
-                                        color = if (selected) CombatColors.CyanNeon else CombatColors.SlateMuted.copy(alpha = if (supported) 0.85f else 0.45f),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontSize = 8.sp
+                                        text = preset.label.uppercase(),
+                                        color = if (selected) Color(0xFF070B11) else Color(0xFFF8FAFC),
+                                        fontFamily = RajdhaniFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.5.sp,
+                                        letterSpacing = 1.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${(preset.resolutionScale * 100).toInt()}%",
+                                        color = if (selected) Color(0xFF475569) else Color(0xFF94A3B8),
+                                        fontFamily = OrbitronFamily,
+                                        fontSize = 7.5.sp
                                     )
                                 }
                             }
                         }
                     }
-                }
-            }
-
-            // Live summary specs + FPS counter toggle
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(CombatColors.PanelCard)
-                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                GfxSpecChip("Alcance", "${(settings.quality.drawDistScale * 100).toInt()}%")
-                GfxSpecChip("Luzes", "${settings.quality.maxTunnelLights}")
-                GfxSpecChip("Espelho", "${settings.quality.mirrorWidth}px")
-                GfxSpecChip("Clima", "${settings.quality.maxWeatherFlakes}")
-            }
-
-            var fpsFocused by remember { mutableStateOf(false) }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 48.dp)
-                    .onFocusChanged { fpsFocused = it.isFocused }
-                    .onPreviewKeyEvent { ev ->
-                        if (ev.type == KeyEventType.KeyDown &&
-                            (ev.key == Key.DirectionLeft || ev.key == Key.DirectionRight)
-                        ) {
-                            onToggleShowFps()
-                            true
-                        } else false
-                    }
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(
-                        when {
-                            fpsFocused -> CombatColors.EmeraldGo.copy(alpha = 0.28f)
-                            settings.showFps -> CombatColors.EmeraldGo.copy(alpha = 0.14f)
-                            else -> CombatColors.PanelCard
-                        }
-                    )
-                    .border(
-                        width = if (fpsFocused) 2.5.dp else 1.dp,
-                        color = when {
-                            fpsFocused -> Color.White
-                            settings.showFps -> CombatColors.EmeraldGo.copy(alpha = 0.45f)
-                            else -> Color.White.copy(alpha = 0.12f)
-                        },
-                        shape = RoundedCornerShape(12.dp)
-                    )
-                    .clickable(onClick = onToggleShowFps)
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
-                    .testTag("gfx_show_fps_toggle"),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Speed,
-                        contentDescription = null,
-                        tint = if (settings.showFps) CombatColors.EmeraldGo else CombatColors.SlateMuted,
-                        modifier = Modifier.size(18.dp)
-                    )
                     Text(
-                        text = "Mostrar contador de FPS",
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelLarge
+                        text = settings.quality.subtitle,
+                        color = Color(0xFF94A3B8),
+                        fontFamily = InterFamily,
+                        fontSize = 10.5.sp
                     )
                 }
-                Text(
-                    text = if (settings.showFps) "ON" else "OFF",
-                    color = if (settings.showFps) CombatColors.EmeraldGo else CombatColors.SlateMuted,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.ExtraBold
-                )
+
+                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+
+                // Anti-Aliasing selector
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "ANTI-SERRILHADO",
+                        color = Color(0xFF94A3B8),
+                        fontFamily = OrbitronFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 8.5.sp,
+                        letterSpacing = 1.4.sp
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        val supportedAa = AntiAliasingMode.entries.filter {
+                            it.msaaSamples == 0 || maxSupportedMsaa == 0 || maxSupportedMsaa >= it.msaaSamples
+                        }
+                        AntiAliasingMode.entries.forEach { mode ->
+                            val supported = mode.msaaSamples == 0 || maxSupportedMsaa == 0 || maxSupportedMsaa >= mode.msaaSamples
+                            val selected = settings.antiAliasing == mode
+                            var focused by remember { mutableStateOf(false) }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .onFocusChanged { focused = it.isFocused }
+                                    .onPreviewKeyEvent { ev ->
+                                        if (ev.type == KeyEventType.KeyDown && supportedAa.isNotEmpty()) {
+                                            val cur = supportedAa.indexOf(settings.antiAliasing).coerceAtLeast(0)
+                                            when (ev.key) {
+                                                Key.DirectionLeft -> {
+                                                    if (cur > 0) onSelectAntiAliasing(supportedAa[cur - 1])
+                                                    true
+                                                }
+                                                Key.DirectionRight -> {
+                                                    if (cur < supportedAa.lastIndex) onSelectAntiAliasing(supportedAa[cur + 1])
+                                                    true
+                                                }
+                                                else -> false
+                                            }
+                                        } else false
+                                    }
+                                    .background(
+                                        when {
+                                            selected -> if (focused) Color.White else Color(0xFFF1F5F9)
+                                            focused -> Color(0xB81E293B)
+                                            !supported -> Color(0x33090E17)
+                                            else -> Color(0x66090E17)
+                                        },
+                                        RoundedCornerShape(2.dp)
+                                    )
+                                    .border(
+                                        width = if (focused && !selected) 1.5.dp else 1.dp,
+                                        color = when {
+                                            focused -> Color.White
+                                            selected -> CombatColors.AmberGold
+                                            !supported -> Color.White.copy(alpha = 0.05f)
+                                            else -> Color.White.copy(alpha = 0.12f)
+                                        },
+                                        shape = RoundedCornerShape(2.dp)
+                                    )
+                                    .clickable(enabled = supported) { onSelectAntiAliasing(mode) }
+                                    .testTag("gfx_aa_${mode.id}"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (selected) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.CenterStart)
+                                            .width(3.dp)
+                                            .fillMaxHeight()
+                                            .background(CombatColors.AmberGold)
+                                    )
+                                }
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = mode.label.uppercase(),
+                                        color = when {
+                                            selected -> Color(0xFF070B11)
+                                            !supported -> Color(0xFF64748B).copy(alpha = 0.55f)
+                                            else -> Color(0xFFF8FAFC)
+                                        },
+                                        fontFamily = OrbitronFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 9.sp,
+                                        maxLines = 1
+                                    )
+                                    if (mode.msaaSamples > 0) {
+                                        Text(
+                                            text = if (supported) "MSAA" else "INDISP.",
+                                            color = if (selected) Color(0xFF475569) else Color(0xFF64748B),
+                                            fontFamily = OrbitronFamily,
+                                            fontSize = 7.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Live summary specs hairline strip
+                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    GfxSpecChip("ALCANCE", "${(settings.quality.drawDistScale * 100).toInt()}%")
+                    GfxSpecChip("LUZES", "${settings.quality.maxTunnelLights}")
+                    GfxSpecChip("ESPELHO", "${settings.quality.mirrorWidth}px")
+                    GfxSpecChip("CLIMA", "${settings.quality.maxWeatherFlakes}")
+                }
             }
 
-            // Portrait Mode (Tela em Pé) toggle
-            var portraitFocused by remember { mutableStateOf(false) }
-            Row(
+            HorizontalDivider(color = Color.White.copy(alpha = 0.16f))
+
+            // Clean key–value toggle rows (matching PauseSettingRow)
+            GfxModalSettingRow(
+                label = "CONTADOR DE FPS",
+                value = if (settings.showFps) "ON" else "OFF",
+                active = settings.showFps,
+                tag = "gfx_show_fps_toggle",
+                onClick = onToggleShowFps
+            )
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .defaultMinSize(minHeight = 48.dp)
-                    .onFocusChanged { portraitFocused = it.isFocused }
-                    .onPreviewKeyEvent { ev ->
-                        if (ev.type == KeyEventType.KeyDown &&
-                            (ev.key == Key.DirectionLeft || ev.key == Key.DirectionRight)
-                        ) {
-                            onTogglePortraitMode()
-                            true
-                        } else false
-                    }
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(
-                        when {
-                            portraitFocused -> CombatColors.CyanNeon.copy(alpha = 0.28f)
-                            settings.portraitMode -> CombatColors.CyanNeon.copy(alpha = 0.14f)
-                            else -> CombatColors.PanelCard
-                        }
-                    )
-                    .border(
-                        width = if (portraitFocused) 2.5.dp else 1.dp,
-                        color = when {
-                            portraitFocused -> Color.White
-                            settings.portraitMode -> CombatColors.CyanNeon.copy(alpha = 0.5f)
-                            else -> Color.White.copy(alpha = 0.12f)
-                        },
-                        shape = RoundedCornerShape(12.dp)
-                    )
-                    .clickable(onClick = onTogglePortraitMode)
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
-                    .testTag("gfx_portrait_mode_toggle"),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.ScreenRotation,
-                        contentDescription = null,
-                        tint = if (settings.portraitMode) CombatColors.CyanNeon else CombatColors.SlateMuted,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Column {
-                        Text(
-                            text = "Modo Retrato (Tela em Pé)",
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = if (settings.portraitMode) "Vertical ativado" else "Horizontal (padrão)",
-                            color = CombatColors.SlateMuted,
-                            fontSize = 10.sp,
-                            maxLines = 1
-                        )
-                    }
-                }
-                Text(
-                    text = if (settings.portraitMode) "ON" else "OFF",
-                    color = if (settings.portraitMode) CombatColors.CyanNeon else CombatColors.SlateMuted,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            }
+                    .padding(horizontal = 14.dp)
+                    .height(1.dp)
+                    .background(Color.White.copy(alpha = 0.08f))
+            )
+            GfxModalSettingRow(
+                label = "MODO RETRATO (TELA EM PÉ)",
+                value = if (settings.portraitMode) "ON" else "OFF",
+                active = settings.portraitMode,
+                tag = "gfx_portrait_mode_toggle",
+                onClick = onTogglePortraitMode
+            )
 
+            HorizontalDivider(color = Color.White.copy(alpha = 0.16f))
+
+            // Stark off-white GRID 2 primary confirm strip
             var doneFocused by remember { mutableStateOf(false) }
-            Button(
-                onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (doneFocused) Color(0xFFFFD54F) else CombatColors.AmberGold,
-                    contentColor = CombatColors.DeepSpace
-                ),
-                shape = RoundedCornerShape(12.dp),
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
                     .onFocusChanged { doneFocused = it.isFocused }
-                    .border(
-                        width = if (doneFocused) 2.5.dp else 0.dp,
-                        color = if (doneFocused) Color.White else Color.Transparent,
-                        shape = RoundedCornerShape(12.dp)
-                    )
-                    .testTag("gfx_done_button")
+                    .background(if (doneFocused) Color.White else Color(0xFFF1F5F9))
+                    .clickable(onClick = onDismiss)
+                    .testTag("gfx_done_button"),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = "APLICAR & FECHAR",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.ExtraBold
+                Box(
+                    modifier = Modifier
+                        .width(4.dp)
+                        .fillMaxHeight()
+                        .background(CombatColors.AmberGold)
                 )
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "APLICAR & FECHAR",
+                        color = Color(0xFF070B11),
+                        fontFamily = RajdhaniFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        letterSpacing = 2.sp
+                    )
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = null,
+                        tint = Color(0xFF070B11),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun GfxSpecChip(label: String, value: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+private fun GfxModalSettingRow(
+    label: String,
+    value: String,
+    active: Boolean,
+    tag: String,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .onPreviewKeyEvent { ev ->
+                if (ev.type == KeyEventType.KeyDown &&
+                    (ev.key == Key.DirectionLeft || ev.key == Key.DirectionRight)
+                ) {
+                    onClick()
+                    true
+                } else false
+            }
+            .background(if (focused) Color.White.copy(alpha = 0.10f) else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp)
+            .testTag(tag),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Text(
             text = label,
-            color = CombatColors.SlateMuted,
-            style = MaterialTheme.typography.labelSmall,
-            fontSize = 9.sp
+            color = if (focused) Color.White else Color(0xFFCBD5E1),
+            fontFamily = RajdhaniFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 13.5.sp,
+            letterSpacing = 1.4.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
         )
         Text(
             text = value,
-            color = Color.White,
-            style = MaterialTheme.typography.labelMedium,
+            color = if (active) CombatColors.AmberGold else Color(0xFF64748B),
+            fontFamily = OrbitronFamily,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp
+        )
+    }
+}
+
+@Composable
+private fun GfxSpecChip(label: String, value: String) {
+    Column(horizontalAlignment = Alignment.Start) {
+        Text(
+            text = label,
+            color = Color(0xFF64748B),
+            fontFamily = OrbitronFamily,
+            fontSize = 7.sp,
+            letterSpacing = 1.sp
+        )
+        Text(
+            text = value,
+            color = Color(0xFFF8FAFC),
+            fontFamily = RajdhaniFamily,
+            fontSize = 14.sp,
             fontWeight = FontWeight.Bold
         )
     }

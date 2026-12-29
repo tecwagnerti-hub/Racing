@@ -196,6 +196,7 @@ class CombatRoadEngine(
     @Volatile var showcaseWheelVel: Float = 0f
     @Volatile var showcaseThrottle: Float = 0f
     @Volatile var showcaseBrake: Float = 0f
+    @Volatile var showcaseCarX: Float = 0f
     @Volatile var showcaseCarZ: Float = 0f
     @Volatile var showcaseCarHeading: Float = 0f
     @Volatile var showcaseDoorOpen: Float = 0f
@@ -481,6 +482,7 @@ class CombatRoadEngine(
             showcaseTransPhase = ShowcaseTransPhase.IDLE
             showcaseTransTimer = 0f
             pendingShowcaseCar = null
+            showcaseCarX = 0f
             showcaseCarZ = 0f
             showcaseDoorOpen = 0f
             showcaseCarHeading = showcaseTurntableAngle
@@ -528,9 +530,10 @@ class CombatRoadEngine(
                 showcaseTime = 0f
                 showcaseTransPhase = ShowcaseTransPhase.ENTERING
                 showcaseTransTimer = 0f
-                showcaseCarZ = 14.4f
-                showcaseCarHeading = PI.toFloat()
-                showcaseTurntableAngle = 0f
+                showcaseCarX = 14.4f
+                showcaseCarZ = 0f
+                showcaseCarHeading = -PI.toFloat() * 0.5f
+                showcaseTurntableAngle = -PI.toFloat() * 0.5f
                 showcaseDoorOpen = 1f
                 audio.playShowcaseCarEnter()
             } else {
@@ -2838,6 +2841,7 @@ class CombatRoadEngine(
                     } else {
                         showcaseTurntableAngle = (showcaseTurntableAngle + dt * 0.22f) % (2f * PI.toFloat())
                     }
+                    showcaseCarX = 0f
                     showcaseCarZ = 0f
                     showcaseCarHeading = showcaseTurntableAngle
                     showcaseDoorOpen = max(0f, showcaseDoorOpen - dt * 2.4f)
@@ -2857,20 +2861,22 @@ class CombatRoadEngine(
                     showcaseTransTimer += dt
                     val p = (showcaseTransTimer / dur).coerceIn(0f, 1f)
                     val ease = 1f - (1f - p) * (1f - p) * (1f - p)
-                    // Shortest angular path toward 0 (nose pointing straight at garage door +Z)
+                    // Shortest angular path toward +PI/2 (nose pointing straight at East garage door +X)
                     val twoPi = 2f * PI.toFloat()
-                    var diff = -showcaseStartAngle % twoPi
+                    val targetExitAngle = PI.toFloat() * 0.5f
+                    var diff = (targetExitAngle - showcaseStartAngle) % twoPi
                     if (diff > PI.toFloat()) diff -= twoPi
                     if (diff < -PI.toFloat()) diff += twoPi
                     showcaseTurntableAngle = showcaseStartAngle + diff * ease
                     showcaseCarHeading = showcaseTurntableAngle
+                    showcaseCarX = 0f
                     showcaseCarZ = 0f
                     showcaseDoorOpen = p.coerceIn(0f, 1f)
                     showcaseWheelVel *= exp(-4f * dt)
                     showcaseWheelSpin = (showcaseWheelSpin + showcaseWheelVel * dt) % twoPi
                     if (p >= 1f) {
-                        showcaseTurntableAngle = 0f
-                        showcaseCarHeading = 0f
+                        showcaseTurntableAngle = targetExitAngle
+                        showcaseCarHeading = targetExitAngle
                         showcaseDoorOpen = 1f
                         showcaseTransPhase = ShowcaseTransPhase.EXITING
                         showcaseTransTimer = 0f
@@ -2878,12 +2884,14 @@ class CombatRoadEngine(
                     }
                 }
                 ShowcaseTransPhase.EXITING -> {
-                    val dur = 0.56f
+                    val dur = 0.54f
                     showcaseTransTimer += dt
                     val p = (showcaseTransTimer / dur).coerceIn(0f, 1f)
                     val easeIn = p * p
-                    showcaseCarZ = easeIn * 15.2f
-                    showcaseCarHeading = 0f
+                    val exitHeading = PI.toFloat() * 0.5f
+                    showcaseCarX = easeIn * 15.2f
+                    showcaseCarZ = 0f
+                    showcaseCarHeading = exitHeading
                     showcaseDoorOpen = 1f
                     showcaseWheelVel = 18f + 16f * p
                     showcaseWheelSpin = (showcaseWheelSpin + showcaseWheelVel * dt) % (2f * PI.toFloat())
@@ -2895,28 +2903,34 @@ class CombatRoadEngine(
                             showcaseTime = 0f
                             pendingShowcaseCar = null
                         }
-                        showcaseCarZ = 15.2f
-                        showcaseCarHeading = PI.toFloat()
+                        showcaseCarX = 15.2f
+                        showcaseCarZ = 0f
+                        // Enter heading -X so the camera immediately sees the side profile & front 3/4
+                        showcaseCarHeading = -PI.toFloat() * 0.5f
                         showcaseTransPhase = ShowcaseTransPhase.ENTERING
                         showcaseTransTimer = 0f
                         audio.playShowcaseCarEnter()
                     }
                 }
                 ShowcaseTransPhase.ENTERING -> {
-                    val dur = 0.62f
+                    val dur = 0.66f
                     showcaseTransTimer += dt
                     val p = (showcaseTransTimer / dur).coerceIn(0f, 1f)
                     val easeOut = 1f - (1f - p) * (1f - p) * (1f - p)
-                    showcaseCarZ = 15.2f * (1f - easeOut)
-                    showcaseCarHeading = PI.toFloat()
+                    val enterHeading = -PI.toFloat() * 0.5f
+                    showcaseCarX = 15.2f * (1f - easeOut)
+                    showcaseCarZ = 0f
+                    showcaseCarHeading = enterHeading
                     // Begin lowering the garage shutter smoothly once the new car clears the doorway
                     showcaseDoorOpen = if (p < 0.62f) 1f else (1f - (p - 0.62f) / 0.38f).coerceIn(0f, 1f)
                     showcaseWheelVel = 22f * (1f - p)
                     showcaseWheelSpin = (showcaseWheelSpin + showcaseWheelVel * dt) % (2f * PI.toFloat())
                     if (p >= 1f) {
+                        showcaseCarX = 0f
                         showcaseCarZ = 0f
-                        showcaseTurntableAngle = PI.toFloat()
-                        showcaseCarHeading = PI.toFloat()
+                        // Parked showing its full side flank; idle +dt rotation sweeps straight to front headlights!
+                        showcaseTurntableAngle = enterHeading
+                        showcaseCarHeading = enterHeading
                         showcaseDoorOpen = 0f
                         showcaseWheelVel = 0f
                         val chained = pendingShowcaseCar

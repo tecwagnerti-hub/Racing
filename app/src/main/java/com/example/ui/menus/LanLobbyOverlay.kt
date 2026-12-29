@@ -185,8 +185,8 @@ private fun LanBrowserView(
         modifier = Modifier
             .fillMaxSize()
             .widthIn(max = 1080.dp)
-            .background(Color(0xE6080E1A), RoundedCornerShape(18.dp))
-            .border(1.5.dp, modeAccent.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+            .background(Color(0xE6080E1A), RoundedCornerShape(2.dp))
+            .border(1.5.dp, modeAccent.copy(alpha = 0.45f), RoundedCornerShape(2.dp))
             .padding(12.dp)
     ) {
         val isCompactLayout = maxWidth < 680.dp || maxHeight > maxWidth
@@ -208,8 +208,8 @@ private fun LanBrowserView(
                                 onClick = onBack,
                                 modifier = Modifier
                                     .size(48.dp)
-                                    .background(CombatColors.PanelCard, RoundedCornerShape(10.dp))
-                                    .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(10.dp))
+                                    .background(CombatColors.PanelCard, RoundedCornerShape(2.dp))
+                                    .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(2.dp))
                                     .testTag("lan_browser_back")
                             ) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar", tint = modeAccent)
@@ -237,8 +237,8 @@ private fun LanBrowserView(
                             onClick = onRefreshScan,
                             modifier = Modifier
                                 .size(48.dp)
-                                .background(CombatColors.PanelCard, RoundedCornerShape(10.dp))
-                                .border(1.dp, modeAccent.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+                                .background(CombatColors.PanelCard, RoundedCornerShape(2.dp))
+                                .border(1.dp, modeAccent.copy(alpha = 0.4f), RoundedCornerShape(2.dp))
                                 .testTag("lan_refresh_button")
                         ) {
                             Icon(Icons.Filled.Refresh, contentDescription = "Atualizar salas", tint = modeAccent)
@@ -255,12 +255,12 @@ private fun LanBrowserView(
                                 containerColor = if (isOnline) CombatColors.CyanNeon else Color(0xFF132033),
                                 contentColor = if (isOnline) CombatColors.DeepSpace else Color.White
                             ),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(2.dp),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
-                                .border(1.dp, modeAccent.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
+                                .border(1.dp, modeAccent.copy(alpha = 0.7f), RoundedCornerShape(2.dp))
                                 .testTag("lan_toggle_online_button")
                         ) {
                             Icon(if (isOnline) Icons.Filled.Public else Icons.Filled.Wifi, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -279,9 +279,9 @@ private fun LanBrowserView(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                             modifier = Modifier
                                 .height(48.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(2.dp))
                                 .background(modeAccent.copy(alpha = 0.14f))
-                                .border(1.dp, modeAccent.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                                .border(1.dp, modeAccent.copy(alpha = 0.5f), RoundedCornerShape(2.dp))
                                 .clickable(onClick = onToggleTransportMode)
                                 .padding(horizontal = 10.dp)
                                 .testTag("lan_ip_mode_pill")
@@ -311,11 +311,11 @@ private fun LanBrowserView(
                             modifier = Modifier
                                 .size(48.dp)
                                 .onFocusChanged { backFocused = it.isFocused }
-                                .background(if (backFocused) modeAccent else CombatColors.PanelCard, RoundedCornerShape(10.dp))
+                                .background(if (backFocused) modeAccent else CombatColors.PanelCard, RoundedCornerShape(2.dp))
                                 .border(
                                     width = if (backFocused) 2.5.dp else 1.dp,
                                     color = if (backFocused) Color.White else Color.White.copy(alpha = 0.16f),
-                                    shape = RoundedCornerShape(10.dp)
+                                    shape = RoundedCornerShape(2.dp)
                                 )
                                 .testTag("lan_browser_back")
                         ) {
@@ -355,11 +355,11 @@ private fun LanBrowserView(
                                 containerColor = if (isOnline) CombatColors.CyanNeon else Color(0xFF132033),
                                 contentColor = if (isOnline) CombatColors.DeepSpace else Color.White
                             ),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(2.dp),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                             modifier = Modifier
                                 .height(48.dp)
-                                .border(1.2.dp, modeAccent.copy(alpha = 0.72f), RoundedCornerShape(10.dp))
+                                .border(1.2.dp, modeAccent.copy(alpha = 0.72f), RoundedCornerShape(2.dp))
                                 .testTag("lan_toggle_online_button")
                         ) {
                             Icon(
@@ -384,13 +384,13 @@ private fun LanBrowserView(
                                 containerColor = if (quickCreateFocused) Color(0xFFFFD54F) else CombatColors.AmberGold,
                                 contentColor = CombatColors.DeepSpace
                             ),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(2.dp),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                             modifier = Modifier
                                 .height(48.dp)
                                 .onFocusChanged { quickCreateFocused = it.isFocused }
                                 .then(
-                                    if (quickCreateFocused) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(10.dp))
+                                    if (quickCreateFocused) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(2.dp))
                                     else Modifier
                                 )
                                 .testTag("lan_jump_create_button")
@@ -406,9 +406,9 @@ private fun LanBrowserView(
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                             modifier = Modifier
                                 .height(48.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(2.dp))
                                 .background(modeAccent.copy(alpha = 0.14f))
-                                .border(1.dp, modeAccent.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                                .border(1.dp, modeAccent.copy(alpha = 0.55f), RoundedCornerShape(2.dp))
                                 .clickable(onClick = onToggleTransportMode)
                                 .padding(horizontal = 10.dp)
                                 .testTag("lan_ip_mode_pill")
@@ -435,11 +435,11 @@ private fun LanBrowserView(
                             modifier = Modifier
                                 .size(48.dp)
                                 .onFocusChanged { refreshFocused = it.isFocused }
-                                .background(if (refreshFocused) modeAccent else CombatColors.PanelCard, RoundedCornerShape(10.dp))
+                                .background(if (refreshFocused) modeAccent else CombatColors.PanelCard, RoundedCornerShape(2.dp))
                                 .border(
                                     width = if (refreshFocused) 2.5.dp else 1.dp,
                                     color = if (refreshFocused) Color.White else modeAccent.copy(alpha = 0.4f),
-                                    shape = RoundedCornerShape(10.dp)
+                                    shape = RoundedCornerShape(2.dp)
                                 )
                                 .testTag("lan_refresh_button")
                         ) {
@@ -457,8 +457,8 @@ private fun LanBrowserView(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(CombatColors.AmberGold.copy(alpha = 0.16f), RoundedCornerShape(10.dp))
-                        .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
+                        .background(CombatColors.AmberGold.copy(alpha = 0.16f), RoundedCornerShape(2.dp))
+                        .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.65f), RoundedCornerShape(2.dp))
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -473,7 +473,7 @@ private fun LanBrowserView(
                     Button(
                         onClick = onOpenCloudSignIn,
                         colors = ButtonDefaults.buttonColors(containerColor = CombatColors.AmberGold, contentColor = CombatColors.DeepSpace),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(2.dp),
                         modifier = Modifier.height(48.dp).testTag("lan_online_google_signin_button")
                     ) {
                         Text("ENTRAR", fontWeight = FontWeight.Black, fontSize = 11.sp)
@@ -485,8 +485,8 @@ private fun LanBrowserView(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(CombatColors.RoseAlert.copy(alpha = 0.18f), RoundedCornerShape(8.dp))
-                        .border(1.dp, CombatColors.RoseAlert.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                        .background(CombatColors.RoseAlert.copy(alpha = 0.18f), RoundedCornerShape(2.dp))
+                        .border(1.dp, CombatColors.RoseAlert.copy(alpha = 0.6f), RoundedCornerShape(2.dp))
                         .clickable(onClick = onDismissError)
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -501,8 +501,8 @@ private fun LanBrowserView(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(CombatColors.CyanNeon.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
-                        .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                        .background(CombatColors.CyanNeon.copy(alpha = 0.14f), RoundedCornerShape(2.dp))
+                        .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.5f), RoundedCornerShape(2.dp))
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -736,9 +736,9 @@ private fun LanCreateRoomPanel(
         modifier = modifier
             .background(
                 Brush.verticalGradient(listOf(Color(0xFF101929), Color(0xFF0A111D))),
-                RoundedCornerShape(14.dp)
+                RoundedCornerShape(2.dp)
             )
-            .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+            .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.45f), RoundedCornerShape(2.dp))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -781,12 +781,12 @@ private fun LanCreateRoomPanel(
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 48.dp)
                 .onFocusChanged { passRowFocused = it.isFocused }
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(2.dp))
                 .background(if (passRowFocused) Color.White.copy(alpha = 0.08f) else Color.Transparent)
                 .border(
                     width = if (passRowFocused) 2.dp else 0.dp,
                     color = if (passRowFocused) CombatColors.AmberGold else Color.Transparent,
-                    shape = RoundedCornerShape(8.dp)
+                    shape = RoundedCornerShape(2.dp)
                 )
                 .clickable { onUsePasswordChange(!usePassword) }
                 .padding(horizontal = 6.dp),
@@ -842,14 +842,14 @@ private fun LanCreateRoomPanel(
                 containerColor = if (createFocused) Color(0xFFFFD54F) else CombatColors.AmberGold,
                 contentColor = CombatColors.DeepSpace
             ),
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(2.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp)
                 .focusRequester(createBtnFocus)
                 .onFocusChanged { createFocused = it.isFocused }
                 .then(
-                    if (createFocused) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(10.dp))
+                    if (createFocused) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(2.dp))
                     else Modifier
                 )
                 .testTag("lan_create_room_button")
@@ -883,9 +883,9 @@ private fun LanRoomsListPanel(
         modifier = modifier
             .background(
                 Brush.verticalGradient(listOf(Color(0xFF0E1726), Color(0xFF0A101B))),
-                RoundedCornerShape(14.dp)
+                RoundedCornerShape(2.dp)
             )
-            .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+            .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.35f), RoundedCornerShape(2.dp))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -918,8 +918,8 @@ private fun LanRoomsListPanel(
             Box(
                 modifier = Modifier
                     .then(if (isCompactHeight) Modifier.fillMaxWidth().heightIn(min = 128.dp) else Modifier.weight(1f).fillMaxWidth())
-                    .background(Color.White.copy(alpha = 0.03f), RoundedCornerShape(12.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+                    .background(Color.White.copy(alpha = 0.03f), RoundedCornerShape(2.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(2.dp))
                     .padding(12.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -955,11 +955,11 @@ private fun LanRoomsListPanel(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(CombatColors.CockpitBg, RoundedCornerShape(10.dp))
+                            .background(CombatColors.CockpitBg, RoundedCornerShape(2.dp))
                             .border(
                                 width = if (joinFocused) 2.dp else 1.dp,
                                 color = if (joinFocused) CombatColors.CyanNeon else Color.White.copy(alpha = 0.14f),
-                                shape = RoundedCornerShape(10.dp)
+                                shape = RoundedCornerShape(2.dp)
                             )
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1001,8 +1001,8 @@ private fun LanRoomsListPanel(
                                         fontSize = 10.sp,
                                         maxLines = 1,
                                         modifier = Modifier
-                                            .background(CombatColors.AmberGold.copy(alpha = 0.16f), RoundedCornerShape(4.dp))
-                                            .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
+                                            .background(CombatColors.AmberGold.copy(alpha = 0.16f), RoundedCornerShape(2.dp))
+                                            .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.5f), RoundedCornerShape(2.dp))
                                             .padding(horizontal = 5.dp, vertical = 1.dp)
                                     )
                                 }
@@ -1020,13 +1020,13 @@ private fun LanRoomsListPanel(
                             onClick = { onRoomClick(room) },
                             enabled = room.playerCount < room.maxPlayers,
                             colors = ButtonDefaults.buttonColors(containerColor = CombatColors.CyanNeon, contentColor = CombatColors.DeepSpace),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(2.dp),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                             modifier = Modifier
                                 .height(48.dp)
                                 .onFocusChanged { joinFocused = it.isFocused }
                                 .then(
-                                    if (joinFocused) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(8.dp))
+                                    if (joinFocused) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(2.dp))
                                     else Modifier
                                 )
                                 .testTag("lan_join_${room.roomId}")
@@ -1060,13 +1060,13 @@ private fun LanRoomsListPanel(
                 onClick = onManualConnect,
                 enabled = manualIp.trim().length >= 4,
                 colors = ButtonDefaults.buttonColors(containerColor = CombatColors.EmeraldGo, contentColor = CombatColors.DeepSpace),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(2.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                 modifier = Modifier
                     .height(48.dp)
                     .onFocusChanged { connectFocused = it.isFocused }
                     .then(
-                        if (connectFocused) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(10.dp))
+                        if (connectFocused) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(2.dp))
                         else Modifier
                     )
                     .testTag("lan_manual_join_button")
@@ -1124,9 +1124,9 @@ private fun LanRoomLobbyView(
             .widthIn(max = 1100.dp)
             .background(
                 Brush.verticalGradient(listOf(Color(0xEB0A1221), Color(0xF2060B15))),
-                RoundedCornerShape(20.dp)
+                RoundedCornerShape(2.dp)
             )
-            .border(1.5.dp, CombatColors.CyanNeon.copy(alpha = 0.42f), RoundedCornerShape(20.dp))
+            .border(1.5.dp, CombatColors.CyanNeon.copy(alpha = 0.42f), RoundedCornerShape(2.dp))
             .padding(12.dp)
     ) {
         val isCompactLayout = maxWidth < 680.dp || maxHeight > maxWidth
@@ -1140,8 +1140,8 @@ private fun LanRoomLobbyView(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color(0x880C1524), RoundedCornerShape(12.dp))
-                        .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
+                        .background(Color(0x880C1524), RoundedCornerShape(2.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(2.dp))
                         .padding(horizontal = 10.dp, vertical = 7.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -1155,12 +1155,12 @@ private fun LanRoomLobbyView(
                                 .size(34.dp)
                                 .background(
                                     (if (lanState.hasPassword) CombatColors.AmberGold else if (isOnline) CombatColors.CyanNeon else CombatColors.EmeraldGo).copy(alpha = 0.16f),
-                                    RoundedCornerShape(9.dp)
+                                    RoundedCornerShape(2.dp)
                                 )
                                 .border(
                                     1.dp,
                                     (if (lanState.hasPassword) CombatColors.AmberGold else if (isOnline) CombatColors.CyanNeon else CombatColors.EmeraldGo).copy(alpha = 0.5f),
-                                    RoundedCornerShape(9.dp)
+                                    RoundedCornerShape(2.dp)
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
@@ -1207,7 +1207,7 @@ private fun LanRoomLobbyView(
                             fontWeight = FontWeight.Bold,
                             fontSize = 8.sp,
                             modifier = Modifier
-                                .background(if (isHost) CombatColors.AmberGold else CombatColors.CyanNeon, RoundedCornerShape(5.dp))
+                                .background(if (isHost) CombatColors.AmberGold else CombatColors.CyanNeon, RoundedCornerShape(2.dp))
                                 .padding(horizontal = 6.dp, vertical = 3.dp)
                         )
                         if (lanState.roomCode.isNotEmpty()) {
@@ -1215,8 +1215,8 @@ private fun LanRoomLobbyView(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 modifier = Modifier
-                                    .background(CombatColors.AmberGold.copy(alpha = 0.16f), RoundedCornerShape(7.dp))
-                                    .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.7f), RoundedCornerShape(7.dp))
+                                    .background(CombatColors.AmberGold.copy(alpha = 0.16f), RoundedCornerShape(2.dp))
+                                    .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.7f), RoundedCornerShape(2.dp))
                                     .padding(horizontal = 8.dp, vertical = 3.dp)
                                     .testTag("lan_lobby_room_code")
                             ) {
@@ -1232,8 +1232,8 @@ private fun LanRoomLobbyView(
                             fontWeight = FontWeight.Black,
                             fontSize = 11.sp,
                             modifier = Modifier
-                                .background(CombatColors.PurpleCareer.copy(alpha = 0.28f), RoundedCornerShape(7.dp))
-                                .border(1.dp, CombatColors.PurpleCareer.copy(alpha = 0.6f), RoundedCornerShape(7.dp))
+                                .background(CombatColors.PurpleCareer.copy(alpha = 0.28f), RoundedCornerShape(2.dp))
+                                .border(1.dp, CombatColors.PurpleCareer.copy(alpha = 0.6f), RoundedCornerShape(2.dp))
                                 .padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
@@ -1242,8 +1242,8 @@ private fun LanRoomLobbyView(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color(0x880C1524), RoundedCornerShape(12.dp))
-                        .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
+                        .background(Color(0x880C1524), RoundedCornerShape(2.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(2.dp))
                         .padding(horizontal = 12.dp, vertical = 7.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -1258,12 +1258,12 @@ private fun LanRoomLobbyView(
                                 .size(36.dp)
                                 .background(
                                     (if (lanState.hasPassword) CombatColors.AmberGold else if (isOnline) CombatColors.CyanNeon else CombatColors.EmeraldGo).copy(alpha = 0.16f),
-                                    RoundedCornerShape(10.dp)
+                                    RoundedCornerShape(2.dp)
                                 )
                                 .border(
                                     1.dp,
                                     (if (lanState.hasPassword) CombatColors.AmberGold else if (isOnline) CombatColors.CyanNeon else CombatColors.EmeraldGo).copy(alpha = 0.5f),
-                                    RoundedCornerShape(10.dp)
+                                    RoundedCornerShape(2.dp)
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
@@ -1296,7 +1296,7 @@ private fun LanRoomLobbyView(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 8.sp,
                                     modifier = Modifier
-                                        .background(if (isHost) CombatColors.AmberGold else CombatColors.CyanNeon, RoundedCornerShape(5.dp))
+                                        .background(if (isHost) CombatColors.AmberGold else CombatColors.CyanNeon, RoundedCornerShape(2.dp))
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
@@ -1317,8 +1317,8 @@ private fun LanRoomLobbyView(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 modifier = Modifier
-                                    .background(CombatColors.AmberGold.copy(alpha = 0.16f), RoundedCornerShape(9.dp))
-                                    .border(1.5.dp, CombatColors.AmberGold.copy(alpha = 0.7f), RoundedCornerShape(9.dp))
+                                    .background(CombatColors.AmberGold.copy(alpha = 0.16f), RoundedCornerShape(2.dp))
+                                    .border(1.5.dp, CombatColors.AmberGold.copy(alpha = 0.7f), RoundedCornerShape(2.dp))
                                     .padding(horizontal = 10.dp, vertical = 5.dp)
                                     .testTag("lan_lobby_room_code")
                             ) {
@@ -1333,8 +1333,8 @@ private fun LanRoomLobbyView(
                             fontWeight = FontWeight.Black,
                             fontSize = 12.sp,
                             modifier = Modifier
-                                .background(CombatColors.PurpleCareer.copy(alpha = 0.28f), RoundedCornerShape(9.dp))
-                                .border(1.dp, CombatColors.PurpleCareer.copy(alpha = 0.6f), RoundedCornerShape(9.dp))
+                                .background(CombatColors.PurpleCareer.copy(alpha = 0.28f), RoundedCornerShape(2.dp))
+                                .border(1.dp, CombatColors.PurpleCareer.copy(alpha = 0.6f), RoundedCornerShape(2.dp))
                                 .padding(horizontal = 10.dp, vertical = 5.dp)
                         )
                     }
@@ -1400,8 +1400,8 @@ private fun LanRoomLobbyView(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(Color(0xCC0D1625), RoundedCornerShape(12.dp))
-                                .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                .background(Color(0xCC0D1625), RoundedCornerShape(2.dp))
+                                .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.35f), RoundedCornerShape(2.dp))
                                 .padding(8.dp)
                                 .testTag("lan_victory_scoreboard"),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -1415,7 +1415,7 @@ private fun LanRoomLobbyView(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .background(if (isLeader) CombatColors.AmberGold.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.04f), RoundedCornerShape(6.dp))
+                                        .background(if (isLeader) CombatColors.AmberGold.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.04f), RoundedCornerShape(2.dp))
                                         .padding(horizontal = 7.dp, vertical = 3.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
@@ -1447,9 +1447,9 @@ private fun LanRoomLobbyView(
                     modifier = garageMod
                         .background(
                             Brush.verticalGradient(listOf(Color(0xFF0E1726), Color(0xFF09101C))),
-                            RoundedCornerShape(14.dp)
+                            RoundedCornerShape(2.dp)
                         )
-                        .border(1.dp, Color.White.copy(alpha = 0.13f), RoundedCornerShape(14.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.13f), RoundedCornerShape(2.dp))
                         .padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -1462,9 +1462,9 @@ private fun LanRoomLobbyView(
                                     Color(0xFF09111E)
                                 )
                             ),
-                            RoundedCornerShape(12.dp)
+                            RoundedCornerShape(2.dp)
                         )
-                        .border(1.2.dp, Color(myPaintedCar.primaryHex).copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                        .border(1.2.dp, Color(myPaintedCar.primaryHex).copy(alpha = 0.6f), RoundedCornerShape(2.dp))
                         .padding(horizontal = 10.dp, vertical = 8.dp)
 
                     val carDetails: @Composable (Modifier) -> Unit = { detMod ->
@@ -1494,7 +1494,7 @@ private fun LanRoomLobbyView(
                                     fontWeight = FontWeight.Black,
                                     fontSize = 9.sp,
                                     modifier = Modifier
-                                        .background(Color(cfg.category.accentHex), RoundedCornerShape(5.dp))
+                                        .background(Color(cfg.category.accentHex), RoundedCornerShape(2.dp))
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
@@ -1565,9 +1565,9 @@ private fun LanRoomLobbyView(
                                             Color(0xBB050911)
                                         )
                                     ),
-                                    RoundedCornerShape(10.dp)
+                                    RoundedCornerShape(2.dp)
                                 )
-                                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(10.dp)),
+                                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(2.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             CarMiniatureCanvas(
@@ -1608,7 +1608,7 @@ private fun LanRoomLobbyView(
                                     .width(116.dp)
                                     .defaultMinSize(minHeight = 68.dp)
                                     .onFocusChanged { cardFocused = it.isFocused }
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(2.dp))
                                     .background(
                                         when {
                                             cardFocused -> Color(0xFF1A2940)
@@ -1623,7 +1623,7 @@ private fun LanRoomLobbyView(
                                             selected -> CombatColors.AmberGold
                                             else -> Color.White.copy(alpha = 0.14f)
                                         },
-                                        shape = RoundedCornerShape(10.dp)
+                                        shape = RoundedCornerShape(2.dp)
                                     )
                                     .clickable {
                                         onSelectCar(car.id, if (selected) myActivePalId else null)
@@ -1680,12 +1680,12 @@ private fun LanRoomLobbyView(
                                     .widthIn(min = 48.dp)
                                     .defaultMinSize(minHeight = 48.dp)
                                     .onFocusChanged { catFocused = it.isFocused }
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(2.dp))
                                     .background(if (active) Color(cat.accentHex) else CombatColors.CockpitBg)
                                     .border(
                                         width = if (catFocused) 2.5.dp else if (active) 1.5.dp else 1.dp,
                                         color = if (catFocused) Color.White else if (active) Color.White.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.14f),
-                                        shape = RoundedCornerShape(8.dp)
+                                        shape = RoundedCornerShape(2.dp)
                                     )
                                     .clickable(enabled = isHost) { onUpdateConfig(cfg.copy(category = cat)) }
                                     .padding(horizontal = 10.dp),
@@ -1811,13 +1811,13 @@ private fun LanRoomLobbyView(
                 var leaveFocused by remember { mutableStateOf(false) }
                 OutlinedButton(
                     onClick = onDisbandOrLeave,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(2.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                     modifier = Modifier
                         .height(48.dp)
                         .onFocusChanged { leaveFocused = it.isFocused }
                         .then(
-                            if (leaveFocused) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(10.dp))
+                            if (leaveFocused) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(2.dp))
                             else Modifier
                         )
                         .testTag("lan_leave_button")
@@ -1856,14 +1856,14 @@ private fun LanRoomLobbyView(
                             disabledContainerColor = CombatColors.PanelCard,
                             disabledContentColor = CombatColors.SlateMuted
                         ),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(2.dp),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                         modifier = Modifier
                             .height(48.dp)
                             .focusRequester(primaryActionFocus)
                             .onFocusChanged { startFocused = it.isFocused }
                             .then(
-                                if (startFocused) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(10.dp))
+                                if (startFocused) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(2.dp))
                                 else Modifier
                             )
                             .testTag("lan_start_race_button")
@@ -1887,14 +1887,14 @@ private fun LanRoomLobbyView(
                             containerColor = if (ready) CombatColors.PanelCard else CombatColors.EmeraldGo,
                             contentColor = if (ready) Color.White else CombatColors.DeepSpace
                         ),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(2.dp),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                         modifier = Modifier
                             .height(48.dp)
                             .focusRequester(primaryActionFocus)
                             .onFocusChanged { readyFocused = it.isFocused }
                             .then(
-                                if (readyFocused) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(10.dp))
+                                if (readyFocused) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(2.dp))
                                 else Modifier
                             )
                             .testTag("lan_ready_button")
@@ -1928,8 +1928,8 @@ private fun LanPlayerBayCard(
         Column(
             modifier = modifier
                 .height(126.dp)
-                .background(Color(0x550B111C), RoundedCornerShape(13.dp))
-                .border(1.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(13.dp))
+                .background(Color(0x550B111C), RoundedCornerShape(2.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(2.dp))
                 .padding(10.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
@@ -1980,9 +1980,9 @@ private fun LanPlayerBayCard(
                         Color(0xFF0A111D)
                     )
                 ),
-                RoundedCornerShape(13.dp)
+                RoundedCornerShape(2.dp)
             )
-            .border(if (isMe) 2.dp else 1.2.dp, borderColor, RoundedCornerShape(13.dp))
+            .border(if (isMe) 2.dp else 1.2.dp, borderColor, RoundedCornerShape(2.dp))
             .padding(8.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
@@ -2015,7 +2015,7 @@ private fun LanPlayerBayCard(
                         fontSize = 6.5.sp,
                         fontWeight = FontWeight.Black,
                         modifier = Modifier
-                            .background(CombatColors.CyanNeon, RoundedCornerShape(4.dp))
+                            .background(CombatColors.CyanNeon, RoundedCornerShape(2.dp))
                             .padding(horizontal = 4.dp, vertical = 1.dp)
                     )
                 }
@@ -2028,7 +2028,7 @@ private fun LanPlayerBayCard(
                     fontSize = 7.sp,
                     fontWeight = FontWeight.Black,
                     modifier = Modifier
-                        .background(CombatColors.AmberGold, RoundedCornerShape(4.dp))
+                        .background(CombatColors.AmberGold, RoundedCornerShape(2.dp))
                         .padding(horizontal = 5.dp, vertical = 2.dp)
                 )
             } else {
@@ -2041,7 +2041,7 @@ private fun LanPlayerBayCard(
                     modifier = Modifier
                         .background(
                             if (slot.isReady) CombatColors.EmeraldGo else CombatColors.AmberGold.copy(alpha = 0.16f),
-                            RoundedCornerShape(4.dp)
+                            RoundedCornerShape(2.dp)
                         )
                         .padding(horizontal = 5.dp, vertical = 2.dp)
                 )
@@ -2054,7 +2054,7 @@ private fun LanPlayerBayCard(
                 .fillMaxWidth()
                 .weight(1f)
                 .padding(vertical = 2.dp)
-                .background(Color(0x66050910), RoundedCornerShape(8.dp)),
+                .background(Color(0x66050910), RoundedCornerShape(2.dp)),
             contentAlignment = Alignment.Center
         ) {
             CarMiniatureCanvas(
@@ -2164,7 +2164,7 @@ private fun LanSettingPill(
         modifier = Modifier
             .defaultMinSize(minWidth = 76.dp, minHeight = 48.dp)
             .onFocusChanged { focused = it.isFocused }
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(2.dp))
             .background(if (focused) CombatColors.CyanNeon.copy(alpha = 0.24f) else CombatColors.CockpitBg)
             .border(
                 width = if (focused) 2.5.dp else 1.dp,
@@ -2173,7 +2173,7 @@ private fun LanSettingPill(
                     enabled -> CombatColors.CyanNeon.copy(alpha = 0.45f)
                     else -> Color.White.copy(alpha = 0.12f)
                 },
-                shape = RoundedCornerShape(10.dp)
+                shape = RoundedCornerShape(2.dp)
             )
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 5.dp),
@@ -2208,8 +2208,8 @@ fun LanReconnectOverlay(
             modifier = Modifier
                 .widthIn(max = 440.dp)
                 .fillMaxWidth()
-                .background(CombatColors.DeepSpace.copy(alpha = 0.98f), RoundedCornerShape(20.dp))
-                .border(1.5.dp, CombatColors.AmberGold.copy(alpha = 0.7f), RoundedCornerShape(20.dp))
+                .background(CombatColors.DeepSpace.copy(alpha = 0.98f), RoundedCornerShape(2.dp))
+                .border(1.5.dp, CombatColors.AmberGold.copy(alpha = 0.7f), RoundedCornerShape(2.dp))
                 .padding(horizontal = 22.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -2251,8 +2251,8 @@ fun LanReconnectOverlay(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(CombatColors.RoseAlert.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
-                        .border(1.dp, CombatColors.RoseAlert.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                        .background(CombatColors.RoseAlert.copy(alpha = 0.14f), RoundedCornerShape(2.dp))
+                        .border(1.dp, CombatColors.RoseAlert.copy(alpha = 0.5f), RoundedCornerShape(2.dp))
                         .padding(horizontal = 10.dp, vertical = 7.dp)
                 )
             }
@@ -2264,7 +2264,7 @@ fun LanReconnectOverlay(
                     containerColor = CombatColors.EmeraldGo,
                     contentColor = CombatColors.DeepSpace
                 ),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(2.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
@@ -2287,7 +2287,7 @@ fun LanReconnectOverlay(
 
             OutlinedButton(
                 onClick = onExitToMenu,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(2.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)

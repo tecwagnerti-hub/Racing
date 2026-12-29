@@ -83,14 +83,7 @@ private enum class OptionsTab(val label: String, val icon: ImageVector) {
     CODES("CÓDIGOS", Icons.Filled.Key)
 }
 
-private val OptionSlantShape = GenericShape { size, _ ->
-    val slant = size.height * 0.2f
-    moveTo(slant, 0f)
-    lineTo(size.width, 0f)
-    lineTo(size.width - slant, size.height)
-    lineTo(0f, size.height)
-    close()
-}
+private val OptionSlantShape = RoundedCornerShape(2.dp)
 
 @Composable
 fun OptionsMenuOverlay(
@@ -177,9 +170,10 @@ fun OptionsMenuOverlay(
                 .background(
                     Brush.horizontalGradient(
                         listOf(
-                            Color(0xEB05070C),
-                            Color(0xC8070A10),
-                            Color(0x6605070C)
+                            Color(0xEB05080F),
+                            Color(0xC4060A12),
+                            Color(0x6E05080F),
+                            Color(0x3805080F)
                         )
                     )
                 )
@@ -289,33 +283,44 @@ fun OptionsMenuOverlay(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
-                            Text(
-                                text = "OPÇÕES",
-                                color = Color.White,
-                                fontFamily = RajdhaniFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 22.sp,
-                                letterSpacing = 2.6.sp
-                            )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
                             Box(
                                 modifier = Modifier
-                                    .width(40.dp)
-                                    .height(2.5.dp)
+                                    .width(3.dp)
+                                    .height(28.dp)
                                     .background(CombatColors.AmberGold)
                             )
+                            Column {
+                                Text(
+                                    text = "OPÇÕES",
+                                    color = Color(0xFFF8FAFC),
+                                    fontFamily = RajdhaniFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 24.sp,
+                                    letterSpacing = 3.sp
+                                )
+                                Text(
+                                    text = "CONFIGURAÇÕES DO JOGO",
+                                    color = Color(0xFF94A3B8),
+                                    fontFamily = OrbitronFamily,
+                                    fontSize = 7.sp,
+                                    letterSpacing = 1.4.sp
+                                )
+                            }
                         }
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             val quickCtx = LocalContext.current
                             Row(
                                 modifier = Modifier
                                     .height(48.dp)
-                                    .clip(OptionSlantShape)
-                                    .background(CombatColors.CyanNeon.copy(alpha = 0.16f))
-                                    .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.65f), OptionSlantShape)
+                                    .background(Color(0x88070B12), RoundedCornerShape(2.dp))
+                                    .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(2.dp))
                                     .clickable {
                                         activeTab = OptionsTab.UPDATES
                                         GitHubUpdater.checkForUpdates(quickCtx, forceManual = true)
@@ -328,26 +333,25 @@ fun OptionsMenuOverlay(
                                 Icon(
                                     imageVector = Icons.Filled.SystemUpdate,
                                     contentDescription = "Procurar atualizações",
-                                    tint = CombatColors.CyanNeon,
-                                    modifier = Modifier.size(18.dp)
+                                    tint = CombatColors.AmberGold,
+                                    modifier = Modifier.size(16.dp)
                                 )
                                 Text(
                                     text = "ATUALIZAR",
-                                    color = CombatColors.CyanNeon,
+                                    color = Color(0xFFF8FAFC),
                                     fontFamily = RajdhaniFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.sp,
-                                    letterSpacing = 0.8.sp
+                                    letterSpacing = 1.2.sp
                                 )
                             }
                             Row(
                                 modifier = Modifier
                                     .height(48.dp)
-                                    .clip(OptionSlantShape)
-                                    .background(Color(0xE01A2230))
-                                    .border(1.dp, Color.White.copy(alpha = 0.22f), OptionSlantShape)
+                                    .background(Color(0x99070B12), RoundedCornerShape(2.dp))
+                                    .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(2.dp))
                                     .clickable(onClick = onBack)
-                                    .padding(horizontal = 16.dp)
+                                    .padding(horizontal = 14.dp)
                                     .testTag("options_back_button"),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -355,16 +359,16 @@ fun OptionsMenuOverlay(
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                     contentDescription = "Voltar",
-                                    tint = CombatColors.AmberGold,
-                                    modifier = Modifier.size(18.dp)
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp)
                                 )
                                 Text(
                                     text = "VOLTAR",
-                                    color = Color.White,
+                                    color = Color(0xFFF8FAFC),
                                     fontFamily = RajdhaniFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp,
-                                    letterSpacing = 1.1.sp
+                                    letterSpacing = 1.4.sp
                                 )
                             }
                         }
@@ -374,42 +378,49 @@ fun OptionsMenuOverlay(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         val visibleTabs = if (codesUnlocked) OptionsTab.entries else OptionsTab.entries.filter { it != OptionsTab.CODES }
                         visibleTabs.forEach { tab ->
                             val selected = activeTab == tab
-                            val accent = if (tab == OptionsTab.CODES) CombatColors.AmberGold else CombatColors.AmberGold
                             Row(
                                 modifier = Modifier
                                     .height(48.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (selected) accent else Color(0xC80A0E15))
-                                    .border(
-                                        width = if (selected) 1.5.dp else 1.dp,
-                                        color = if (selected) Color.White else Color.White.copy(alpha = 0.16f),
-                                        shape = RoundedCornerShape(10.dp)
+                                    .background(
+                                        if (selected) Color(0xFFF1F5F9) else Color(0x66090E17),
+                                        RoundedCornerShape(2.dp)
                                     )
                                     .clickable { activeTab = tab }
-                                    .padding(horizontal = 12.dp)
                                     .testTag("options_tab_${tab.name.lowercase()}"),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = tab.icon,
-                                    contentDescription = tab.label,
-                                    tint = if (selected) Color(0xFF06080C) else accent,
-                                    modifier = Modifier.size(16.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .width(if (selected) 3.dp else 0.dp)
+                                        .fillMaxHeight()
+                                        .background(CombatColors.AmberGold)
                                 )
-                                Text(
-                                    text = tab.label,
-                                    color = if (selected) Color(0xFF06080C) else Color.White,
-                                    fontFamily = RajdhaniFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
-                                    maxLines = 1
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = tab.icon,
+                                        contentDescription = tab.label,
+                                        tint = if (selected) Color(0xFF070B11) else Color(0xFFCBD5E1),
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Text(
+                                        text = tab.label,
+                                        color = if (selected) Color(0xFF070B11) else Color(0xFFF8FAFC),
+                                        fontFamily = RajdhaniFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.5.sp,
+                                        letterSpacing = 1.2.sp,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
                     }
@@ -418,14 +429,13 @@ fun OptionsMenuOverlay(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .aaaCarbonGlassPanel(
-                                accent = CombatColors.AmberGold,
-                                shape = AaaCardShape,
-                                baseAlpha = 0.88f,
-                                borderWidth = 1.2.dp,
-                                showTopAccentBar = true,
-                                showCornerTicks = true
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(Color(0xD9070B12), Color(0xA60A1019))
+                                ),
+                                RoundedCornerShape(2.dp)
                             )
+                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(2.dp))
                             .padding(14.dp)
                     ) {
                         detailPaneContent()
@@ -441,30 +451,54 @@ fun OptionsMenuOverlay(
                     // Left Need for Speed Most Wanted-style vertical selector
                     Column(
                         modifier = Modifier
-                            .widthIn(min = 200.dp, max = 238.dp)
+                            .widthIn(min = 210.dp, max = 250.dp)
                             .fillMaxHeight()
                     ) {
-                        Text(
-                            text = "OPÇÕES",
-                            color = Color.White,
-                            fontFamily = RajdhaniFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 24.sp,
-                            letterSpacing = 3.sp
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(3.dp)
+                                    .height(34.dp)
+                                    .background(CombatColors.AmberGold)
+                            )
+                            Column {
+                                Text(
+                                    text = "OPÇÕES",
+                                    color = Color(0xFFF8FAFC),
+                                    fontFamily = RajdhaniFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 28.sp,
+                                    letterSpacing = 3.2.sp
+                                )
+                                Text(
+                                    text = "CONFIGURAÇÕES",
+                                    color = Color(0xFF94A3B8),
+                                    fontFamily = OrbitronFamily,
+                                    fontSize = 7.5.sp,
+                                    letterSpacing = 1.6.sp
+                                )
+                            }
+                        }
                         Box(
                             modifier = Modifier
-                                .padding(top = 2.dp, bottom = 10.dp)
-                                .width(46.dp)
-                                .height(2.5.dp)
-                                .background(CombatColors.AmberGold)
+                                .fillMaxWidth()
+                                .padding(top = 8.dp, bottom = 10.dp)
+                                .height(1.dp)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.04f))
+                                    )
+                                )
                         )
 
                         Column(
                             modifier = Modifier
                                 .weight(1f)
                                 .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             OptionRowItem(
                                 tab = OptionsTab.GRAPHICS,
@@ -495,44 +529,53 @@ fun OptionsMenuOverlay(
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
 
                         val sideCtx = LocalContext.current
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
-                                .clip(OptionSlantShape)
-                                .background(CombatColors.CyanNeon.copy(alpha = 0.14f))
-                                .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.6f), OptionSlantShape)
+                                .background(Color(0x66090E17), RoundedCornerShape(2.dp))
+                                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(2.dp))
                                 .clickable {
                                     activeTab = OptionsTab.UPDATES
                                     GitHubUpdater.checkForUpdates(sideCtx, forceManual = true)
                                 }
-                                .padding(horizontal = 16.dp)
                                 .testTag("options_sidebar_update_button"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.SystemUpdate,
-                                contentDescription = "Procurar atualizações",
-                                tint = CombatColors.CyanNeon,
-                                modifier = Modifier.size(18.dp)
+                            Box(
+                                modifier = Modifier
+                                    .width(2.dp)
+                                    .fillMaxHeight()
+                                    .background(CombatColors.AmberGold.copy(alpha = 0.7f))
                             )
-                            Text(
-                                text = "PROCURAR ATUALIZAÇÕES",
-                                color = CombatColors.CyanNeon,
-                                fontFamily = RajdhaniFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.5.sp,
-                                letterSpacing = 0.9.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.SystemUpdate,
+                                    contentDescription = "Procurar atualizações",
+                                    tint = CombatColors.AmberGold,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "PROCURAR ATUALIZAÇÕES",
+                                    color = Color(0xFFF8FAFC),
+                                    fontFamily = RajdhaniFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
+                                    letterSpacing = 1.2.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
 
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(4.dp))
 
                         var backFocused by remember { mutableStateOf(false) }
                         Row(
@@ -540,39 +583,51 @@ fun OptionsMenuOverlay(
                                 .fillMaxWidth()
                                 .height(48.dp)
                                 .onFocusChanged { backFocused = it.isFocused }
-                                .clip(OptionSlantShape)
-                                .background(if (backFocused) CombatColors.AmberGold else Color(0xE01A2230))
+                                .background(
+                                    if (backFocused) Color(0xFFF1F5F9) else Color(0x88090E17),
+                                    RoundedCornerShape(2.dp)
+                                )
                                 .border(
-                                    width = if (backFocused) 2.5.dp else 1.dp,
-                                    color = if (backFocused) Color.White else Color.White.copy(alpha = 0.2f),
-                                    shape = OptionSlantShape
+                                    width = 1.dp,
+                                    color = if (backFocused) Color.White else Color.White.copy(alpha = 0.14f),
+                                    shape = RoundedCornerShape(2.dp)
                                 )
                                 .clickable(onClick = onBack)
-                                .padding(horizontal = 18.dp)
                                 .testTag("options_back_button"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Voltar",
-                                tint = CombatColors.AmberGold,
-                                modifier = Modifier.size(18.dp)
+                            Box(
+                                modifier = Modifier
+                                    .width(if (backFocused) 4.dp else 2.dp)
+                                    .fillMaxHeight()
+                                    .background(if (backFocused) CombatColors.AmberGold else Color.White.copy(alpha = 0.35f))
                             )
-                            Text(
-                                text = "VOLTAR",
-                                color = Color.White,
-                                fontFamily = RajdhaniFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                letterSpacing = 1.4.sp
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Voltar",
+                                    tint = if (backFocused) Color(0xFF070B11) else Color(0xFFF8FAFC),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "VOLTAR",
+                                    color = if (backFocused) Color(0xFF070B11) else Color(0xFFF8FAFC),
+                                    fontFamily = RajdhaniFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.5.sp,
+                                    letterSpacing = 1.8.sp
+                                )
+                            }
                         }
                         Text(
-                            text = "L1/R1 ABAS  ·  ▲▼◄► NAVEGAR / AJUSTAR  ·  A OK  ·  B VOLTAR",
-                            color = CombatColors.SlateMuted.copy(alpha = 0.85f),
+                            text = "L1/R1 ABAS · ▲▼◄► AJUSTAR · B VOLTAR",
+                            color = Color(0xFF64748B),
                             fontFamily = OrbitronFamily,
-                            fontSize = 8.sp,
+                            fontSize = 7.sp,
                             letterSpacing = 0.6.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -580,19 +635,18 @@ fun OptionsMenuOverlay(
                         )
                     }
 
-                    // Right sleek detail pane
+                    // Right sleek GRID 2 detail pane
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .aaaCarbonGlassPanel(
-                                accent = CombatColors.AmberGold,
-                                shape = AaaCardShape,
-                                baseAlpha = 0.88f,
-                                borderWidth = 1.2.dp,
-                                showTopAccentBar = true,
-                                showCornerTicks = true
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(Color(0xD9070B12), Color(0xA60A1019))
+                                ),
+                                RoundedCornerShape(2.dp)
                             )
+                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(2.dp))
                             .padding(18.dp)
                     ) {
                         detailPaneContent()
@@ -612,7 +666,7 @@ private fun OptionRowItem(
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
-    val bright = focused || selected
+    val active = focused || selected
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -623,12 +677,13 @@ private fun OptionRowItem(
                     onClick()
                 }
             }
-            .clip(OptionSlantShape)
-            .background(if (bright) accent else Color(0xB80A0E15))
-            .border(
-                width = if (focused) 2.5.dp else 0.dp,
-                color = if (focused) Color.White else Color.Transparent,
-                shape = OptionSlantShape
+            .background(
+                when {
+                    selected -> if (focused) Color.White else Color(0xFFF1F5F9)
+                    focused -> Color(0xB81E293B)
+                    else -> Color(0x66090E17)
+                },
+                RoundedCornerShape(2.dp)
             )
             .clickable(onClick = onClick)
             .testTag("options_tab_${tab.name.lowercase()}"),
@@ -636,30 +691,30 @@ private fun OptionRowItem(
     ) {
         Box(
             modifier = Modifier
-                .width(if (selected) 0.dp else 3.dp)
+                .width(if (active) 4.dp else 2.dp)
                 .fillMaxHeight()
-                .background(if (tab == OptionsTab.CODES) CombatColors.AmberGold else Color.White.copy(alpha = 0.25f))
+                .background(if (active) accent else Color.White.copy(alpha = 0.28f))
         )
         Row(
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 18.dp),
+                .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Icon(
                 imageVector = tab.icon,
                 contentDescription = tab.label,
-                tint = if (selected) Color(0xFF06080C) else accent,
-                modifier = Modifier.size(18.dp)
+                tint = if (selected) Color(0xFF070B11) else Color(0xFFCBD5E1),
+                modifier = Modifier.size(16.dp)
             )
             Text(
                 text = tab.label,
-                color = if (selected) Color(0xFF06080C) else Color.White,
+                color = if (selected) Color(0xFF070B11) else Color(0xFFF8FAFC),
                 fontFamily = RajdhaniFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
-                letterSpacing = 1.4.sp,
+                fontSize = 14.5.sp,
+                letterSpacing = 1.8.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -669,21 +724,32 @@ private fun OptionRowItem(
 
 @Composable
 private fun PaneHeader(title: String, subtitle: String? = null) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            text = title,
-            color = CombatColors.AmberGold,
-            fontFamily = OrbitronFamily,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 11.sp,
-            letterSpacing = 1.6.sp
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = title,
+                color = Color(0xFFF8FAFC),
+                fontFamily = OrbitronFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp,
+                letterSpacing = 1.8.sp
+            )
+            Box(
+                modifier = Modifier
+                    .width(22.dp)
+                    .height(2.dp)
+                    .background(CombatColors.AmberGold)
+            )
+        }
         if (subtitle != null) {
             Text(
                 text = subtitle,
-                color = CombatColors.SlateMuted,
+                color = Color(0xFF94A3B8),
                 fontFamily = InterFamily,
-                fontSize = 11.5.sp
+                fontSize = 11.sp
             )
         }
     }
@@ -759,22 +825,22 @@ private fun GraphicsOptionsPane(
                                     }
                                 } else false
                             }
-                            .clip(RoundedCornerShape(8.dp))
                             .background(
                                 when {
-                                    focused -> CombatColors.AmberGold
-                                    active -> CombatColors.AmberGold.copy(alpha = 0.85f)
-                                    else -> Color(0xFF141B26)
-                                }
+                                    active -> if (focused) Color.White else Color(0xFFF1F5F9)
+                                    focused -> Color(0xB81E293B)
+                                    else -> Color(0x66090E17)
+                                },
+                                RoundedCornerShape(2.dp)
                             )
                             .border(
-                                width = if (focused) 2.5.dp else 1.dp,
+                                width = 1.dp,
                                 color = when {
                                     focused -> Color.White
                                     active -> CombatColors.AmberGold
-                                    else -> Color.White.copy(alpha = 0.14f)
+                                    else -> Color.White.copy(alpha = 0.12f)
                                 },
-                                shape = RoundedCornerShape(8.dp)
+                                shape = RoundedCornerShape(2.dp)
                             )
                             .clickable { onSelectQuality(q) }
                             .padding(horizontal = 8.dp, vertical = 10.dp),
@@ -782,10 +848,11 @@ private fun GraphicsOptionsPane(
                     ) {
                         Text(
                             text = q.label.uppercase(),
-                            color = if (active || focused) Color(0xFF06080C) else Color.White,
+                            color = if (active) Color(0xFF070B11) else Color(0xFFF8FAFC),
                             fontFamily = RajdhaniFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp
+                            fontSize = 13.sp,
+                            letterSpacing = 1.2.sp
                         )
                     }
                 }
@@ -838,24 +905,24 @@ private fun GraphicsOptionsPane(
                                     }
                                 } else false
                             }
-                            .clip(RoundedCornerShape(8.dp))
                             .background(
                                 when {
-                                    focused -> CombatColors.CyanNeon
-                                    active -> CombatColors.CyanNeon.copy(alpha = 0.85f)
-                                    supported -> Color(0xFF141B26)
-                                    else -> Color(0xFF0D1118)
-                                }
+                                    active -> if (focused) Color.White else Color(0xFFF1F5F9)
+                                    focused -> Color(0xB81E293B)
+                                    supported -> Color(0x66090E17)
+                                    else -> Color(0x33090E17)
+                                },
+                                RoundedCornerShape(2.dp)
                             )
                             .border(
-                                width = if (focused) 2.5.dp else 1.dp,
+                                width = 1.dp,
                                 color = when {
                                     focused -> Color.White
-                                    active -> CombatColors.CyanNeon
-                                    supported -> Color.White.copy(alpha = 0.14f)
+                                    active -> CombatColors.AmberGold
+                                    supported -> Color.White.copy(alpha = 0.12f)
                                     else -> Color.White.copy(alpha = 0.05f)
                                 },
-                                shape = RoundedCornerShape(8.dp)
+                                shape = RoundedCornerShape(2.dp)
                             )
                             .clickable(enabled = supported) { onSelectAntiAliasing(aa) }
                             .padding(vertical = 10.dp),
@@ -864,13 +931,13 @@ private fun GraphicsOptionsPane(
                         Text(
                             text = aa.label.uppercase(),
                             color = when {
-                                active || focused -> Color(0xFF06080C)
-                                supported -> Color.White
-                                else -> CombatColors.SlateMuted.copy(alpha = 0.45f)
+                                active -> Color(0xFF070B11)
+                                supported -> Color(0xFFF8FAFC)
+                                else -> Color(0xFF64748B).copy(alpha = 0.5f)
                             },
                             fontFamily = OrbitronFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 10.5.sp
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.sp
                         )
                     }
                 }
@@ -893,6 +960,7 @@ private fun GraphicsOptionsPane(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SoundOptionsPane(
     musicVolume: Float,
@@ -919,13 +987,14 @@ private fun SoundOptionsPane(
     ) {
         PaneHeader("SOM", "Escolha a música do menu e os estilos de efeitos")
 
-        // Volume sliders
+        // Flat hairline volume sliders
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color(0xFF121822), RoundedCornerShape(10.dp))
+                .background(Color(0x66090E17), RoundedCornerShape(2.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(2.dp))
                 .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -934,28 +1003,31 @@ private fun SoundOptionsPane(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     IconButton(onClick = onToggleMusicMute) {
                         Icon(
                             imageVector = if (musicMuted) Icons.Filled.MusicOff else Icons.Filled.MusicNote,
                             contentDescription = "Alternar Música",
-                            tint = if (musicMuted) CombatColors.SlateMuted else CombatColors.AmberGold
+                            tint = if (musicMuted) Color(0xFF64748B) else CombatColors.AmberGold,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                     Text(
                         text = "MÚSICA",
-                        color = Color.White,
+                        color = Color(0xFFF8FAFC),
                         fontFamily = RajdhaniFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp
+                        fontSize = 14.sp,
+                        letterSpacing = 1.4.sp
                     )
                 }
                 Text(
                     text = if (musicMuted) "MUDO" else "${(musicVolume * 100f).roundToInt()}%",
                     color = CombatColors.AmberGold,
                     fontFamily = OrbitronFamily,
-                    fontSize = 10.sp
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 9.5.sp
                 )
             }
             var musicSliderFocused by remember { mutableStateOf(false) }
@@ -963,10 +1035,31 @@ private fun SoundOptionsPane(
                 value = if (musicMuted) 0f else musicVolume,
                 onValueChange = onMusicVolumeChange,
                 valueRange = 0f..1.2f,
-                colors = SliderDefaults.colors(
-                    thumbColor = if (musicSliderFocused) Color.White else CombatColors.AmberGold,
-                    activeTrackColor = CombatColors.AmberGold
-                ),
+                track = { sliderState ->
+                    val frac = ((sliderState.value - sliderState.valueRange.start) /
+                        (sliderState.valueRange.endInclusive - sliderState.valueRange.start)).coerceIn(0f, 1f)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .background(Color.White.copy(alpha = 0.16f))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(frac)
+                                .fillMaxHeight()
+                                .background(if (musicMuted) Color(0xFF64748B) else CombatColors.AmberGold)
+                        )
+                    }
+                },
+                thumb = {
+                    Box(
+                        modifier = Modifier
+                            .width(if (musicSliderFocused) 6.dp else 4.dp)
+                            .height(14.dp)
+                            .background(if (musicSliderFocused) Color.White else if (musicMuted) Color(0xFF64748B) else CombatColors.AmberGold)
+                    )
+                },
                 modifier = Modifier
                     .onFocusChanged { musicSliderFocused = it.isFocused }
                     .onPreviewKeyEvent { ev ->
@@ -984,11 +1077,6 @@ private fun SoundOptionsPane(
                             }
                         } else false
                     }
-                    .border(
-                        width = if (musicSliderFocused) 2.dp else 0.dp,
-                        color = if (musicSliderFocused) CombatColors.AmberGold else Color.Transparent,
-                        shape = RoundedCornerShape(8.dp)
-                    )
                     .padding(horizontal = 4.dp)
                     .testTag("options_music_slider")
             )
@@ -1000,28 +1088,31 @@ private fun SoundOptionsPane(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     IconButton(onClick = onToggleMute) {
                         Icon(
                             imageVector = if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
                             contentDescription = "Alternar Efeitos",
-                            tint = if (muted) CombatColors.RoseAlert else CombatColors.CyanNeon
+                            tint = if (muted) CombatColors.RoseAlert else Color(0xFFF8FAFC),
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                     Text(
                         text = "EFEITOS & MOTOR",
-                        color = Color.White,
+                        color = Color(0xFFF8FAFC),
                         fontFamily = RajdhaniFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp
+                        fontSize = 14.sp,
+                        letterSpacing = 1.4.sp
                     )
                 }
                 Text(
                     text = if (muted) "MUDO" else "${(sfxVolume * 100f).roundToInt()}%",
-                    color = CombatColors.CyanNeon,
+                    color = Color(0xFFF8FAFC),
                     fontFamily = OrbitronFamily,
-                    fontSize = 10.sp
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 9.5.sp
                 )
             }
             var sfxSliderFocused by remember { mutableStateOf(false) }
@@ -1029,10 +1120,31 @@ private fun SoundOptionsPane(
                 value = if (muted) 0f else sfxVolume,
                 onValueChange = onSfxVolumeChange,
                 valueRange = 0f..1.2f,
-                colors = SliderDefaults.colors(
-                    thumbColor = if (sfxSliderFocused) Color.White else CombatColors.CyanNeon,
-                    activeTrackColor = CombatColors.CyanNeon
-                ),
+                track = { sliderState ->
+                    val frac = ((sliderState.value - sliderState.valueRange.start) /
+                        (sliderState.valueRange.endInclusive - sliderState.valueRange.start)).coerceIn(0f, 1f)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .background(Color.White.copy(alpha = 0.16f))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(frac)
+                                .fillMaxHeight()
+                                .background(if (muted) Color(0xFF64748B) else Color(0xFFF8FAFC))
+                        )
+                    }
+                },
+                thumb = {
+                    Box(
+                        modifier = Modifier
+                            .width(if (sfxSliderFocused) 6.dp else 4.dp)
+                            .height(14.dp)
+                            .background(if (sfxSliderFocused) CombatColors.AmberGold else if (muted) Color(0xFF64748B) else Color(0xFFF8FAFC))
+                    )
+                },
                 modifier = Modifier
                     .onFocusChanged { sfxSliderFocused = it.isFocused }
                     .onPreviewKeyEvent { ev ->
@@ -1050,11 +1162,6 @@ private fun SoundOptionsPane(
                             }
                         } else false
                     }
-                    .border(
-                        width = if (sfxSliderFocused) 2.dp else 0.dp,
-                        color = if (sfxSliderFocused) CombatColors.CyanNeon else Color.Transparent,
-                        shape = RoundedCornerShape(8.dp)
-                    )
                     .padding(horizontal = 4.dp)
                     .testTag("options_sfx_slider")
             )
@@ -1064,7 +1171,8 @@ private fun SoundOptionsPane(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color(0xFF121822), RoundedCornerShape(10.dp))
+                .background(Color(0x66090E17), RoundedCornerShape(2.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(2.dp))
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -1121,7 +1229,8 @@ private fun SoundOptionsPane(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color(0xFF121822), RoundedCornerShape(10.dp))
+                .background(Color(0x66090E17), RoundedCornerShape(2.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(2.dp))
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -1205,7 +1314,8 @@ private fun SoundOptionsPane(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color(0xFF121822), RoundedCornerShape(10.dp))
+                .background(Color(0x66090E17), RoundedCornerShape(2.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(2.dp))
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -1311,64 +1421,77 @@ private fun AudioChoiceCard(
         modifier = modifier
             .defaultMinSize(minHeight = 48.dp)
             .onFocusChanged { focused = it.isFocused }
-            .clip(RoundedCornerShape(8.dp))
             .background(
                 when {
-                    focused -> accent.copy(alpha = 0.34f)
-                    selected -> accent.copy(alpha = 0.18f)
-                    else -> Color(0xFF0A0F17)
-                }
+                    selected -> if (focused) Color.White else Color(0xFFF1F5F9)
+                    focused -> Color(0xB81E293B)
+                    else -> Color(0x66090E17)
+                },
+                RoundedCornerShape(2.dp)
             )
             .border(
-                width = if (focused) 2.5.dp else if (selected) 1.5.dp else 1.dp,
+                width = 1.dp,
                 color = when {
                     focused -> Color.White
                     selected -> accent
-                    else -> Color.White.copy(alpha = 0.1f)
+                    else -> Color.White.copy(alpha = 0.10f)
                 },
-                shape = RoundedCornerShape(8.dp)
+                shape = RoundedCornerShape(2.dp)
             )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+            .clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = title,
-            tint = if (selected) accent else CombatColors.SlateMuted,
-            modifier = Modifier.size(16.dp)
+        Box(
+            modifier = Modifier
+                .width(if (selected) 3.dp else 2.dp)
+                .fillMaxHeight()
+                .background(if (selected) accent else Color.White.copy(alpha = 0.16f))
         )
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(
-                text = title,
-                color = if (selected) Color.White else CombatColors.SlateText,
-                fontFamily = RajdhaniFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = title,
+                tint = if (selected) Color(0xFF070B11) else Color(0xFF94A3B8),
+                modifier = Modifier.size(15.dp)
             )
-            Text(
-                text = subtitle,
-                color = CombatColors.SlateMuted,
-                fontFamily = InterFamily,
-                fontSize = 10.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        if (badge != null) {
-            Text(
-                text = badge,
-                color = Color(0xFF06080C),
-                fontFamily = OrbitronFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 8.sp,
-                modifier = Modifier
-                    .background(accent, RoundedCornerShape(4.dp))
-                    .padding(horizontal = 5.dp, vertical = 2.dp)
-            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(
+                    text = title.uppercase(),
+                    color = if (selected) Color(0xFF070B11) else Color(0xFFF8FAFC),
+                    fontFamily = RajdhaniFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.5.sp,
+                    letterSpacing = 0.9.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    color = if (selected) Color(0xFF475569) else Color(0xFF94A3B8),
+                    fontFamily = InterFamily,
+                    fontSize = 9.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (badge != null) {
+                Text(
+                    text = badge,
+                    color = Color(0xFF070B11),
+                    fontFamily = OrbitronFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 7.5.sp,
+                    modifier = Modifier
+                        .background(accent, RoundedCornerShape(1.dp))
+                        .padding(horizontal = 5.dp, vertical = 2.dp)
+                )
+            }
         }
     }
 }
@@ -1386,33 +1509,34 @@ private fun AudioPackChip(
         modifier = modifier
             .defaultMinSize(minHeight = 48.dp)
             .onFocusChanged { focused = it.isFocused }
-            .clip(RoundedCornerShape(8.dp))
             .background(
                 when {
-                    focused -> accent
-                    selected -> accent.copy(alpha = 0.85f)
-                    else -> Color(0xFF0A0F17)
-                }
+                    selected -> if (focused) Color.White else Color(0xFFF1F5F9)
+                    focused -> Color(0xB81E293B)
+                    else -> Color(0x66090E17)
+                },
+                RoundedCornerShape(2.dp)
             )
             .border(
-                width = if (focused) 2.5.dp else 1.dp,
+                width = 1.dp,
                 color = when {
                     focused -> Color.White
                     selected -> accent
-                    else -> Color.White.copy(alpha = 0.14f)
+                    else -> Color.White.copy(alpha = 0.12f)
                 },
-                shape = RoundedCornerShape(8.dp)
+                shape = RoundedCornerShape(2.dp)
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = label,
-            color = if (selected || focused) Color(0xFF06080C) else Color.White,
+            text = label.uppercase(),
+            color = if (selected) Color(0xFF070B11) else Color(0xFFF8FAFC),
             fontFamily = RajdhaniFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = 12.5.sp,
+            fontSize = 12.sp,
+            letterSpacing = 1.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center
@@ -1433,12 +1557,14 @@ private fun AudioPreviewButton(
         modifier = modifier
             .defaultMinSize(minHeight = 48.dp)
             .onFocusChanged { focused = it.isFocused }
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (focused) accent.copy(alpha = 0.28f) else accent.copy(alpha = 0.10f))
+            .background(
+                if (focused) Color(0xB81E293B) else Color(0x66090E17),
+                RoundedCornerShape(2.dp)
+            )
             .border(
-                width = if (focused) 2.5.dp else 1.dp,
-                color = if (focused) Color.White else accent.copy(alpha = 0.38f),
-                shape = RoundedCornerShape(8.dp)
+                width = 1.dp,
+                color = if (focused) Color.White else Color.White.copy(alpha = 0.16f),
+                shape = RoundedCornerShape(2.dp)
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 6.dp),
@@ -1451,13 +1577,14 @@ private fun AudioPreviewButton(
             tint = accent,
             modifier = Modifier.size(14.dp)
         )
-        Spacer(modifier = Modifier.width(4.dp))
+        Spacer(modifier = Modifier.width(5.dp))
         Text(
-            text = label,
-            color = Color.White,
+            text = label.uppercase(),
+            color = Color(0xFFF8FAFC),
             fontFamily = RajdhaniFamily,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            fontSize = 11.5.sp,
+            letterSpacing = 0.9.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -1528,22 +1655,22 @@ private fun ControlsOptionsPane(
                                 true
                             } else false
                         }
-                        .clip(RoundedCornerShape(10.dp))
                         .background(
                             when {
-                                cardFocused -> CombatColors.CyanNeon.copy(alpha = 0.24f)
-                                selected -> CombatColors.CyanNeon.copy(alpha = 0.14f)
-                                else -> Color(0xFF121822)
-                            }
+                                selected -> if (cardFocused) Color.White else Color(0xFFF1F5F9)
+                                cardFocused -> Color(0xB81E293B)
+                                else -> Color(0x66090E17)
+                            },
+                            RoundedCornerShape(2.dp)
                         )
                         .border(
-                            width = if (cardFocused || selected) 2.dp else 1.dp,
+                            width = 1.dp,
                             color = when {
                                 cardFocused -> Color.White
-                                selected -> CombatColors.CyanNeon
-                                else -> Color.White.copy(alpha = 0.12f)
+                                selected -> CombatColors.AmberGold
+                                else -> Color.White.copy(alpha = 0.10f)
                             },
-                            shape = RoundedCornerShape(10.dp)
+                            shape = RoundedCornerShape(2.dp)
                         )
                         .clickable { onSelectTouchMode(mode) }
                         .padding(horizontal = 12.dp, vertical = 10.dp)
@@ -1553,32 +1680,33 @@ private fun ControlsOptionsPane(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(34.dp)
                             .background(
-                                if (selected) CombatColors.CyanNeon.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.06f),
-                                RoundedCornerShape(8.dp)
+                                if (selected) Color(0xFF070B11).copy(alpha = 0.10f) else Color.White.copy(alpha = 0.06f),
+                                RoundedCornerShape(2.dp)
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = icon,
                             contentDescription = mode.label,
-                            tint = if (selected) CombatColors.CyanNeon else CombatColors.SlateText,
-                            modifier = Modifier.size(20.dp)
+                            tint = if (selected) Color(0xFF070B11) else Color(0xFFCBD5E1),
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = mode.label.uppercase(),
-                            color = if (selected) Color.White else CombatColors.SlateText,
+                            color = if (selected) Color(0xFF070B11) else Color(0xFFF8FAFC),
                             fontFamily = RajdhaniFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
+                            fontSize = 14.sp,
+                            letterSpacing = 1.2.sp
                         )
                         if (mode.subtitle.isNotBlank()) {
                             Text(
                                 text = mode.subtitle,
-                                color = CombatColors.SlateMuted,
+                                color = if (selected) Color(0xFF475569) else Color(0xFF94A3B8),
                                 fontFamily = InterFamily,
                                 fontSize = 10.5.sp,
                                 maxLines = 2,
@@ -1590,8 +1718,8 @@ private fun ControlsOptionsPane(
                         Icon(
                             imageVector = Icons.Filled.CheckCircle,
                             contentDescription = "Selecionado",
-                            tint = CombatColors.CyanNeon,
-                            modifier = Modifier.size(20.dp)
+                            tint = CombatColors.AmberGold,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -1669,12 +1797,14 @@ private fun ControlsOptionsPane(
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 48.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (active) CombatColors.CyanNeon.copy(alpha = 0.22f) else Color(0xFF121822))
+                                .background(
+                                    if (active) Color(0xFFF1F5F9) else Color(0x66090E17),
+                                    RoundedCornerShape(2.dp)
+                                )
                                 .border(
-                                    width = if (active) 2.dp else 1.dp,
-                                    color = if (active) CombatColors.CyanNeon else Color.White.copy(alpha = 0.12f),
-                                    shape = RoundedCornerShape(8.dp)
+                                    width = 1.dp,
+                                    color = if (active) CombatColors.AmberGold else Color.White.copy(alpha = 0.12f),
+                                    shape = RoundedCornerShape(2.dp)
                                 )
                                 .clickable { onSelectTiltLayout(layout) }
                                 .padding(horizontal = 6.dp, vertical = 8.dp)
@@ -1682,11 +1812,12 @@ private fun ControlsOptionsPane(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = layout.label,
-                                color = if (active) Color.White else CombatColors.SlateText,
+                                text = layout.label.uppercase(),
+                                color = if (active) Color(0xFF070B11) else Color(0xFFF8FAFC),
                                 fontFamily = RajdhaniFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp,
+                                letterSpacing = 1.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -1762,8 +1893,8 @@ private fun ControlsOptionsPane(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color(0xFF0E1624), RoundedCornerShape(12.dp))
-                .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
+                .background(Color(0x66090E17), RoundedCornerShape(2.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(2.dp))
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -1787,30 +1918,32 @@ private fun ControlsOptionsPane(
                 tag = "options_vibration_slider",
                 onValueChange = onSetVibrationStrength
             )
-            Button(
-                onClick = onPreviewVibration,
-                enabled = audioSettings.vibrationEnabled,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = CombatColors.AmberGold.copy(alpha = 0.2f),
-                    contentColor = CombatColors.AmberGold
-                ),
-                border = androidx.compose.foundation.BorderStroke(1.dp, CombatColors.AmberGold.copy(alpha = 0.55f)),
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 48.dp)
-                    .testTag("options_vibration_test_button")
+                    .background(Color(0x99070B12), RoundedCornerShape(2.dp))
+                    .border(1.dp, if (audioSettings.vibrationEnabled) CombatColors.AmberGold.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.1f), RoundedCornerShape(2.dp))
+                    .clickable(enabled = audioSettings.vibrationEnabled, onClick = onPreviewVibration)
+                    .padding(horizontal = 14.dp)
+                    .testTag("options_vibration_test_button"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
             ) {
                 Icon(
                     imageVector = Icons.Filled.Vibration,
                     contentDescription = "Testar vibração",
-                    modifier = Modifier.size(18.dp)
+                    tint = if (audioSettings.vibrationEnabled) CombatColors.AmberGold else Color(0xFF64748B),
+                    modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "TESTAR VIBRAÇÃO",
+                    color = if (audioSettings.vibrationEnabled) Color(0xFFF8FAFC) else Color(0xFF64748B),
                     fontFamily = RajdhaniFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp
+                    fontSize = 13.sp,
+                    letterSpacing = 1.4.sp
                 )
             }
         }
@@ -1823,12 +1956,14 @@ private fun ControlsOptionsPane(
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 56.dp)
                 .onFocusChanged { clearFocused = it.isFocused }
-                .clip(RoundedCornerShape(10.dp))
-                .background(if (clearFocused) CombatColors.RoseAlert.copy(alpha = 0.28f) else CombatColors.RoseAlert.copy(alpha = 0.12f))
+                .background(
+                    if (clearFocused) CombatColors.RoseAlert.copy(alpha = 0.24f) else Color(0x66090E17),
+                    RoundedCornerShape(2.dp)
+                )
                 .border(
-                    width = if (clearFocused) 2.5.dp else 1.dp,
-                    color = if (clearFocused) Color.White else CombatColors.RoseAlert.copy(alpha = 0.5f),
-                    shape = RoundedCornerShape(10.dp)
+                    width = 1.dp,
+                    color = if (clearFocused) Color.White else CombatColors.RoseAlert.copy(alpha = 0.45f),
+                    shape = RoundedCornerShape(2.dp)
                 )
                 .clickable { showConfirmReset = true }
                 .padding(horizontal = 14.dp, vertical = 10.dp)
@@ -1926,12 +2061,14 @@ private fun OptionToggleRow(
                     true
                 } else false
             }
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (focused) CombatColors.AmberGold.copy(alpha = 0.18f) else Color(0xFF121822))
+            .background(
+                if (focused) Color.White.copy(alpha = 0.12f) else Color(0x55090E17),
+                RoundedCornerShape(2.dp)
+            )
             .border(
-                width = if (focused) 2.5.dp else 1.dp,
-                color = if (focused) Color.White else Color.Transparent,
-                shape = RoundedCornerShape(10.dp)
+                width = 1.dp,
+                color = if (focused) Color.White else Color.White.copy(alpha = 0.08f),
+                shape = RoundedCornerShape(2.dp)
             )
             .clickable(onClick = onToggle)
             .padding(horizontal = 14.dp, vertical = 6.dp)
@@ -1940,23 +2077,28 @@ private fun OptionToggleRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = label,
-            color = Color.White,
+            text = label.uppercase(),
+            color = if (focused) Color.White else Color(0xFFCBD5E1),
             fontFamily = RajdhaniFamily,
             fontWeight = FontWeight.SemiBold,
-            fontSize = 14.sp
+            fontSize = 13.5.sp,
+            letterSpacing = 1.3.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
         )
-        Switch(
-            checked = checked,
-            onCheckedChange = { onToggle() },
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color(0xFF06080C),
-                checkedTrackColor = CombatColors.AmberGold
-            )
+        Text(
+            text = if (checked) "ON" else "OFF",
+            color = if (checked) CombatColors.AmberGold else Color(0xFF64748B),
+            fontFamily = OrbitronFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 9.sp,
+            letterSpacing = 1.sp
         )
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun OptionSliderRow(
     label: String,
@@ -1979,28 +2121,50 @@ private fun OptionSliderRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = label,
-                color = Color.White,
+                text = label.uppercase(),
+                color = Color(0xFFCBD5E1),
                 fontFamily = RajdhaniFamily,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 13.5.sp
+                fontSize = 13.sp,
+                letterSpacing = 1.2.sp
             )
             Text(
                 text = valueText,
                 color = accent,
                 fontFamily = OrbitronFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 10.sp
+                fontSize = 9.5.sp
             )
         }
         Slider(
             value = value.coerceIn(valueRange.start, valueRange.endInclusive),
             onValueChange = onValueChange,
             valueRange = valueRange,
-            colors = SliderDefaults.colors(
-                thumbColor = if (focused) Color.White else accent,
-                activeTrackColor = accent
-            ),
+            track = { sliderState ->
+                val frac = ((sliderState.value - sliderState.valueRange.start) /
+                    (sliderState.valueRange.endInclusive - sliderState.valueRange.start)).coerceIn(0f, 1f)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(Color.White.copy(alpha = 0.16f))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(frac)
+                            .fillMaxHeight()
+                            .background(accent)
+                    )
+                }
+            },
+            thumb = {
+                Box(
+                    modifier = Modifier
+                        .width(if (focused) 6.dp else 4.dp)
+                        .height(14.dp)
+                        .background(if (focused) Color.White else accent)
+                )
+            },
             modifier = Modifier
                 .onFocusChanged { focused = it.isFocused }
                 .onPreviewKeyEvent { ev ->
@@ -2018,11 +2182,6 @@ private fun OptionSliderRow(
                         }
                     } else false
                 }
-                .border(
-                    width = if (focused) 2.dp else 0.dp,
-                    color = if (focused) accent else Color.Transparent,
-                    shape = RoundedCornerShape(8.dp)
-                )
                 .padding(horizontal = 4.dp)
                 .testTag(tag)
         )
@@ -2058,7 +2217,8 @@ private fun RecordsOptionsPane(career: CareerRecords) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color(0xFF121822), RoundedCornerShape(8.dp))
+                        .background(Color(0x55090E17), RoundedCornerShape(2.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(2.dp))
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -2102,14 +2262,21 @@ private fun RecordsOptionsPane(career: CareerRecords) {
 private fun RecordMetricBox(label: String, value: String, accent: Color, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
-            .background(Color(0xFF121822), RoundedCornerShape(8.dp))
-            .border(1.dp, accent.copy(alpha = 0.28f), RoundedCornerShape(8.dp))
-            .padding(vertical = 8.dp, horizontal = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .background(Color(0x66090E17), RoundedCornerShape(2.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(2.dp))
+            .padding(vertical = 8.dp, horizontal = 8.dp),
+        horizontalAlignment = Alignment.Start
     ) {
+        Box(
+            modifier = Modifier
+                .width(18.dp)
+                .height(2.dp)
+                .background(accent)
+        )
+        Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = value,
-            color = accent,
+            color = Color(0xFFF8FAFC),
             fontFamily = OrbitronFamily,
             fontWeight = FontWeight.Bold,
             fontSize = 13.sp,
@@ -2117,10 +2284,10 @@ private fun RecordMetricBox(label: String, value: String, accent: Color, modifie
         )
         Text(
             text = label,
-            color = CombatColors.SlateMuted,
+            color = Color(0xFF94A3B8),
             fontFamily = OrbitronFamily,
-            fontSize = 7.5.sp,
-            letterSpacing = 0.8.sp
+            fontSize = 7.sp,
+            letterSpacing = 0.9.sp
         )
     }
 }
@@ -2325,8 +2492,8 @@ private fun CodesOptionsPane(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(CombatColors.AmberGold.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
-                    .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                    .background(CombatColors.AmberGold.copy(alpha = 0.12f), RoundedCornerShape(2.dp))
+                    .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.4f), RoundedCornerShape(2.dp))
                     .padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -2352,6 +2519,7 @@ private fun CodesOptionsPane(
                 enabled = career.cheatPassPurchased,
                 placeholder = { Text("Ex.: UNLEASH", fontSize = 12.sp) },
                 singleLine = true,
+                shape = RoundedCornerShape(2.dp),
                 modifier = Modifier
                     .weight(1f)
                     .testTag("options_cheat_input")
@@ -2365,10 +2533,10 @@ private fun CodesOptionsPane(
                 },
                 enabled = career.cheatPassPurchased,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = CombatColors.AmberGold,
-                    contentColor = Color(0xFF06080C)
+                    containerColor = Color(0xFFF1F5F9),
+                    contentColor = Color(0xFF070B11)
                 ),
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(2.dp),
                 modifier = Modifier
                     .height(52.dp)
                     .testTag("options_cheat_apply_button")
@@ -2377,7 +2545,8 @@ private fun CodesOptionsPane(
                     text = "ATIVAR",
                     fontFamily = RajdhaniFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp
+                    fontSize = 14.sp,
+                    letterSpacing = 1.4.sp
                 )
             }
         }
@@ -2414,8 +2583,8 @@ private fun CodesOptionsPane(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFF121822), RoundedCornerShape(8.dp))
-                            .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
+                            .background(Color(0x66090E17), RoundedCornerShape(2.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(2.dp))
                             .padding(horizontal = 12.dp, vertical = 9.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
@@ -2467,8 +2636,8 @@ private fun UpdatesOptionsPane() {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color(0xFF121822), RoundedCornerShape(10.dp))
-                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
+                .background(Color(0x66090E17), RoundedCornerShape(2.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(2.dp))
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -2476,14 +2645,14 @@ private fun UpdatesOptionsPane() {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = "VERSÃO INSTALADA",
-                    color = CombatColors.SlateMuted,
+                    color = Color(0xFF94A3B8),
                     fontFamily = OrbitronFamily,
-                    fontSize = 9.sp,
+                    fontSize = 8.5.sp,
                     letterSpacing = 1.2.sp
                 )
                 Text(
                     text = GitHubUpdater.getInstalledBuildLabel(context),
-                    color = Color.White,
+                    color = Color(0xFFF8FAFC),
                     fontFamily = RajdhaniFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 17.sp
@@ -2494,10 +2663,10 @@ private fun UpdatesOptionsPane() {
                 color = CombatColors.EmeraldGo,
                 fontFamily = OrbitronFamily,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 9.sp,
+                fontSize = 8.5.sp,
                 modifier = Modifier
-                    .background(CombatColors.EmeraldGo.copy(alpha = 0.15f), RoundedCornerShape(6.dp))
-                    .border(1.dp, CombatColors.EmeraldGo.copy(alpha = 0.4f), RoundedCornerShape(6.dp))
+                    .background(CombatColors.EmeraldGo.copy(alpha = 0.12f), RoundedCornerShape(2.dp))
+                    .border(1.dp, CombatColors.EmeraldGo.copy(alpha = 0.4f), RoundedCornerShape(2.dp))
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             )
         }
@@ -2514,8 +2683,8 @@ private fun UpdatesOptionsPane() {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color(0xFF121822), RoundedCornerShape(10.dp))
-                .border(1.dp, statusBoxColor.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                .background(Color(0x66090E17), RoundedCornerShape(2.dp))
+                .border(1.dp, statusBoxColor.copy(alpha = 0.4f), RoundedCornerShape(2.dp))
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {

@@ -151,34 +151,44 @@ fun StoreOverlay(
                         modifier = Modifier
                             .size(48.dp)
                             .onFocusChanged { backFocused = it.isFocused }
-                            .background(if (backFocused) CombatColors.AmberGold else Color(0xFF121822), RoundedCornerShape(10.dp))
+                            .background(
+                                if (backFocused) Color(0xB81E293B) else Color(0x66090E17),
+                                RoundedCornerShape(2.dp)
+                            )
                             .border(
-                                width = if (backFocused) 2.5.dp else 1.dp,
+                                width = 1.dp,
                                 color = if (backFocused) Color.White else Color.White.copy(alpha = 0.16f),
-                                shape = RoundedCornerShape(10.dp)
+                                shape = RoundedCornerShape(2.dp)
                             )
                             .testTag("store_back_button")
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Voltar ao menu",
-                            tint = if (backFocused) Color(0xFF06080C) else CombatColors.AmberGold
+                            tint = Color.White
                         )
                     }
+                    Box(
+                        modifier = Modifier
+                            .width(3.dp)
+                            .height(34.dp)
+                            .background(CombatColors.AmberGold)
+                    )
                     Column {
                         Text(
                             text = "LOJA OFICIAL",
-                            color = Color.White,
+                            color = Color(0xFFF8FAFC),
                             fontFamily = RajdhaniFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 22.sp,
-                            letterSpacing = 2.sp
+                            fontSize = 24.sp,
+                            letterSpacing = 2.6.sp
                         )
                         Text(
-                            text = "Exclusiva do menu principal",
-                            color = CombatColors.SlateMuted,
-                            fontFamily = InterFamily,
-                            fontSize = 11.sp
+                            text = "PACOTES & MELHORIAS",
+                            color = Color(0xFF94A3B8),
+                            fontFamily = OrbitronFamily,
+                            fontSize = 7.5.sp,
+                            letterSpacing = 1.4.sp
                         )
                     }
                 }
@@ -205,12 +215,12 @@ fun StoreOverlay(
                         .fillMaxWidth()
                         .background(
                             if (ok) CombatColors.EmeraldGo.copy(alpha = 0.16f) else CombatColors.RoseAlert.copy(alpha = 0.16f),
-                            RoundedCornerShape(8.dp)
+                            RoundedCornerShape(2.dp)
                         )
                         .border(
                             1.dp,
                             if (ok) CombatColors.EmeraldGo.copy(alpha = 0.5f) else CombatColors.RoseAlert.copy(alpha = 0.5f),
-                            RoundedCornerShape(8.dp)
+                            RoundedCornerShape(2.dp)
                         )
                         .clickable { feedback = null }
                         .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -244,13 +254,13 @@ fun StoreOverlay(
             ) {
                 Column(
                     modifier = Modifier.width(156.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     StoreTab.entries.forEachIndexed { tIdx, tab ->
                         val selected = activeTab == tab
                         var tabFocused by remember { mutableStateOf(false) }
                         val accent = when (tab) {
-                            StoreTab.CASH -> Color(0xFFFACC15)
+                            StoreTab.CASH -> CombatColors.AmberGold
                             StoreTab.BUNDLES -> CombatColors.EmeraldGo
                             StoreTab.POINTS -> CombatColors.CyanNeon
                             StoreTab.CODES -> CombatColors.AmberGold
@@ -267,37 +277,49 @@ fun StoreOverlay(
                                         feedback = null
                                     }
                                 }
-                                .clip(StoreSlantShape)
-                                .background(if (selected || tabFocused) accent else Color(0xB80A0E15))
-                                .then(
-                                    if (tabFocused) Modifier.border(2.5.dp, Color.White, StoreSlantShape)
-                                    else Modifier
+                                .background(
+                                    when {
+                                        selected -> if (tabFocused) Color.White else Color(0xFFF1F5F9)
+                                        tabFocused -> Color(0xB81E293B)
+                                        else -> Color(0x66090E17)
+                                    },
+                                    RoundedCornerShape(2.dp)
                                 )
                                 .clickable {
                                     activeTab = tab
                                     feedback = null
                                 }
-                                .padding(horizontal = 14.dp)
                                 .testTag("store_tab_${tab.name.lowercase()}"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = tab.icon,
-                                contentDescription = tab.label,
-                                tint = if (selected || tabFocused) Color(0xFF06080C) else accent,
-                                modifier = Modifier.size(18.dp)
+                            Box(
+                                modifier = Modifier
+                                    .width(if (selected || tabFocused) 4.dp else 2.dp)
+                                    .fillMaxHeight()
+                                    .background(if (selected || tabFocused) accent else Color.White.copy(alpha = 0.24f))
                             )
-                            Text(
-                                text = tab.label,
-                                color = if (selected || tabFocused) Color(0xFF06080C) else Color.White,
-                                fontFamily = RajdhaniFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                letterSpacing = 1.1.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = tab.icon,
+                                    contentDescription = tab.label,
+                                    tint = if (selected) Color(0xFF070B11) else Color(0xFFCBD5E1),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = tab.label,
+                                    color = if (selected) Color(0xFF070B11) else Color(0xFFF8FAFC),
+                                    fontFamily = RajdhaniFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                    letterSpacing = 1.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                     Spacer(Modifier.weight(1f))
@@ -314,8 +336,8 @@ fun StoreOverlay(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .background(Color(0xD80A0E16), RoundedCornerShape(12.dp))
-                        .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(12.dp))
+                        .background(Color(0xD80A0E16), RoundedCornerShape(2.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(2.dp))
                         .padding(14.dp)
                 ) {
                     Crossfade(targetState = activeTab, label = "storeTab") { tab ->
@@ -361,8 +383,8 @@ private fun CurrencyPill(
 ) {
     Row(
         modifier = Modifier
-            .background(Color(0xFF121822), RoundedCornerShape(8.dp))
-            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+            .background(Color(0xFF121822), RoundedCornerShape(2.dp))
+            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(2.dp))
             .padding(horizontal = 10.dp, vertical = 6.dp)
             .testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
@@ -413,12 +435,12 @@ private fun CashPacksPane(onSelectPack: (StoreCashPack) -> Unit) {
                         modifier = Modifier
                             .weight(1f)
                             .onFocusChanged { packFocused = it.isFocused }
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(2.dp))
                             .background(if (packFocused) Color(0xFF1D2736) else Color(0xFF121822))
                             .border(
                                 width = if (packFocused) 2.5.dp else 1.dp,
                                 color = if (packFocused) Color.White else Color(0xFFFACC15).copy(alpha = 0.35f),
-                                shape = RoundedCornerShape(10.dp)
+                                shape = RoundedCornerShape(2.dp)
                             )
                             .clickable { onSelectPack(pack) }
                             .padding(12.dp)
@@ -445,7 +467,7 @@ private fun CashPacksPane(onSelectPack: (StoreCashPack) -> Unit) {
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 7.5.sp,
                                     modifier = Modifier
-                                        .background(Color(0xFFFACC15), RoundedCornerShape(4.dp))
+                                        .background(Color(0xFFFACC15), RoundedCornerShape(2.dp))
                                         .padding(horizontal = 5.dp, vertical = 2.dp)
                                 )
                             }
@@ -467,8 +489,8 @@ private fun CashPacksPane(onSelectPack: (StoreCashPack) -> Unit) {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 36.dp)
-                                .background(Color(0xFFFACC15).copy(alpha = 0.16f), RoundedCornerShape(6.dp))
-                                .border(1.dp, Color(0xFFFACC15).copy(alpha = 0.5f), RoundedCornerShape(6.dp)),
+                                .background(Color(0xFFFACC15).copy(alpha = 0.16f), RoundedCornerShape(2.dp))
+                                .border(1.dp, Color(0xFFFACC15).copy(alpha = 0.5f), RoundedCornerShape(2.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -520,8 +542,8 @@ private fun BundlesPane(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF121822), RoundedCornerShape(10.dp))
-                    .border(1.dp, accent.copy(alpha = if (owned) 0.6f else 0.35f), RoundedCornerShape(10.dp))
+                    .background(Color(0xFF121822), RoundedCornerShape(2.dp))
+                    .border(1.dp, accent.copy(alpha = if (owned) 0.6f else 0.35f), RoundedCornerShape(2.dp))
                     .padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -529,7 +551,7 @@ private fun BundlesPane(
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .background(accent.copy(alpha = 0.16f), RoundedCornerShape(8.dp)),
+                        .background(accent.copy(alpha = 0.16f), RoundedCornerShape(2.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(Icons.Filled.DirectionsCar, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
@@ -559,12 +581,12 @@ private fun BundlesPane(
                         disabledContainerColor = Color(0xFF1F2937),
                         disabledContentColor = CombatColors.SlateMuted
                     ),
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(2.dp),
                     modifier = Modifier
                         .height(48.dp)
                         .onFocusChanged { buyFocused = it.isFocused }
                         .then(
-                            if (buyFocused) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(8.dp))
+                            if (buyFocused) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(2.dp))
                             else Modifier
                         )
                         .testTag("store_bundle_${bundle.id}")
@@ -616,8 +638,8 @@ private fun PointsPacksPane(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .background(Color(0xFF121822), RoundedCornerShape(10.dp))
-                            .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                            .background(Color(0xFF121822), RoundedCornerShape(2.dp))
+                            .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.35f), RoundedCornerShape(2.dp))
                             .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -641,7 +663,7 @@ private fun PointsPacksPane(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 7.5.sp,
                                     modifier = Modifier
-                                        .background(CombatColors.CyanNeon, RoundedCornerShape(4.dp))
+                                        .background(CombatColors.CyanNeon, RoundedCornerShape(2.dp))
                                         .padding(horizontal = 5.dp, vertical = 2.dp)
                                 )
                             }
@@ -656,13 +678,13 @@ private fun PointsPacksPane(
                                 disabledContainerColor = Color(0xFF1F2937),
                                 disabledContentColor = CombatColors.SlateMuted
                             ),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(2.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
                                 .onFocusChanged { ptFocused = it.isFocused }
                                 .then(
-                                    if (ptFocused) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(8.dp))
+                                    if (ptFocused) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(2.dp))
                                     else Modifier
                                 )
                                 .testTag("store_points_${pack.id}")
@@ -706,8 +728,8 @@ private fun CheatPassPane(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color(0xFF121822), RoundedCornerShape(12.dp))
-                .border(1.5.dp, CombatColors.AmberGold.copy(alpha = if (owned) 0.7f else 0.4f), RoundedCornerShape(12.dp))
+                .background(Color(0xFF121822), RoundedCornerShape(2.dp))
+                .border(1.5.dp, CombatColors.AmberGold.copy(alpha = if (owned) 0.7f else 0.4f), RoundedCornerShape(2.dp))
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -748,13 +770,13 @@ private fun CheatPassPane(
                     disabledContainerColor = if (owned) CombatColors.EmeraldGo.copy(alpha = 0.25f) else Color(0xFF1F2937),
                     disabledContentColor = if (owned) CombatColors.EmeraldGo else CombatColors.SlateMuted
                 ),
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(2.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
                     .onFocusChanged { passFocused = it.isFocused }
                     .then(
-                        if (passFocused) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(8.dp))
+                        if (passFocused) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(2.dp))
                         else Modifier
                     )
                     .testTag("store_buy_cheat_pass")
@@ -808,8 +830,8 @@ private fun CashCheckoutInfoDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color(0xFF151D2C), RoundedCornerShape(8.dp))
-                        .border(1.dp, Color(0xFFFACC15).copy(alpha = 0.4f), RoundedCornerShape(8.dp))
+                        .background(Color(0xFF151D2C), RoundedCornerShape(2.dp))
+                        .border(1.dp, Color(0xFFFACC15).copy(alpha = 0.4f), RoundedCornerShape(2.dp))
                         .padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -838,7 +860,7 @@ private fun CashCheckoutInfoDialog(
                         clipboard.setText(AnnotatedString(CareerEconomy.PIX_EMAIL))
                         copied = true
                     },
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(2.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)

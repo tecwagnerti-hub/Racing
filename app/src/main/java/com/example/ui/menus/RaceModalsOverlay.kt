@@ -1,6 +1,16 @@
 package com.example.ui.menus
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,7 +21,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
@@ -26,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.key
@@ -91,319 +104,331 @@ fun PauseModalOverlay(
     onDisbandLanRoom: () -> Unit = {},
     onLeaveLanRace: () -> Unit = {}
 ) {
-    BackHandler(onBack = onResume)
+    var activeLayer by remember { mutableStateOf(PauseLayer.MAIN) }
+    BackHandler {
+        if (activeLayer == PauseLayer.SETTINGS) activeLayer = PauseLayer.MAIN
+        else onResume()
+    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xD803060C))
+            .background(
+                Brush.horizontalGradient(
+                    colorStops = arrayOf(
+                        0.0f to Color(0xEB05080F),
+                        0.48f to Color(0xBA060A12),
+                        0.82f to Color(0x5C05080F),
+                        1.0f to Color(0x2805080F)
+                    )
+                )
+            )
             .safeDrawingPadding()
-            .padding(horizontal = 14.dp, vertical = 10.dp)
-            .testTag("pause_modal_overlay"),
-        contentAlignment = Alignment.Center
+            .testTag("pause_modal_overlay")
     ) {
+        // Left-anchored GRID 2 motorsport pause menu (leaves frozen 3D race clearly visible on the right)
         Column(
             modifier = Modifier
-                .widthIn(max = 440.dp)
-                .fillMaxWidth()
+                .align(Alignment.CenterStart)
+                .fillMaxHeight()
+                .widthIn(min = 264.dp, max = 388.dp)
+                .fillMaxWidth(0.76f)
                 .verticalScroll(rememberScrollState())
-                .aaaCarbonGlassPanel(
-                    accent = CombatColors.AmberGold,
-                    shape = AaaCardShape,
-                    baseAlpha = 0.94f,
-                    borderWidth = 1.6.dp,
-                    showTopAccentBar = true,
-                    showCornerTicks = true
-                )
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(start = 24.dp, end = 16.dp, top = 22.dp, bottom = 22.dp),
+            verticalArrangement = Arrangement.Center
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .background(CombatColors.AmberGold.copy(alpha = 0.18f), chamferShape(7f))
-                            .border(1.2.dp, CombatColors.AmberGold.copy(alpha = 0.7f), chamferShape(7f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Filled.Pause,
-                            contentDescription = null,
-                            tint = CombatColors.AmberGold,
-                            modifier = Modifier.size(19.dp)
+            AnimatedContent(
+                targetState = activeLayer,
+                transitionSpec = {
+                    val forward = targetState == PauseLayer.SETTINGS
+                    val dir = if (forward) 1 else -1
+                    (fadeIn(tween(220, easing = FastOutSlowInEasing)) +
+                        slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { dir * it / 4 })
+                        .togetherWith(
+                            fadeOut(tween(150)) +
+                                slideOutHorizontally(tween(180, easing = FastOutSlowInEasing)) { -dir * it / 5 }
                         )
+                },
+                label = "pause_menu_layer"
+            ) { layer ->
+                when (layer) {
+                    PauseLayer.MAIN -> {
+                        val resumeFocusReq = remember { androidx.compose.ui.focus.FocusRequester() }
+                        androidx.compose.runtime.LaunchedEffect(Unit) {
+                            kotlinx.coroutines.delay(80L)
+                            runCatching { resumeFocusReq.requestFocus() }
+                        }
+
+                        Column(
+                            modifier = Modifier.fillMaxWidth().widthIn(max = 286.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            // Minimalist GRID 2 header
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.padding(bottom = 2.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(4.dp)
+                                        .height(26.dp)
+                                        .background(CombatColors.AmberGold)
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                                    Text(
+                                        text = "PAUSADO",
+                                        color = Color(0xFFF8FAFC),
+                                        fontFamily = RajdhaniFamily,
+                                        fontSize = 30.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 3.2.sp,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = if (isLanMode) "SALA MULTIPLAYER" else "CORRIDA INTERROMPIDA",
+                                        color = Color(0xFF94A3B8),
+                                        fontFamily = OrbitronFamily,
+                                        fontSize = 7.5.sp,
+                                        letterSpacing = 1.6.sp
+                                    )
+                                }
+                            }
+
+                            if (isLanMode) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 2.dp, bottom = 4.dp)
+                                        .height(IntrinsicSize.Min)
+                                        .background(CombatColors.CyanNeon.copy(alpha = 0.12f))
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(2.5.dp)
+                                            .fillMaxHeight()
+                                            .background(CombatColors.CyanNeon)
+                                    )
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(Icons.Filled.Wifi, contentDescription = null, tint = CombatColors.CyanNeon, modifier = Modifier.size(14.dp))
+                                        Text(
+                                            text = if (!pausedByName.isNullOrBlank()) {
+                                                "Pausado por $pausedByName"
+                                            } else {
+                                                "Pausado para todos na sala"
+                                            },
+                                            color = Color.White,
+                                            fontFamily = RajdhaniFamily,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Hairline separator
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 6.dp)
+                                    .height(1.dp)
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.04f))
+                                        )
+                                    )
+                            )
+
+                            Grid2PauseMenuItem(
+                                label = "CONTINUAR",
+                                accent = CombatColors.AmberGold,
+                                primary = true,
+                                tag = "pause_resume_button",
+                                modifier = Modifier.focusRequester(resumeFocusReq),
+                                onClick = onResume
+                            )
+
+                            Grid2PauseMenuItem(
+                                label = "CONFIGURAÇÕES",
+                                accent = Color(0xFFF8FAFC),
+                                showChevron = true,
+                                tag = "pause_settings_button",
+                                onClick = { activeLayer = PauseLayer.SETTINGS }
+                            )
+
+                            if (isLanMode) {
+                                if (isLanHost) {
+                                    Grid2PauseMenuItem(
+                                        label = "DESFAZER SALA",
+                                        accent = CombatColors.RoseAlert,
+                                        tag = "pause_lan_disband_button",
+                                        onClick = onDisbandLanRoom
+                                    )
+                                } else {
+                                    Grid2PauseMenuItem(
+                                        label = "SAIR DA SALA",
+                                        accent = CombatColors.AmberGold,
+                                        tag = "pause_lan_leave_button",
+                                        onClick = onLeaveLanRace
+                                    )
+                                }
+                            } else {
+                                Grid2PauseMenuItem(
+                                    label = "REINICIAR",
+                                    accent = Color(0xFFCBD5E1),
+                                    tag = "pause_restart_button",
+                                    onClick = onRestart
+                                )
+                                Grid2PauseMenuItem(
+                                    label = "SAIR DA CORRIDA",
+                                    accent = CombatColors.RoseAlert,
+                                    tag = "pause_hub_button",
+                                    onClick = onBackToHub
+                                )
+                            }
+                        }
                     }
-                    Column {
-                        Text(
-                            "PAUSADO",
-                            color = Color.White,
-                            fontFamily = RajdhaniFamily,
-                            fontSize = 23.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 2.4.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            "TELEMETRIA & AJUSTES",
-                            color = CombatColors.AmberGold.copy(alpha = 0.85f),
-                            fontFamily = OrbitronFamily,
-                            fontSize = 7.5.sp,
-                            letterSpacing = 1.2.sp
-                        )
-                    }
-                }
-                IconButton(onClick = onResume) {
-                    Icon(
-                        Icons.Filled.Close,
-                        contentDescription = "Continuar corrida",
-                        tint = CombatColors.SlateText,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
 
-            if (isLanMode) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(CombatColors.CyanNeon.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
-                        .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(Icons.Filled.Wifi, contentDescription = null, tint = CombatColors.CyanNeon, modifier = Modifier.size(15.dp))
-                    Text(
-                        text = if (!pausedByName.isNullOrBlank()) {
-                            "Pausado para todos por $pausedByName"
-                        } else {
-                            "Corrida pausada para todos na Rede Local"
-                        },
-                        color = Color.White,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
+                    PauseLayer.SETTINGS -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xD9070B12), Color(0x9E0A1019))
+                                    ),
+                                    RoundedCornerShape(2.dp)
+                                )
+                        ) {
+                            // Top bar: Back to main pause menu + title
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .clickable { activeLayer = PauseLayer.MAIN }
+                                    .padding(horizontal = 12.dp)
+                                    .testTag("pause_settings_back_button"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Voltar ao menu de pausa",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "CONFIGURAÇÕES",
+                                    color = Color(0xFFF8FAFC),
+                                    fontFamily = OrbitronFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp,
+                                    letterSpacing = 1.8.sp,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .width(24.dp)
+                                        .height(2.dp)
+                                        .background(CombatColors.AmberGold)
+                                )
+                            }
+                            HorizontalDivider(color = Color.White.copy(alpha = 0.16f))
 
-            // Compact Quick Settings Grid
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PauseSettingTile(
-                    icon = Icons.Filled.CameraAlt,
-                    label = "Câmera",
-                    value = cameraMode.label,
-                    active = true,
-                    accent = CombatColors.CyanNeon,
-                    modifier = Modifier.weight(1f),
-                    onClick = onCycleCamera
-                )
-                PauseSettingTile(
-                    icon = when (touchMode) {
-                        TouchControlMode.TOUCH -> Icons.Filled.TouchApp
-                        TouchControlMode.JOYSTICK -> Icons.Filled.SportsEsports
-                        TouchControlMode.TILT -> Icons.Filled.ScreenRotation
-                    },
-                    label = "Controle",
-                    value = touchMode.label,
-                    active = true,
-                    accent = CombatColors.EmeraldGo,
-                    modifier = Modifier.weight(1f),
-                    onClick = onCycleTouchMode
-                )
-            }
+                            // Clean key–value rows (no bulky glowing boxes)
+                            PauseSettingRow(
+                                label = "CÂMERA",
+                                value = cameraMode.label.uppercase(),
+                                active = true,
+                                onClick = onCycleCamera
+                            )
+                            PauseHairline()
+                            PauseSettingRow(
+                                label = "CONTROLE",
+                                value = touchMode.label.uppercase(),
+                                active = true,
+                                onClick = onCycleTouchMode
+                            )
+                            PauseHairline()
+                            PauseSettingRow(
+                                label = "AUTO-ACEL",
+                                value = if (autoAccelerate) "ON" else "OFF",
+                                active = autoAccelerate,
+                                onClick = onToggleAutoAccelerate
+                            )
+                            PauseHairline()
+                            PauseSettingRow(
+                                label = "VIBRAÇÃO",
+                                value = if (vibrationEnabled) "ON" else "OFF",
+                                active = vibrationEnabled,
+                                tag = "pause_vibration_toggle",
+                                onClick = onToggleVibration
+                            )
+                            if (!isSplitScreen) {
+                                PauseHairline()
+                                PauseSettingRow(
+                                    label = "RETROVISOR",
+                                    value = if (rearviewEnabled) "ON" else "OFF",
+                                    active = rearviewEnabled,
+                                    onClick = onToggleRearview
+                                )
+                            }
+                            PauseHairline()
+                            PauseSettingRow(
+                                label = "GRÁFICOS & AA",
+                                value = graphicsSummary.uppercase(),
+                                active = true,
+                                valueColor = CombatColors.AmberGold,
+                                tag = "pause_graphics_button",
+                                onClick = onOpenGraphics
+                            )
+                            PauseHairline()
+                            PauseSettingRow(
+                                label = "SFX POWER-UPS",
+                                value = powerUpSfxPack.label.uppercase(),
+                                active = powerUpSfxPack != PowerUpSfxPack.OFF,
+                                tag = "pause_powerup_sfx_pack",
+                                onClick = onCyclePowerUpPack
+                            )
+                            PauseHairline()
+                            PauseSettingRow(
+                                label = "SFX COLISÕES",
+                                value = collisionSfxPack.label.uppercase(),
+                                active = collisionSfxPack != CollisionSfxPack.OFF,
+                                tag = "pause_collision_sfx_pack",
+                                onClick = onCycleCollisionPack
+                            )
+                            HorizontalDivider(color = Color.White.copy(alpha = 0.16f))
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PauseSettingTile(
-                    icon = Icons.Filled.Speed,
-                    label = "Auto-Acel",
-                    value = if (autoAccelerate) "On" else "Off",
-                    active = autoAccelerate,
-                    accent = CombatColors.EmeraldGo,
-                    modifier = Modifier.weight(1f),
-                    onClick = onToggleAutoAccelerate
-                )
-                PauseSettingTile(
-                    icon = Icons.Filled.Vibration,
-                    label = "Vibração",
-                    value = if (vibrationEnabled) "On" else "Off",
-                    active = vibrationEnabled,
-                    accent = CombatColors.AmberGold,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("pause_vibration_toggle"),
-                    onClick = onToggleVibration
-                )
-                if (!isSplitScreen) {
-                    PauseSettingTile(
-                        icon = Icons.Filled.Visibility,
-                        label = "Retrovisor",
-                        value = if (rearviewEnabled) "On" else "Off",
-                        active = rearviewEnabled,
-                        accent = CombatColors.CyanNeon,
-                        modifier = Modifier.weight(1f),
-                        onClick = onToggleRearview
-                    )
-                }
-            }
-
-            PauseSettingTile(
-                icon = Icons.Filled.Tune,
-                label = "Gráficos & Anti-Serrilhado",
-                value = graphicsSummary,
-                active = true,
-                accent = CombatColors.PurpleCareer,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("pause_graphics_button"),
-                onClick = onOpenGraphics
-            )
-
-            // Combined Audio Card (2 compact inline rows)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aaaCarbonGlassPanel(
-                        accent = CombatColors.CyanNeon,
-                        shape = AaaCompactShape,
-                        baseAlpha = 0.80f,
-                        borderWidth = 1.dp,
-                        carbonAlpha = 0.025f,
-                        showCornerTicks = false
-                    )
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
-                verticalArrangement = Arrangement.spacedBy(0.dp)
-            ) {
-                PauseAudioRow(
-                    icon = if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                    label = "Efeitos",
-                    muted = muted,
-                    volume = sfxVolume,
-                    accent = CombatColors.EmeraldGo,
-                    sliderTag = "pause_sfx_slider",
-                    onToggleMute = onToggleMute,
-                    onVolumeChange = onSfxVolumeChange
-                )
-                HorizontalDivider(color = Color.White.copy(alpha = 0.08f), modifier = Modifier.padding(horizontal = 10.dp))
-                PauseAudioRow(
-                    icon = if (musicMuted) Icons.Filled.MusicOff else Icons.Filled.MusicNote,
-                    label = "Música",
-                    muted = musicMuted,
-                    volume = musicVolume,
-                    accent = CombatColors.AmberLight,
-                    sliderTag = "pause_music_slider",
-                    onToggleMute = onToggleMusicMute,
-                    onVolumeChange = onMusicVolumeChange
-                )
-            }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PauseSettingTile(
-                    icon = Icons.Filled.AutoAwesome,
-                    label = "Power-Ups",
-                    value = powerUpSfxPack.label,
-                    active = powerUpSfxPack != PowerUpSfxPack.OFF,
-                    accent = CombatColors.CyanNeon,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("pause_powerup_sfx_pack"),
-                    onClick = onCyclePowerUpPack
-                )
-                PauseSettingTile(
-                    icon = Icons.Filled.CarCrash,
-                    label = "Colisões",
-                    value = collisionSfxPack.label,
-                    active = collisionSfxPack != CollisionSfxPack.OFF,
-                    accent = CombatColors.AmberGold,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("pause_collision_sfx_pack"),
-                    onClick = onCycleCollisionPack
-                )
-            }
-
-            // Primary & Secondary Actions
-            var resumeFocused by remember { mutableStateOf(false) }
-            val resumeFocusReq = remember { androidx.compose.ui.focus.FocusRequester() }
-            androidx.compose.runtime.LaunchedEffect(Unit) {
-                kotlinx.coroutines.delay(80L)
-                runCatching { resumeFocusReq.requestFocus() }
-            }
-            AaaPrimaryButton(
-                text = "CONTINUAR CORRIDA",
-                icon = Icons.Filled.PlayArrow,
-                accent = if (resumeFocused) Color(0xFFFFD54F) else CombatColors.AmberGold,
-                tag = "pause_resume_button",
-                onClick = onResume,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(resumeFocusReq)
-                    .onFocusChanged { resumeFocused = it.isFocused }
-            )
-
-            if (isLanMode) {
-                if (isLanHost) {
-                    OutlinedButton(
-                        onClick = onDisbandLanRoom,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("pause_lan_disband_button")
-                    ) {
-                        Icon(Icons.Filled.Close, contentDescription = null, tint = CombatColors.RoseAlert, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("DESFAZER SALA (ENCERRAR PARA TODOS)", color = CombatColors.RoseAlert, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                } else {
-                    OutlinedButton(
-                        onClick = onLeaveLanRace,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("pause_lan_leave_button")
-                    ) {
-                        Icon(Icons.Filled.Home, contentDescription = null, tint = CombatColors.AmberGold, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("SAIR (IA ASSUME MEU CARRO)", color = CombatColors.AmberGold, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            } else {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = onRestart,
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("pause_restart_button")
-                    ) {
-                        Icon(Icons.Filled.Refresh, contentDescription = null, tint = CombatColors.CyanNeon, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("REINICIAR", color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    OutlinedButton(
-                        onClick = onBackToHub,
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("pause_hub_button")
-                    ) {
-                        Icon(Icons.Filled.Home, contentDescription = null, tint = CombatColors.SlateMuted, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("SAIR", color = CombatColors.SlateText, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            // Minimal hairline audio sliders
+                            PauseAudioRow(
+                                icon = if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                                label = "EFEITOS",
+                                muted = muted,
+                                volume = sfxVolume,
+                                accent = Color(0xFFF8FAFC),
+                                sliderTag = "pause_sfx_slider",
+                                onToggleMute = onToggleMute,
+                                onVolumeChange = onSfxVolumeChange
+                            )
+                            PauseHairline()
+                            PauseAudioRow(
+                                icon = if (musicMuted) Icons.Filled.MusicOff else Icons.Filled.MusicNote,
+                                label = "MÚSICA",
+                                muted = musicMuted,
+                                volume = musicVolume,
+                                accent = CombatColors.AmberGold,
+                                sliderTag = "pause_music_slider",
+                                onToggleMute = onToggleMusicMute,
+                                onVolumeChange = onMusicVolumeChange
+                            )
+                        }
                     }
                 }
             }
@@ -411,6 +436,138 @@ fun PauseModalOverlay(
     }
 }
 
+private enum class PauseLayer { MAIN, SETTINGS }
+
+@Composable
+private fun PauseHairline() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp)
+            .height(1.dp)
+            .background(Color.White.copy(alpha = 0.08f))
+    )
+}
+
+@Composable
+private fun Grid2PauseMenuItem(
+    label: String,
+    accent: Color,
+    primary: Boolean = false,
+    showChevron: Boolean = false,
+    tag: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    val active = primary || focused
+    val shiftX by animateDpAsState(
+        targetValue = if (focused) 8.dp else 0.dp,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 700f),
+        label = "grid2_pause_shift"
+    )
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .offset(x = shiftX)
+            .onFocusChanged { focused = it.isFocused || it.hasFocus }
+            .background(
+                when {
+                    primary -> if (focused) Color.White else Color(0xFFF1F5F9)
+                    focused -> Color(0xB81E293B)
+                    else -> Color(0x66090E17)
+                },
+                RoundedCornerShape(2.dp)
+            )
+            .clickable(onClick = onClick)
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .width(if (active) 4.dp else 2.dp)
+                .fillMaxHeight()
+                .background(if (primary) CombatColors.AmberGold else if (focused) accent else accent.copy(alpha = 0.55f))
+        )
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = label,
+                color = if (primary) Color(0xFF070B11) else Color(0xFFF8FAFC),
+                fontFamily = RajdhaniFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.5.sp,
+                letterSpacing = 2.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (showChevron) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = if (primary) Color(0xFF070B11) else Color(0xFF94A3B8),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PauseSettingRow(
+    label: String,
+    value: String,
+    active: Boolean,
+    valueColor: Color? = null,
+    tag: String? = null,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    val resolvedValueColor = valueColor ?: if (active) Color(0xFFF8FAFC) else Color(0xFF64748B)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .background(if (focused) Color.White.copy(alpha = 0.12f) else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp)
+            .then(if (tag != null) Modifier.testTag(tag) else Modifier),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            color = if (focused) Color.White else Color(0xFFCBD5E1),
+            fontFamily = RajdhaniFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 13.5.sp,
+            letterSpacing = 1.4.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = value,
+            color = if (value == "ON") CombatColors.AmberGold else resolvedValueColor,
+            fontFamily = OrbitronFamily,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PauseAudioRow(
     icon: ImageVector,
@@ -426,6 +583,7 @@ private fun PauseAudioRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .height(48.dp)
             .onFocusChanged { rowFocused = it.hasFocus }
             .onPreviewKeyEvent { ev ->
                 if (ev.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) {
@@ -442,13 +600,8 @@ private fun PauseAudioRow(
                     }
                 } else false
             }
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (rowFocused) accent.copy(alpha = 0.14f) else Color.Transparent)
-            .border(
-                width = if (rowFocused) 2.dp else 0.dp,
-                color = if (rowFocused) Color.White else Color.Transparent,
-                shape = RoundedCornerShape(10.dp)
-            ),
+            .background(if (rowFocused) Color.White.copy(alpha = 0.08f) else Color.Transparent)
+            .padding(end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -456,104 +609,65 @@ private fun PauseAudioRow(
             Icon(
                 icon,
                 contentDescription = if (muted) "Ativar $label" else "Silenciar $label",
-                tint = if (muted) CombatColors.SlateMuted else accent,
-                modifier = Modifier.size(20.dp)
+                tint = if (muted) Color(0xFF64748B) else accent,
+                modifier = Modifier.size(18.dp)
             )
         }
         Text(
             label,
-            color = if (muted) CombatColors.SlateMuted else Color.White,
-            style = MaterialTheme.typography.labelMedium,
+            color = if (muted) Color(0xFF64748B) else Color(0xFFCBD5E1),
+            fontFamily = RajdhaniFamily,
             fontWeight = FontWeight.SemiBold,
+            fontSize = 12.sp,
+            letterSpacing = 1.2.sp,
             maxLines = 1,
-            modifier = Modifier.widthIn(min = 48.dp)
+            modifier = Modifier.widthIn(min = 50.dp)
         )
         Slider(
             value = volume,
             onValueChange = onVolumeChange,
             valueRange = 0f..1.2f,
             colors = SliderDefaults.colors(
-                thumbColor = if (muted) CombatColors.SlateMuted else accent,
-                activeTrackColor = if (muted) CombatColors.SlateMuted else accent,
+                thumbColor = if (muted) Color(0xFF64748B) else accent,
+                activeTrackColor = if (muted) Color(0xFF64748B) else accent,
                 inactiveTrackColor = Color.White.copy(alpha = 0.16f)
             ),
+            track = { sliderState ->
+                val frac = ((sliderState.value - sliderState.valueRange.start) /
+                    (sliderState.valueRange.endInclusive - sliderState.valueRange.start)).coerceIn(0f, 1f)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(Color.White.copy(alpha = 0.16f))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(frac)
+                            .background(if (muted) Color(0xFF64748B) else accent)
+                    )
+                }
+            },
+            thumb = {
+                Box(
+                    modifier = Modifier
+                        .size(width = 4.dp, height = 14.dp)
+                        .background(if (muted) Color(0xFF64748B) else accent)
+                )
+            },
             modifier = Modifier
                 .weight(1f)
                 .testTag(sliderTag)
         )
         Text(
             if (muted) "0%" else "${(volume * 100f).toInt()}%",
-            color = if (muted) CombatColors.SlateMuted else accent,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            modifier = Modifier.padding(end = 8.dp).widthIn(min = 34.dp)
-        )
-    }
-}
-
-@Composable
-private fun PauseSettingTile(
-    icon: ImageVector,
-    label: String,
-    value: String,
-    active: Boolean,
-    accent: Color,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    var focused by remember { mutableStateOf(false) }
-    Row(
-        modifier = modifier
-            .defaultMinSize(minHeight = 48.dp)
-            .onFocusChanged { focused = it.isFocused }
-            .clip(AaaCompactShape)
-            .background(
-                when {
-                    focused -> accent.copy(alpha = 0.30f)
-                    active -> accent.copy(alpha = 0.14f)
-                    else -> Color(0xFF0E1420)
-                }
-            )
-            .border(
-                width = if (focused) 2.dp else 1.dp,
-                color = when {
-                    focused -> Color.White
-                    active -> accent.copy(alpha = 0.52f)
-                    else -> Color.White.copy(alpha = 0.14f)
-                },
-                shape = AaaCompactShape
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(icon, contentDescription = label, tint = if (active) accent else CombatColors.SlateMuted, modifier = Modifier.size(16.dp))
-            Text(
-                label,
-                color = Color.White,
-                fontFamily = RajdhaniFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        Spacer(Modifier.width(4.dp))
-        Text(
-            value,
-            color = if (active) accent else CombatColors.SlateMuted,
+            color = if (muted) Color(0xFF64748B) else accent,
             fontFamily = OrbitronFamily,
             fontSize = 8.5.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            modifier = Modifier.widthIn(min = 34.dp)
         )
     }
 }
@@ -585,7 +699,7 @@ fun FinishCelebrationOverlay(
                 modifier = Modifier
                     .background(
                         if (isVictory) CombatColors.AmberGold else if (isPodium) CombatColors.CyanNeon else CombatColors.DeepSpace,
-                        RoundedCornerShape(8.dp)
+                        RoundedCornerShape(2.dp)
                     )
                     .padding(horizontal = 12.dp, vertical = 4.dp)
             ) {
@@ -609,8 +723,8 @@ fun FinishCelebrationOverlay(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .background(CombatColors.DeepSpace.copy(alpha = 0.78f), RoundedCornerShape(12.dp))
-                    .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                    .background(CombatColors.DeepSpace.copy(alpha = 0.78f), RoundedCornerShape(2.dp))
+                    .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.45f), RoundedCornerShape(2.dp))
                     .padding(horizontal = 14.dp, vertical = 7.dp)
             ) {
                 BonusMiniChip("TEMPO", formatRaceTime(finishTimeShown), Color.White)
@@ -635,7 +749,7 @@ fun FinishCelebrationOverlay(
                 containerColor = CombatColors.AmberGold,
                 contentColor = CombatColors.DeepSpace
             ),
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(2.dp),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .height(48.dp)
@@ -721,8 +835,8 @@ fun ResultsModalOverlay(
             modifier = Modifier
                 .widthIn(max = 1080.dp)
                 .fillMaxSize()
-                .background(CombatColors.DeepSpace, RoundedCornerShape(20.dp))
-                .border(2.dp, CombatColors.CyanNeon.copy(alpha = 0.42f), RoundedCornerShape(20.dp))
+                .background(CombatColors.DeepSpace, RoundedCornerShape(2.dp))
+                .border(2.dp, CombatColors.CyanNeon.copy(alpha = 0.42f), RoundedCornerShape(2.dp))
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -742,7 +856,7 @@ fun ResultsModalOverlay(
                             .size(46.dp)
                             .background(
                                 if (hud.rank <= 3) CombatColors.AmberGold else CombatColors.PanelCard,
-                                RoundedCornerShape(12.dp)
+                                RoundedCornerShape(2.dp)
                             ),
                         contentAlignment = Alignment.Center
                     ) {
@@ -842,8 +956,8 @@ fun ResultsModalOverlay(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(CombatColors.PurpleCareer.copy(alpha = 0.2f), RoundedCornerShape(10.dp))
-                        .border(1.dp, CombatColors.PurpleCareer.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                        .background(CombatColors.PurpleCareer.copy(alpha = 0.2f), RoundedCornerShape(2.dp))
+                        .border(1.dp, CombatColors.PurpleCareer.copy(alpha = 0.45f), RoundedCornerShape(2.dp))
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -895,7 +1009,7 @@ fun ResultsModalOverlay(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier
-                                    .background(CombatColors.AmberGold, RoundedCornerShape(6.dp))
+                                    .background(CombatColors.AmberGold, RoundedCornerShape(2.dp))
                                     .padding(horizontal = 8.dp, vertical = 2.dp)
                             )
                         }
@@ -930,8 +1044,8 @@ fun ResultsModalOverlay(
                         modifier = Modifier
                             .weight(1.25f)
                             .fillMaxHeight()
-                            .background(CombatColors.PanelDark, RoundedCornerShape(12.dp))
-                            .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                            .background(CombatColors.PanelDark, RoundedCornerShape(2.dp))
+                            .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.35f), RoundedCornerShape(2.dp))
                             .padding(8.dp)
                     ) {
                         Row(
@@ -980,12 +1094,12 @@ fun ResultsModalOverlay(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(RoundedCornerShape(2.dp))
                                         .background(if (r.isPlayer) pAccent.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.03f))
                                         .border(
                                             width = if (r.isPlayer) 1.dp else 0.dp,
                                             color = if (r.isPlayer) pAccent.copy(alpha = 0.45f) else Color.Transparent,
-                                            shape = RoundedCornerShape(8.dp)
+                                            shape = RoundedCornerShape(2.dp)
                                         )
                                         .clickable {
                                             selectedRacerId = r.id
@@ -1021,7 +1135,7 @@ fun ResultsModalOverlay(
                                                     fontSize = 8.sp,
                                                     fontWeight = FontWeight.ExtraBold,
                                                     modifier = Modifier
-                                                        .background(pAccent, RoundedCornerShape(4.dp))
+                                                        .background(pAccent, RoundedCornerShape(2.dp))
                                                         .padding(horizontal = 4.dp, vertical = 1.dp)
                                                 )
                                             }
@@ -1082,8 +1196,8 @@ fun ResultsModalOverlay(
                             modifier = Modifier
                                 .weight(0.95f)
                                 .fillMaxHeight()
-                                .background(CombatColors.PanelDark, RoundedCornerShape(12.dp))
-                                .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                .background(CombatColors.PanelDark, RoundedCornerShape(2.dp))
+                                .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.35f), RoundedCornerShape(2.dp))
                                 .padding(8.dp)
                         ) {
                             Text("CLASSIFICAÇÃO DA COPA", color = CombatColors.CyanNeon, style = MaterialTheme.typography.labelMedium)
@@ -1095,7 +1209,7 @@ fun ResultsModalOverlay(
                                             .fillMaxWidth()
                                             .background(
                                                 if (d.isPlayer) CombatColors.CyanNeon.copy(alpha = 0.16f) else Color.Transparent,
-                                                RoundedCornerShape(8.dp)
+                                                RoundedCornerShape(2.dp)
                                             )
                                             .padding(horizontal = 8.dp, vertical = 5.dp),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -1131,9 +1245,9 @@ fun ResultsModalOverlay(
                             Box(
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(2.dp))
                                     .background(if (selected) CombatColors.CyanNeon else CombatColors.PanelCard)
-                                    .border(1.dp, if (selected) CombatColors.CyanNeon else Color.White.copy(alpha = 0.16f), RoundedCornerShape(8.dp))
+                                    .border(1.dp, if (selected) CombatColors.CyanNeon else Color.White.copy(alpha = 0.16f), RoundedCornerShape(2.dp))
                                     .clickable { selectedRacerId = r.id }
                                     .padding(horizontal = 10.dp, vertical = 6.dp)
                             ) {
@@ -1159,8 +1273,8 @@ fun ResultsModalOverlay(
                             modifier = Modifier
                                 .weight(1.05f)
                                 .fillMaxHeight()
-                                .background(CombatColors.PanelDark, RoundedCornerShape(12.dp))
-                                .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                .background(CombatColors.PanelDark, RoundedCornerShape(2.dp))
+                                .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.35f), RoundedCornerShape(2.dp))
                                 .padding(10.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
@@ -1205,12 +1319,12 @@ fun ResultsModalOverlay(
                                                         isBest -> CombatColors.CyanNeon.copy(alpha = 0.16f)
                                                         else -> Color.White.copy(alpha = 0.04f)
                                                     },
-                                                    RoundedCornerShape(8.dp)
+                                                    RoundedCornerShape(2.dp)
                                                 )
                                                 .border(
                                                     width = if (isBest) 1.dp else 0.dp,
                                                     color = if (isRecord) Color(0xFFC084FC) else CombatColors.CyanNeon.copy(alpha = 0.55f),
-                                                    shape = RoundedCornerShape(8.dp)
+                                                    shape = RoundedCornerShape(2.dp)
                                                 )
                                                 .padding(horizontal = 10.dp, vertical = 7.dp),
                                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1233,7 +1347,7 @@ fun ResultsModalOverlay(
                                                         fontSize = 8.5.sp,
                                                         fontWeight = FontWeight.ExtraBold,
                                                         modifier = Modifier
-                                                            .background(Color(0xFF7E22CE), RoundedCornerShape(4.dp))
+                                                            .background(Color(0xFF7E22CE), RoundedCornerShape(2.dp))
                                                             .padding(horizontal = 5.dp, vertical = 1.dp)
                                                     )
                                                 } else if (isBest) {
@@ -1243,7 +1357,7 @@ fun ResultsModalOverlay(
                                                         fontSize = 8.5.sp,
                                                         fontWeight = FontWeight.ExtraBold,
                                                         modifier = Modifier
-                                                            .background(CombatColors.CyanNeon, RoundedCornerShape(4.dp))
+                                                            .background(CombatColors.CyanNeon, RoundedCornerShape(2.dp))
                                                             .padding(horizontal = 5.dp, vertical = 1.dp)
                                                     )
                                                 }
@@ -1293,8 +1407,8 @@ fun ResultsModalOverlay(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .background(CombatColors.PanelDark, RoundedCornerShape(12.dp))
-                                        .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                        .background(CombatColors.PanelDark, RoundedCornerShape(2.dp))
+                                        .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.35f), RoundedCornerShape(2.dp))
                                         .padding(10.dp),
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
@@ -1327,8 +1441,8 @@ fun ResultsModalOverlay(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(CombatColors.PanelDark, RoundedCornerShape(12.dp))
-                                    .border(1.dp, Color(0xFFC084FC).copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                    .background(CombatColors.PanelDark, RoundedCornerShape(2.dp))
+                                    .border(1.dp, Color(0xFFC084FC).copy(alpha = 0.35f), RoundedCornerShape(2.dp))
                                     .padding(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
@@ -1352,7 +1466,7 @@ fun ResultsModalOverlay(
                 if (raceMode == RaceMode.LAN) {
                     OutlinedButton(
                         onClick = onLeaveLanRoom,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(2.dp),
                         modifier = Modifier.height(48.dp).testTag("results_lan_leave_button")
                     ) {
                         Text(if (isLanHost) "ENCERRAR SALA" else "SAIR DA SALA", color = CombatColors.RoseAlert, style = MaterialTheme.typography.titleMedium)
@@ -1361,7 +1475,7 @@ fun ResultsModalOverlay(
                         Button(
                             onClick = onReturnLanToLobby,
                             colors = ButtonDefaults.buttonColors(containerColor = CombatColors.CyanNeon, contentColor = CombatColors.DeepSpace),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(2.dp),
                             modifier = Modifier.height(48.dp).testTag("results_lan_return_lobby_button")
                         ) {
                             Text("VOLTAR PARA A SALA", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
@@ -1379,7 +1493,7 @@ fun ResultsModalOverlay(
                 } else {
                     OutlinedButton(
                         onClick = onBackToHub,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(2.dp),
                         modifier = Modifier.height(48.dp).testTag("results_hub_button")
                     ) {
                         Text("HUB DE MODOS", color = CombatColors.SlateText, style = MaterialTheme.typography.titleMedium)
@@ -1389,7 +1503,7 @@ fun ResultsModalOverlay(
                         if (raceMode == RaceMode.STREET) {
                             OutlinedButton(
                                 onClick = onRestart,
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(2.dp),
                                 modifier = Modifier.height(48.dp).testTag("results_repeat_street_button")
                             ) {
                                 Icon(Icons.Filled.Refresh, contentDescription = null, tint = CombatColors.AmberGold)
@@ -1400,7 +1514,7 @@ fun ResultsModalOverlay(
                         Button(
                             onClick = onNextCupStage,
                             colors = ButtonDefaults.buttonColors(containerColor = CombatColors.CyanNeon, contentColor = CombatColors.DeepSpace),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(2.dp),
                             modifier = Modifier.height(48.dp).testTag("results_next_cup_button")
                         ) {
                             Text("PRÓXIMA ETAPA (${tournament.stageIndex + 1}/${tournament.trackIds.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
@@ -1410,7 +1524,7 @@ fun ResultsModalOverlay(
                     } else if (raceMode == RaceMode.CAREER && careerStageResult != null && CareerMissions.medalPassesTrack(careerStageResult.earnedMedal) && nextCareerTrackName != null) {
                         OutlinedButton(
                             onClick = onRestart,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(2.dp),
                             modifier = Modifier.height(48.dp)
                         ) {
                             Text("REPETIR PISTA", color = Color.White, style = MaterialTheme.typography.titleMedium)
@@ -1418,7 +1532,7 @@ fun ResultsModalOverlay(
                         Button(
                             onClick = onNextCareerStage,
                             colors = ButtonDefaults.buttonColors(containerColor = CombatColors.AmberGold, contentColor = CombatColors.DeepSpace),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(2.dp),
                             modifier = Modifier.height(48.dp).testTag("results_next_career_button")
                         ) {
                             Text("ESCOLHER CARRO · ${nextCareerTrackName.uppercase()}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
@@ -1429,7 +1543,7 @@ fun ResultsModalOverlay(
                         Button(
                             onClick = onRestart,
                             colors = ButtonDefaults.buttonColors(containerColor = CombatColors.AmberGold, contentColor = CombatColors.DeepSpace),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(2.dp),
                             modifier = Modifier.height(48.dp).testTag("results_restart_button")
                         ) {
                             Icon(Icons.Filled.Refresh, contentDescription = null)
@@ -1454,9 +1568,9 @@ private fun ResultsTabButton(
     Box(
         modifier = Modifier
             .height(48.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(2.dp))
             .background(if (selected) accent else CombatColors.PanelCard)
-            .border(1.2.dp, if (selected) accent else Color.White.copy(alpha = 0.16f), RoundedCornerShape(10.dp))
+            .border(1.2.dp, if (selected) accent else Color.White.copy(alpha = 0.16f), RoundedCornerShape(2.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp)
             .testTag(testTag),
@@ -1482,8 +1596,8 @@ private fun TelemetryStatBox(
 ) {
     Column(
         modifier = modifier
-            .background(Color.White.copy(alpha = 0.04f), RoundedCornerShape(8.dp))
-            .border(1.dp, color.copy(alpha = 0.28f), RoundedCornerShape(8.dp))
+            .background(Color.White.copy(alpha = 0.04f), RoundedCornerShape(2.dp))
+            .border(1.dp, color.copy(alpha = 0.28f), RoundedCornerShape(2.dp))
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(1.dp)
     ) {
@@ -1497,7 +1611,7 @@ private fun HighlightAwardRow(label: String, value: String, accent: Color) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(accent.copy(alpha = 0.08f), RoundedCornerShape(7.dp))
+            .background(accent.copy(alpha = 0.08f), RoundedCornerShape(2.dp))
             .padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -1513,8 +1627,8 @@ private fun BonusMiniChip(label: String, value: String, color: Color) {
         horizontalArrangement = Arrangement.spacedBy(3.dp),
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .background(color.copy(alpha = 0.14f), RoundedCornerShape(6.dp))
-            .border(1.dp, color.copy(alpha = 0.4f), RoundedCornerShape(6.dp))
+            .background(color.copy(alpha = 0.14f), RoundedCornerShape(2.dp))
+            .border(1.dp, color.copy(alpha = 0.4f), RoundedCornerShape(2.dp))
             .padding(horizontal = 6.dp, vertical = 2.dp)
     ) {
         Text(label, color = CombatColors.SlateText, fontSize = 8.5.sp, fontWeight = FontWeight.Bold)

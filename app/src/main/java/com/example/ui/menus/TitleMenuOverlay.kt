@@ -1,13 +1,16 @@
 package com.example.ui.menus
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.expandVertically
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,10 +22,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Public
@@ -68,7 +71,7 @@ import com.example.ui.theme.RajdhaniFamily
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private enum class ExpandedTitleGroup { NONE, CAREER, MULTIPLAYER }
+private enum class TitleMenuLayer { ROOT, CAREER, MULTIPLAYER }
 
 @Composable
 fun TitleMenuOverlay(
@@ -92,11 +95,11 @@ fun TitleMenuOverlay(
     onDismissCheat: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var expandedGroup by remember { mutableStateOf(ExpandedTitleGroup.NONE) }
+    var activeLayer by remember { mutableStateOf(TitleMenuLayer.ROOT) }
 
-    // Pressing Back collapses an open sub-menu first before letting Activity trigger Exit confirmation
-    BackHandler(enabled = expandedGroup != ExpandedTitleGroup.NONE) {
-        expandedGroup = ExpandedTitleGroup.NONE
+    // Pressing Back returns to the root menu layer first before letting Activity trigger Exit confirmation
+    BackHandler(enabled = activeLayer != TitleMenuLayer.ROOT) {
+        activeLayer = TitleMenuLayer.ROOT
     }
 
     val handlingStyle = remember(selectedCar.bodyStyle) {
@@ -213,20 +216,20 @@ fun TitleMenuOverlay(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Semi-transparent Options gear button
+            // Semi-transparent flat Options gear button
             IconButton(
                 onClick = onOpenOptions,
                 modifier = Modifier
                     .size(48.dp)
-                    .background(Color(0x52090D16), CircleShape)
-                    .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
+                    .background(Color(0x66090D16), RoundedCornerShape(2.dp))
+                    .border(0.75.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(2.dp))
                     .testTag("title_options_button")
             ) {
                 Icon(
                     imageVector = Icons.Filled.Settings,
                     contentDescription = "Opções",
-                    tint = Color.White.copy(alpha = 0.85f),
-                    modifier = Modifier.size(21.dp)
+                    tint = Color.White.copy(alpha = 0.88f),
+                    modifier = Modifier.size(20.dp)
                 )
             }
 
@@ -234,31 +237,31 @@ fun TitleMenuOverlay(
             Row(
                 modifier = Modifier
                     .height(48.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(Color(0x5C090D16))
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Color(0x66090D16))
                     .border(
-                        width = 1.dp,
-                        color = if (isCloudSignedIn) CombatColors.EmeraldGo.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.20f),
-                        shape = RoundedCornerShape(24.dp)
+                        width = 0.75.dp,
+                        color = if (isCloudSignedIn) CombatColors.EmeraldGo.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.16f),
+                        shape = RoundedCornerShape(2.dp)
                     )
                     .clickable(onClick = onOpenCloud)
                     .padding(horizontal = 10.dp)
                     .testTag("title_cloud_button"),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                GoogleGIcon(modifier = Modifier.size(18.dp))
+                GoogleGIcon(modifier = Modifier.size(17.dp))
                 BustAvatarBadge(
                     signedIn = isCloudSignedIn,
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(26.dp)
                 )
             }
         }
 
-        // Left sleek discreet racing menu (3 core game options + expandable sub-menus)
+        // Left sleek layered racing menu (tapping a group transitions to a dedicated sub-menu layer)
         Column(
             modifier = Modifier
-                .align(if (isCompactWindow) Alignment.CenterStart else Alignment.CenterStart)
+                .align(Alignment.CenterStart)
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
@@ -267,156 +270,157 @@ fun TitleMenuOverlay(
                     top = 64.dp,
                     bottom = 86.dp
                 )
-                .widthIn(min = 212.dp, max = 252.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .widthIn(min = 224.dp, max = 264.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            DiscreetMenuButton(
-                label = "CORRIDA RÁPIDA",
-                icon = Icons.Filled.Bolt,
-                accent = CombatColors.AmberGold,
-                tag = "title_quick_race_button",
-                isSelected = focusedIndex == 0 && expandedGroup == ExpandedTitleGroup.NONE,
-                onClick = {
-                    expandedGroup = ExpandedTitleGroup.NONE
-                    onFocusedIndexChange(0)
-                    onQuickRace()
-                }
-            )
+            AnimatedContent(
+                targetState = activeLayer,
+                transitionSpec = {
+                    val forward = targetState != TitleMenuLayer.ROOT
+                    val dir = if (forward) 1 else -1
+                    (fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+                        slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { dir * it / 3 })
+                        .togetherWith(
+                            fadeOut(tween(160)) +
+                                slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { -dir * it / 4 }
+                        )
+                },
+                label = "title_menu_layer"
+            ) { layer ->
+                when (layer) {
+                    TitleMenuLayer.ROOT -> {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            DiscreetMenuButton(
+                                label = "CORRIDA RÁPIDA",
+                                icon = Icons.Filled.Bolt,
+                                accent = CombatColors.AmberGold,
+                                tag = "title_quick_race_button",
+                                isSelected = focusedIndex == 0,
+                                onClick = {
+                                    onFocusedIndexChange(0)
+                                    onQuickRace()
+                                }
+                            )
+                            DiscreetMenuButton(
+                                label = "MODO CARREIRA",
+                                icon = Icons.Filled.EmojiEvents,
+                                accent = CombatColors.CyanNeon,
+                                tag = "title_career_button",
+                                isSelected = focusedIndex == 1,
+                                onClick = {
+                                    onFocusedIndexChange(1)
+                                    activeLayer = TitleMenuLayer.CAREER
+                                }
+                            )
+                            DiscreetMenuButton(
+                                label = "MULTIPLAYER",
+                                icon = Icons.Filled.Groups,
+                                accent = CombatColors.IndigoSplit,
+                                tag = "title_multiplayer_group_button",
+                                isSelected = focusedIndex == 2,
+                                onClick = {
+                                    onFocusedIndexChange(2)
+                                    activeLayer = TitleMenuLayer.MULTIPLAYER
+                                }
+                            )
+                        }
+                    }
 
-            // Career parent button with 2 sub-menus: Campeonato Mundial & Racha de Rua (Brazil flag)
-            DiscreetMenuButton(
-                label = "MODO CARREIRA",
-                icon = Icons.Filled.EmojiEvents,
-                accent = CombatColors.CyanNeon,
-                tag = "title_career_button",
-                expandable = true,
-                expanded = expandedGroup == ExpandedTitleGroup.CAREER,
-                isSelected = focusedIndex == 1 || expandedGroup == ExpandedTitleGroup.CAREER,
-                onClick = {
-                    onFocusedIndexChange(1)
-                    expandedGroup = if (expandedGroup == ExpandedTitleGroup.CAREER) ExpandedTitleGroup.NONE else ExpandedTitleGroup.CAREER
-                }
-            )
-            AnimatedVisibility(
-                visible = expandedGroup == ExpandedTitleGroup.CAREER,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut()
-            ) {
-                Column(
-                    modifier = Modifier.padding(start = 14.dp, top = 2.dp, bottom = 2.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    DiscreetSubMenuItem(
-                        label = "CAMPEONATO MUNDIAL",
-                        accent = CombatColors.CyanNeon,
-                        tag = "title_career_world_button",
-                        leading = {
-                            Icon(
-                                imageVector = Icons.Filled.Public,
-                                contentDescription = null,
-                                tint = CombatColors.CyanNeon,
-                                modifier = Modifier.size(16.dp)
+                    TitleMenuLayer.CAREER -> {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            SubMenuLayerHeader(
+                                title = "MODO CARREIRA",
+                                accent = CombatColors.CyanNeon,
+                                onBack = { activeLayer = TitleMenuLayer.ROOT }
                             )
-                        },
-                        onClick = {
-                            expandedGroup = ExpandedTitleGroup.NONE
-                            onOpenCareer()
-                        }
-                    )
-                    DiscreetSubMenuItem(
-                        label = "RACHA DE RUA",
-                        accent = CombatColors.EmeraldGo,
-                        tag = "title_street_button",
-                        leading = {
-                            BrazilFlagIcon(
-                                modifier = Modifier
-                                    .width(20.dp)
-                                    .height(14.dp)
-                                    .clip(RoundedCornerShape(2.dp))
+                            DiscreetSubMenuItem(
+                                label = "CAMPEONATO MUNDIAL",
+                                accent = CombatColors.CyanNeon,
+                                tag = "title_career_world_button",
+                                leading = {
+                                    Icon(
+                                        imageVector = Icons.Filled.Public,
+                                        contentDescription = null,
+                                        tint = CombatColors.CyanNeon,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = onOpenCareer
                             )
-                        },
-                        onClick = {
-                            expandedGroup = ExpandedTitleGroup.NONE
-                            onOpenStreetRace()
+                            DiscreetSubMenuItem(
+                                label = "RACHA DE RUA",
+                                accent = CombatColors.EmeraldGo,
+                                tag = "title_street_button",
+                                leading = {
+                                    BrazilFlagIcon(
+                                        modifier = Modifier
+                                            .width(22.dp)
+                                            .height(15.dp)
+                                            .clip(RoundedCornerShape(2.dp))
+                                    )
+                                },
+                                onClick = onOpenStreetRace
+                            )
                         }
-                    )
-                }
-            }
+                    }
 
-            // Multiplayer parent button with sub-menus: Tela Dividida, Rede Local & Online
-            DiscreetMenuButton(
-                label = "MULTIPLAYER",
-                icon = Icons.Filled.Groups,
-                accent = CombatColors.IndigoSplit,
-                tag = "title_multiplayer_group_button",
-                expandable = true,
-                expanded = expandedGroup == ExpandedTitleGroup.MULTIPLAYER,
-                isSelected = focusedIndex == 2 || expandedGroup == ExpandedTitleGroup.MULTIPLAYER,
-                onClick = {
-                    onFocusedIndexChange(2)
-                    expandedGroup = if (expandedGroup == ExpandedTitleGroup.MULTIPLAYER) ExpandedTitleGroup.NONE else ExpandedTitleGroup.MULTIPLAYER
-                }
-            )
-            AnimatedVisibility(
-                visible = expandedGroup == ExpandedTitleGroup.MULTIPLAYER,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut()
-            ) {
-                Column(
-                    modifier = Modifier.padding(start = 14.dp, top = 2.dp, bottom = 2.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    DiscreetSubMenuItem(
-                        label = "TELA DIVIDIDA",
-                        accent = CombatColors.IndigoSplit,
-                        tag = "title_multiplayer_button",
-                        leading = {
-                            Icon(
-                                imageVector = Icons.Filled.SportsEsports,
-                                contentDescription = null,
-                                tint = CombatColors.IndigoSplit,
-                                modifier = Modifier.size(16.dp)
+                    TitleMenuLayer.MULTIPLAYER -> {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            SubMenuLayerHeader(
+                                title = "MULTIPLAYER",
+                                accent = CombatColors.IndigoSplit,
+                                onBack = { activeLayer = TitleMenuLayer.ROOT }
                             )
-                        },
-                        onClick = {
-                            expandedGroup = ExpandedTitleGroup.NONE
-                            onOpenMultiplayer()
-                        }
-                    )
-                    DiscreetSubMenuItem(
-                        label = "REDE LOCAL",
-                        accent = CombatColors.CyanNeon,
-                        tag = "title_lan_button",
-                        leading = {
-                            Icon(
-                                imageVector = Icons.Filled.Wifi,
-                                contentDescription = null,
-                                tint = CombatColors.CyanNeon,
-                                modifier = Modifier.size(16.dp)
+                            DiscreetSubMenuItem(
+                                label = "TELA DIVIDIDA",
+                                accent = CombatColors.IndigoSplit,
+                                tag = "title_multiplayer_button",
+                                leading = {
+                                    Icon(
+                                        imageVector = Icons.Filled.SportsEsports,
+                                        contentDescription = null,
+                                        tint = CombatColors.IndigoSplit,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = onOpenMultiplayer
                             )
-                        },
-                        onClick = {
-                            expandedGroup = ExpandedTitleGroup.NONE
-                            onOpenLan()
-                        }
-                    )
-                    DiscreetSubMenuItem(
-                        label = "ONLINE",
-                        accent = CombatColors.EmeraldGo,
-                        tag = "title_online_button",
-                        leading = {
-                            Icon(
-                                imageVector = Icons.Filled.Public,
-                                contentDescription = null,
-                                tint = CombatColors.EmeraldGo,
-                                modifier = Modifier.size(16.dp)
+                            DiscreetSubMenuItem(
+                                label = "REDE LOCAL",
+                                accent = CombatColors.CyanNeon,
+                                tag = "title_lan_button",
+                                leading = {
+                                    Icon(
+                                        imageVector = Icons.Filled.Wifi,
+                                        contentDescription = null,
+                                        tint = CombatColors.CyanNeon,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = onOpenLan
                             )
-                        },
-                        onClick = {
-                            expandedGroup = ExpandedTitleGroup.NONE
-                            onOpenOnline()
+                            DiscreetSubMenuItem(
+                                label = "ONLINE",
+                                accent = CombatColors.EmeraldGo,
+                                tag = "title_online_button",
+                                leading = {
+                                    Icon(
+                                        imageVector = Icons.Filled.Public,
+                                        contentDescription = null,
+                                        tint = CombatColors.EmeraldGo,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = onOpenOnline
+                            )
                         }
-                    )
+                    }
                 }
             }
 
@@ -445,46 +449,54 @@ fun TitleMenuOverlay(
             }
         }
 
-        // Separate discreet STORE button pinned to bottom-left (clearly separated from game modes)
+        // Separate flat Grid 2 STORE strip pinned to bottom-left
         Row(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .navigationBarsPadding()
                 .padding(start = if (isCompactWindow) 16.dp else 26.dp, bottom = 18.dp)
                 .height(48.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(Color(0x660B111C))
-                .border(1.dp, Color(0xFFFACC15).copy(alpha = 0.42f), RoundedCornerShape(10.dp))
+                .background(Color(0x88090E17), RoundedCornerShape(2.dp))
                 .clickable(onClick = onOpenStore)
-                .padding(horizontal = 14.dp)
                 .testTag("title_store_button"),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.Filled.Storefront,
-                contentDescription = "Loja",
-                tint = Color(0xFFFACC15),
-                modifier = Modifier.size(18.dp)
-            )
-            Text(
-                text = "LOJA",
-                color = Color.White,
-                fontFamily = RajdhaniFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.5.sp,
-                letterSpacing = 1.6.sp
-            )
-            Text(
-                text = if (cashBalance > 0) "$cashBalance C" else "CASH",
-                color = Color(0xFF070A11),
-                fontFamily = OrbitronFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 8.sp,
+            Box(
                 modifier = Modifier
-                    .background(Color(0xFFFACC15), RoundedCornerShape(4.dp))
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                    .width(3.dp)
+                    .fillMaxHeight()
+                    .background(CombatColors.AmberGold)
             )
+            Row(
+                modifier = Modifier.padding(horizontal = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Storefront,
+                    contentDescription = "Loja",
+                    tint = CombatColors.AmberGold,
+                    modifier = Modifier.size(17.dp)
+                )
+                Text(
+                    text = "LOJA",
+                    color = Color(0xFFF8FAFC),
+                    fontFamily = RajdhaniFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    letterSpacing = 1.8.sp
+                )
+                Text(
+                    text = if (cashBalance > 0) "$cashBalance C" else "CASH",
+                    color = Color(0xFF070B11),
+                    fontFamily = OrbitronFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 7.5.sp,
+                    modifier = Modifier
+                        .background(CombatColors.AmberGold, RoundedCornerShape(1.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+            }
         }
 
         // Discreet stylish centered car name at bottom-center
@@ -554,20 +566,78 @@ fun TitleMenuOverlay(
 }
 
 @Composable
+private fun SubMenuLayerHeader(
+    title: String,
+    accent: Color,
+    onBack: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .background(Color(0x66090E17), RoundedCornerShape(2.dp))
+                .clickable(onClick = onBack)
+                .padding(horizontal = 12.dp)
+                .testTag("title_submenu_back_button"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = "Voltar ao menu principal",
+                tint = Color(0xFFF8FAFC),
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = title,
+                color = Color(0xFFF8FAFC),
+                fontFamily = OrbitronFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 10.5.sp,
+                letterSpacing = 1.6.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Box(
+                modifier = Modifier
+                    .width(20.dp)
+                    .height(2.dp)
+                    .background(accent)
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.04f))
+                    )
+                )
+        )
+    }
+}
+
+@Composable
 private fun DiscreetMenuButton(
     label: String,
     icon: ImageVector,
     accent: Color,
     tag: String,
-    expandable: Boolean = false,
-    expanded: Boolean = false,
     isSelected: Boolean = false,
     onClick: () -> Unit
 ) {
     var nativeFocused by remember { mutableStateOf(false) }
     val active = isSelected || nativeFocused
     val offsetX by animateDpAsState(
-        targetValue = if (active) 6.dp else 0.dp,
+        targetValue = if (active) 8.dp else 0.dp,
         animationSpec = spring(dampingRatio = 0.72f, stiffness = 700f),
         label = "title_btn_shift"
     )
@@ -576,14 +646,9 @@ private fun DiscreetMenuButton(
             .fillMaxWidth()
             .height(48.dp)
             .offset(x = offsetX)
-            .clip(RoundedCornerShape(8.dp))
             .background(
-                if (active) Color(0x9E141D2E) else Color(0x52090D16)
-            )
-            .border(
-                width = if (active) 1.1.dp else 0.75.dp,
-                color = if (active) accent.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.14f),
-                shape = RoundedCornerShape(8.dp)
+                if (active) Color(0xFFF1F5F9) else Color(0x66090E17),
+                RoundedCornerShape(2.dp)
             )
             .onFocusChanged { nativeFocused = it.isFocused || it.hasFocus }
             .clickable(onClick = onClick)
@@ -594,36 +659,36 @@ private fun DiscreetMenuButton(
             modifier = Modifier
                 .width(if (active) 4.dp else 2.5.dp)
                 .fillMaxHeight()
-                .background(if (active) accent else accent.copy(alpha = 0.55f))
+                .background(if (active) CombatColors.AmberGold else accent.copy(alpha = 0.60f))
         )
         Row(
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = if (active) accent else Color.White.copy(alpha = 0.78f),
+                tint = if (active) Color(0xFF070B11) else Color.White.copy(alpha = 0.78f),
                 modifier = Modifier.size(18.dp)
             )
             Text(
                 text = label,
-                color = if (active) Color.White else Color.White.copy(alpha = 0.88f),
+                color = if (active) Color(0xFF070B11) else Color(0xFFF8FAFC),
                 fontFamily = RajdhaniFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 14.5.sp,
-                letterSpacing = 1.6.sp,
+                fontSize = 15.sp,
+                letterSpacing = 2.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
             Icon(
-                imageVector = if (expandable && expanded) Icons.Filled.ExpandMore else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = if (active) accent else Color.White.copy(alpha = 0.42f),
+                tint = if (active) Color(0xFF070B11) else Color(0xFF94A3B8),
                 modifier = Modifier.size(18.dp)
             )
         }
@@ -639,42 +704,57 @@ private fun DiscreetSubMenuItem(
     onClick: () -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
+    val offsetX by animateDpAsState(
+        targetValue = if (focused) 8.dp else 0.dp,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 700f),
+        label = "submenu_btn_shift"
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(48.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (focused) accent.copy(alpha = 0.24f) else Color(0x7A0B111C))
-            .border(
-                width = if (focused) 1.dp else 0.75.dp,
-                color = accent.copy(alpha = if (focused) 0.9f else 0.36f),
-                shape = RoundedCornerShape(8.dp)
+            .offset(x = offsetX)
+            .background(
+                if (focused) Color(0xFFF1F5F9) else Color(0x78090E17),
+                RoundedCornerShape(2.dp)
             )
             .onFocusChanged { focused = it.isFocused || it.hasFocus }
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp)
             .testTag(tag),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(9.dp)
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        leading()
-        Text(
-            text = label,
-            color = Color.White.copy(alpha = 0.94f),
-            fontFamily = RajdhaniFamily,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 12.5.sp,
-            letterSpacing = 1.3.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
+        Box(
+            modifier = Modifier
+                .width(if (focused) 4.dp else 2.5.dp)
+                .fillMaxHeight()
+                .background(if (focused) CombatColors.AmberGold else accent.copy(alpha = 0.75f))
         )
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = accent.copy(alpha = 0.8f),
-            modifier = Modifier.size(15.dp)
-        )
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            leading()
+            Text(
+                text = label,
+                color = if (focused) Color(0xFF070B11) else Color(0xFFF8FAFC),
+                fontFamily = RajdhaniFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
+                letterSpacing = 1.6.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = if (focused) Color(0xFF070B11) else Color(0xFF94A3B8),
+                modifier = Modifier.size(16.dp)
+            )
+        }
     }
 }
 

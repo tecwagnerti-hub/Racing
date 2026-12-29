@@ -117,7 +117,7 @@ fun CloudSyncOverlay(
                 .align(Alignment.Center)
                 .background(
                     Brush.linearGradient(listOf(Color(0xF00B111E), Color(0xF4080C15))),
-                    RoundedCornerShape(20.dp)
+                    RoundedCornerShape(2.dp)
                 )
                 .border(
                     width = 1.2.dp,
@@ -128,7 +128,7 @@ fun CloudSyncOverlay(
                             CombatColors.EmeraldGo.copy(alpha = 0.45f)
                         )
                     ),
-                    shape = RoundedCornerShape(20.dp)
+                    shape = RoundedCornerShape(2.dp)
                 )
                 .padding(horizontal = if (isNarrow) 12.dp else 14.dp, vertical = if (isShortHeight) 10.dp else 14.dp),
             verticalArrangement = Arrangement.spacedBy(if (isShortHeight) 8.dp else 12.dp)
@@ -148,8 +148,8 @@ fun CloudSyncOverlay(
                         onClick = onBack,
                         modifier = Modifier
                             .size(48.dp)
-                            .background(Color(0xFF131B29), RoundedCornerShape(12.dp))
-                            .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                            .background(Color(0xFF131B29), RoundedCornerShape(2.dp))
+                            .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.4f), RoundedCornerShape(2.dp))
                             .testTag("cloud_back_button")
                     ) {
                         Icon(
@@ -192,12 +192,12 @@ fun CloudSyncOverlay(
                         .wrapContentWidth(unbounded = true)
                         .background(
                             if (signedIn) CombatColors.EmeraldGo.copy(alpha = 0.18f) else CombatColors.SlateMuted.copy(alpha = 0.16f),
-                            RoundedCornerShape(10.dp)
+                            RoundedCornerShape(2.dp)
                         )
                         .border(
                             1.dp,
                             if (signedIn) CombatColors.EmeraldGo.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.15f),
-                            RoundedCornerShape(10.dp)
+                            RoundedCornerShape(2.dp)
                         )
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -300,7 +300,7 @@ private fun CloudAuthGate(
                 disabledContainerColor = Color(0xFF263140),
                 disabledContentColor = CombatColors.SlateMuted
             ),
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(2.dp),
             modifier = btnMod
                 .requiredHeightIn(min = 48.dp)
                 .widthIn(min = 220.dp)
@@ -337,8 +337,8 @@ private fun CloudAuthGate(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .background(Color(0xAA0D1320), RoundedCornerShape(16.dp))
-            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
+            .background(Color(0xAA0D1320), RoundedCornerShape(2.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(2.dp))
     ) {
         val isShortLandscape = maxWidth > maxHeight && maxHeight < 420.dp
 
@@ -403,8 +403,8 @@ private fun CloudAuthGate(
                             textAlign = TextAlign.Center,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(CombatColors.AmberGold.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
-                                .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                                .background(CombatColors.AmberGold.copy(alpha = 0.14f), RoundedCornerShape(2.dp))
+                                .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.5f), RoundedCornerShape(2.dp))
                                 .padding(horizontal = 10.dp, vertical = 6.dp)
                         )
                     }
@@ -418,8 +418,8 @@ private fun CloudAuthGate(
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(CombatColors.RoseAlert.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
-                                    .border(1.dp, CombatColors.RoseAlert.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                                    .background(CombatColors.RoseAlert.copy(alpha = 0.14f), RoundedCornerShape(2.dp))
+                                    .border(1.dp, CombatColors.RoseAlert.copy(alpha = 0.5f), RoundedCornerShape(2.dp))
                                     .padding(horizontal = 10.dp, vertical = 6.dp)
                             )
                         }
@@ -494,8 +494,8 @@ private fun CloudAuthGate(
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .widthIn(max = 460.dp)
-                            .background(CombatColors.AmberGold.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
-                            .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                            .background(CombatColors.AmberGold.copy(alpha = 0.14f), RoundedCornerShape(2.dp))
+                            .border(1.dp, CombatColors.AmberGold.copy(alpha = 0.5f), RoundedCornerShape(2.dp))
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                     )
                 }
@@ -511,8 +511,8 @@ private fun CloudAuthGate(
                             textAlign = TextAlign.Center,
                             modifier = Modifier
                                 .widthIn(max = 460.dp)
-                                .background(CombatColors.RoseAlert.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
-                                .border(1.dp, CombatColors.RoseAlert.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                                .background(CombatColors.RoseAlert.copy(alpha = 0.14f), RoundedCornerShape(2.dp))
+                                .border(1.dp, CombatColors.RoseAlert.copy(alpha = 0.5f), RoundedCornerShape(2.dp))
                                 .padding(horizontal = 12.dp, vertical = 8.dp)
                         )
                     }
@@ -582,8 +582,8 @@ private fun CloudSyncDashboard(
         val accountCard: @Composable (Modifier) -> Unit = { cardMod ->
             Column(
                 modifier = cardMod
-                    .background(Color(0xCC0D1320), RoundedCornerShape(14.dp))
-                    .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.28f), RoundedCornerShape(14.dp))
+                    .background(Color(0xCC0D1320), RoundedCornerShape(2.dp))
+                    .border(1.dp, CombatColors.CyanNeon.copy(alpha = 0.28f), RoundedCornerShape(2.dp))
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -674,7 +674,7 @@ private fun CloudSyncDashboard(
                             .background(
                                 if (isError) CombatColors.RoseAlert.copy(alpha = 0.14f)
                                 else CombatColors.EmeraldGo.copy(alpha = 0.14f),
-                                RoundedCornerShape(8.dp)
+                                RoundedCornerShape(2.dp)
                             )
                             .padding(horizontal = 10.dp, vertical = 6.dp)
                     )
@@ -697,7 +697,7 @@ private fun CloudSyncDashboard(
                         containerColor = CombatColors.AmberGold,
                         contentColor = CombatColors.DeepSpace
                     ),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(2.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
@@ -731,7 +731,7 @@ private fun CloudSyncDashboard(
                             context = context
                         )
                     },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(2.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = CombatColors.SlateText),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -754,8 +754,8 @@ private fun CloudSyncDashboard(
         val recordsCard: @Composable (Modifier) -> Unit = { recMod ->
             Column(
                 modifier = recMod
-                    .background(Color(0xCC0D1320), RoundedCornerShape(14.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
+                    .background(Color(0xCC0D1320), RoundedCornerShape(2.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(2.dp))
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -858,8 +858,8 @@ private fun CloudStatChip(
 ) {
     Column(
         modifier = modifier
-            .background(accent.copy(alpha = 0.14f), RoundedCornerShape(10.dp))
-            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+            .background(accent.copy(alpha = 0.14f), RoundedCornerShape(2.dp))
+            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(2.dp))
             .padding(horizontal = 8.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -879,8 +879,8 @@ private fun CloudTrackRecordRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFF131B2A), RoundedCornerShape(10.dp))
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
+            .background(Color(0xFF131B2A), RoundedCornerShape(2.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(2.dp))
             .padding(start = 10.dp, end = 2.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween

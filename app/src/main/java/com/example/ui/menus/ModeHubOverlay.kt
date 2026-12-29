@@ -10,16 +10,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.combatroad.game.CareerMissions
@@ -27,7 +31,12 @@ import com.example.combatroad.game.TournamentManager
 import com.example.combatroad.model.CareerRecords
 import com.example.combatroad.model.RaceMode
 import com.example.ui.theme.CombatColors
+import com.example.ui.theme.OrbitronFamily
+import com.example.ui.theme.RajdhaniFamily
 
+/**
+ * Clean GRID 2 motorsport mode hub anchored on the left so the live 3D garage stays visible.
+ */
 @Composable
 fun ModeHubOverlay(
     career: CareerRecords,
@@ -45,230 +54,269 @@ fun ModeHubOverlay(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(CombatColors.DeepSpace.copy(alpha = 0.88f))
+            .background(
+                Brush.horizontalGradient(
+                    colorStops = arrayOf(
+                        0.0f to Color(0xEB05080F),
+                        0.55f to Color(0xB8060A12),
+                        0.85f to Color(0x5205080F),
+                        1.0f to Color(0x2005080F)
+                    )
+                )
+            )
             .safeDrawingPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
             .testTag("mode_hub_overlay")
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .widthIn(max = 1020.dp)
-                .align(Alignment.Center)
-                .background(CombatColors.DeepSpace.copy(alpha = 0.96f), RoundedCornerShape(20.dp))
-                .border(1.5.dp, CombatColors.CyanNeon.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
-                .padding(16.dp),
+                .align(Alignment.CenterStart)
+                .fillMaxHeight()
+                .widthIn(min = 280.dp, max = 460.dp)
+                .fillMaxWidth(0.86f)
+                .padding(start = 22.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Header
+            // Minimalist header
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                IconButton(
+                    onClick = onBackToTitle,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .background(Color(0x66090E17), RoundedCornerShape(2.dp))
+                        .border(0.75.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(2.dp))
+                        .testTag("hub_back_button")
                 ) {
-                    IconButton(
-                        onClick = onBackToTitle,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .background(CombatColors.PanelCard, RoundedCornerShape(12.dp))
-                            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(12.dp))
-                            .testTag("hub_back_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Voltar ao Título",
-                            tint = CombatColors.CyanNeon
-                        )
-                    }
-                    Column {
-                        Text(
-                            text = "CENTRAL DE MODOS",
-                            color = CombatColors.CyanNeon,
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                        Text(
-                            text = "ESCOLHA SUA COMPETIÇÃO",
-                            color = Color.White,
-                            style = MaterialTheme.typography.headlineLarge
-                        )
-                    }
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatBadgePill(
-                        label = "$passedCount/${CareerMissions.CAREER_TRACK_ORDER.size} PISTAS",
-                        accent = CombatColors.PurpleCareer
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Voltar ao Título",
+                        tint = Color(0xFFF8FAFC)
                     )
-                    StatBadgePill(
-                        label = "${career.careerPoints} PTS · $unlockedCount/$totalLadder CARROS",
-                        accent = CombatColors.AmberGold
+                }
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .height(28.dp)
+                        .background(CombatColors.AmberGold)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "CENTRAL DE MODOS",
+                        color = CombatColors.AmberGold,
+                        fontFamily = OrbitronFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 8.sp,
+                        letterSpacing = 1.6.sp
+                    )
+                    Text(
+                        text = "ESCOLHA SUA COMPETIÇÃO",
+                        color = Color(0xFFF8FAFC),
+                        fontFamily = RajdhaniFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 22.sp,
+                        letterSpacing = 1.8.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
-            // 3x2 Mode Cards Grid
+            // Compact inline career progress readout
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                StatReadout("PISTAS", "$passedCount/${CareerMissions.CAREER_TRACK_ORDER.size}")
+                StatReadout("PONTOS", "${career.careerPoints} PTS", CombatColors.AmberGold)
+                StatReadout("GARAGEM", "$unlockedCount/$totalLadder")
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.04f))
+                        )
+                    )
+            )
+
+            // Crisp stacked vertical mode strips (pure GRID 2 DNA)
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    ModeCard(
-                        title = "MODO CARREIRA",
-                        badge = "PROGRESSÃO",
-                        description = "8 circuitos em sequência, medalhas e missões táticas.",
-                        icon = Icons.Filled.MilitaryTech,
-                        accent = CombatColors.PurpleCareer,
-                        tag = "hub_mode_career",
-                        modifier = Modifier.weight(1f),
-                        onClick = { onSelectMode(RaceMode.CAREER) }
-                    )
-                    ModeCard(
-                        title = "COPA RACHA DE RUA",
-                        badge = "BRAZUKA",
-                        description = "Clássicos nacionais, trânsito real e viaturas policiais.",
-                        icon = Icons.Filled.LocalPolice,
-                        accent = CombatColors.EmeraldGo,
-                        tag = "hub_mode_street",
-                        modifier = Modifier.weight(1f),
-                        onClick = { onSelectMode(RaceMode.STREET) }
-                    )
-                    ModeCard(
-                        title = "CORRIDA RÁPIDA",
-                        badge = "ALEATÓRIA",
-                        description = "Classe, carro, pista, clima e voltas 100% aleatórios.",
-                        icon = Icons.Filled.Flag,
-                        accent = CombatColors.AmberGold,
-                        tag = "hub_mode_quick",
-                        modifier = Modifier.weight(1f),
-                        onClick = { onSelectMode(RaceMode.QUICK) }
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    ModeCard(
-                        title = "COPA HORIZON",
-                        badge = "CAMPEONATO",
-                        description = "4 etapas oficiais por pontos corridos na sua classe.",
-                        icon = Icons.Filled.EmojiEvents,
-                        accent = CombatColors.CyanNeon,
-                        tag = "hub_mode_tournament",
-                        modifier = Modifier.weight(1f),
-                        onClick = { onSelectMode(RaceMode.TOURNAMENT) }
-                    )
-                    ModeCard(
-                        title = "TELA DIVIDIDA",
-                        badge = "2–4 LOCAL",
-                        description = "Multiplayer local em modo mesa ou controles conectados.",
-                        icon = Icons.Filled.ViewAgenda,
-                        accent = CombatColors.IndigoSplit,
-                        tag = "hub_mode_split",
-                        modifier = Modifier.weight(1f),
-                        onClick = { onSelectMode(RaceMode.SPLIT) }
-                    )
-                    ModeCard(
-                        title = "RECORDES & CÓDIGOS",
-                        badge = "HISTÓRICO",
-                        description = "Melhores voltas, troféus da Copa e códigos secretos.",
-                        icon = Icons.Filled.Leaderboard,
-                        accent = CombatColors.RoseAlert,
-                        tag = "hub_mode_records",
-                        modifier = Modifier.weight(1f),
-                        onClick = onOpenRecords
-                    )
-                }
+                ModeStripItem(
+                    title = "MODO CARREIRA",
+                    badge = "PROGRESSÃO",
+                    description = "8 circuitos em sequência, medalhas e missões táticas.",
+                    icon = Icons.Filled.MilitaryTech,
+                    accent = CombatColors.CyanNeon,
+                    tag = "hub_mode_career",
+                    onClick = { onSelectMode(RaceMode.CAREER) }
+                )
+                ModeStripItem(
+                    title = "RACHA DE RUA",
+                    badge = "BRAZUKA",
+                    description = "Clássicos nacionais, trânsito real e viaturas policiais.",
+                    icon = Icons.Filled.LocalPolice,
+                    accent = CombatColors.EmeraldGo,
+                    tag = "hub_mode_street",
+                    onClick = { onSelectMode(RaceMode.STREET) }
+                )
+                ModeStripItem(
+                    title = "CORRIDA RÁPIDA",
+                    badge = "ALEATÓRIA",
+                    description = "Classe, carro, pista, clima e voltas sorteados.",
+                    icon = Icons.Filled.Flag,
+                    accent = CombatColors.AmberGold,
+                    tag = "hub_mode_quick",
+                    onClick = { onSelectMode(RaceMode.QUICK) }
+                )
+                ModeStripItem(
+                    title = "COPA HORIZON",
+                    badge = "CAMPEONATO",
+                    description = "4 etapas oficiais por pontos corridos na sua classe.",
+                    icon = Icons.Filled.EmojiEvents,
+                    accent = Color(0xFFF8FAFC),
+                    tag = "hub_mode_tournament",
+                    onClick = { onSelectMode(RaceMode.TOURNAMENT) }
+                )
+                ModeStripItem(
+                    title = "TELA DIVIDIDA",
+                    badge = "2–4 LOCAL",
+                    description = "Multiplayer local em modo mesa ou controles conectados.",
+                    icon = Icons.Filled.ViewAgenda,
+                    accent = CombatColors.IndigoSplit,
+                    tag = "hub_mode_split",
+                    onClick = { onSelectMode(RaceMode.SPLIT) }
+                )
+                ModeStripItem(
+                    title = "RECORDES & CÓDIGOS",
+                    badge = "HISTÓRICO",
+                    description = "Melhores voltas, troféus e conquistas.",
+                    icon = Icons.Filled.Leaderboard,
+                    accent = CombatColors.RoseAlert,
+                    tag = "hub_mode_records",
+                    onClick = onOpenRecords
+                )
             }
         }
     }
 }
 
 @Composable
-private fun ModeCard(
+private fun ModeStripItem(
     title: String,
     badge: String,
     description: String,
     icon: ImageVector,
     accent: Color,
     tag: String,
-    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    Column(
-        modifier = modifier
-            .defaultMinSize(minHeight = 112.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(CombatColors.PanelDark)
-            .border(1.5.dp, accent.copy(alpha = 0.48f), RoundedCornerShape(16.dp))
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 58.dp)
+            .height(IntrinsicSize.Min)
+            .background(Color(0x7A090E17), RoundedCornerShape(2.dp))
             .clickable(onClick = onClick)
-            .padding(14.dp)
             .testTag(tag),
-        verticalArrangement = Arrangement.SpaceBetween
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .fillMaxHeight()
+                .background(accent)
+        )
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 14.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .background(accent.copy(alpha = 0.18f), RoundedCornerShape(6.dp))
-                    .border(1.dp, accent.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
-            ) {
-                Text(
-                    text = badge,
-                    color = accent,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            }
             Icon(
                 imageVector = icon,
                 contentDescription = title,
                 tint = accent,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(20.dp)
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = title,
+                        color = Color(0xFFF8FAFC),
+                        fontFamily = RajdhaniFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.5.sp,
+                        letterSpacing = 1.6.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = badge,
+                        color = Color(0xFF070B11),
+                        fontFamily = OrbitronFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 6.5.sp,
+                        letterSpacing = 0.8.sp,
+                        modifier = Modifier
+                            .background(accent, RoundedCornerShape(1.dp))
+                            .padding(horizontal = 5.dp, vertical = 1.5.dp)
+                    )
+                }
+                Text(
+                    text = description,
+                    color = Color(0xFF94A3B8),
+                    fontFamily = RajdhaniFamily,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 11.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = Color(0xFF94A3B8),
+                modifier = Modifier.size(18.dp)
             )
         }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = title,
-            color = Color.White,
-            style = MaterialTheme.typography.titleMedium,
-            fontSize = 15.sp
-        )
-        Text(
-            text = description,
-            color = CombatColors.SlateMuted,
-            style = MaterialTheme.typography.bodyMedium,
-            fontSize = 11.sp,
-            maxLines = 2
-        )
     }
 }
 
 @Composable
-private fun StatBadgePill(label: String, accent: Color) {
-    Box(
-        modifier = Modifier
-            .background(accent.copy(alpha = 0.14f), RoundedCornerShape(10.dp))
-            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-            .padding(horizontal = 10.dp, vertical = 6.dp)
-    ) {
+private fun StatReadout(label: String, value: String, valueColor: Color = Color(0xFFF8FAFC)) {
+    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
         Text(
             text = label,
-            color = Color.White,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold
+            color = Color(0xFF64748B),
+            fontFamily = OrbitronFamily,
+            fontSize = 7.sp,
+            letterSpacing = 1.2.sp
+        )
+        Text(
+            text = value,
+            color = valueColor,
+            fontFamily = RajdhaniFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 14.sp,
+            letterSpacing = 0.8.sp
         )
     }
 }

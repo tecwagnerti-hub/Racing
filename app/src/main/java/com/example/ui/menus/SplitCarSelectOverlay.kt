@@ -146,11 +146,11 @@ fun SplitCarSelectOverlay(
                     // Player ID badge
                     Box(
                         modifier = Modifier
-                            .background(if (isFocused) accent else Color(0xCC0A101B), RoundedCornerShape(6.dp))
+                            .background(if (isFocused) accent else Color(0xCC070B12), RoundedCornerShape(2.dp))
                             .border(
                                 width = 1.dp,
                                 color = if (isFocused) Color.White else accent.copy(alpha = 0.7f),
-                                shape = RoundedCornerShape(6.dp)
+                                shape = RoundedCornerShape(2.dp)
                             )
                             .padding(horizontal = 8.dp, vertical = 3.dp)
                     ) {
@@ -178,12 +178,14 @@ fun SplitCarSelectOverlay(
                     Row(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(7.dp))
-                            .background(if (hasConflict) Color(0xD83A1C05) else Color(0xCC070C16))
+                            .background(
+                                if (hasConflict) Color(0xD83A1C05) else Color(0xCC070B12),
+                                RoundedCornerShape(2.dp)
+                            )
                             .border(
                                 width = 1.dp,
-                                color = if (hasConflict) CombatColors.AmberGold else if (isFocused) accent.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.18f),
-                                shape = RoundedCornerShape(7.dp)
+                                color = if (hasConflict) CombatColors.AmberGold else if (isFocused) accent.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.16f),
+                                shape = RoundedCornerShape(2.dp)
                             )
                             .clickable {
                                 onFocusPlayer(idx)
@@ -245,8 +247,8 @@ fun SplitCarSelectOverlay(
                         fontSize = 8.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier
-                            .background(Color(0xA6070B14), RoundedCornerShape(6.dp))
-                            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(6.dp))
+                            .background(Color(0xA6070B12), RoundedCornerShape(2.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(2.dp))
                             .padding(horizontal = 6.dp, vertical = 3.dp)
                     )
                 }
@@ -292,8 +294,8 @@ fun SplitCarSelectOverlay(
                             modifier = Modifier
                                 .size(48.dp)
                                 .background(
-                                    if (isFocused) accent.copy(alpha = 0.22f) else Color.Transparent,
-                                    CircleShape
+                                    if (isFocused) accent.copy(alpha = 0.2f) else Color.Transparent,
+                                    RoundedCornerShape(2.dp)
                                 )
                                 .testTag("split_p${idx}_prev_car")
                         ) {
@@ -356,8 +358,8 @@ fun SplitCarSelectOverlay(
                             modifier = Modifier
                                 .size(48.dp)
                                 .background(
-                                    if (isFocused) accent.copy(alpha = 0.22f) else Color.Transparent,
-                                    CircleShape
+                                    if (isFocused) accent.copy(alpha = 0.2f) else Color.Transparent,
+                                    RoundedCornerShape(2.dp)
                                 )
                                 .testTag("split_p${idx}_next_car")
                         ) {
@@ -390,9 +392,8 @@ fun SplitCarSelectOverlay(
                             Row(
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(Color(0x990D1422))
-                                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(10.dp))
+                                    .background(Color(0x99070B12), RoundedCornerShape(2.dp))
+                                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(2.dp))
                                     .clickable {
                                         onFocusPlayer(idx)
                                         val curPalIdx = palettes.indexOfFirst { it.id == painted.paletteId }.coerceAtLeast(0)
@@ -446,13 +447,13 @@ fun SplitCarSelectOverlay(
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(if (sel) 22.dp else 16.dp)
-                                                .clip(CircleShape)
-                                                .background(Color(pal.primaryHex))
+                                                .width(if (sel) 24.dp else 18.dp)
+                                                .height(if (sel) 14.dp else 10.dp)
+                                                .background(Color(pal.primaryHex), RoundedCornerShape(1.dp))
                                                 .border(
-                                                    width = if (sel) 2.5.dp else 1.2.dp,
-                                                    color = if (sel) Color.White else Color.White.copy(alpha = 0.38f),
-                                                    shape = CircleShape
+                                                    width = if (sel) 2.dp else 1.dp,
+                                                    color = if (sel) Color.White else Color.White.copy(alpha = 0.35f),
+                                                    shape = RoundedCornerShape(1.dp)
                                                 )
                                         )
                                     }
@@ -464,25 +465,14 @@ fun SplitCarSelectOverlay(
             }
         }
 
-        // ===== FLOATING TOP-CENTER COMMAND BAR =====
+        // ===== FLOATING TOP-CENTER GRID 2 COMMAND BAR =====
         Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .statusBarsPadding()
-                .padding(top = 4.dp)
-                .background(Color(0xE8070B14), RoundedCornerShape(26.dp))
-                .border(
-                    width = 1.dp,
-                    brush = Brush.horizontalGradient(
-                        listOf(
-                            CombatColors.CyanNeon.copy(alpha = 0.45f),
-                            Color.White.copy(alpha = 0.18f),
-                            CombatColors.AmberGold.copy(alpha = 0.55f)
-                        )
-                    ),
-                    shape = RoundedCornerShape(26.dp)
-                )
-                .padding(start = 2.dp, end = 4.dp),
+                .padding(top = 6.dp)
+                .background(Color(0xEB070B12), RoundedCornerShape(2.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(2.dp)),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -495,8 +485,8 @@ fun SplitCarSelectOverlay(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Voltar para regras",
-                    tint = CombatColors.CyanNeon,
-                    modifier = Modifier.size(20.dp)
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp)
                 )
             }
 
@@ -505,55 +495,68 @@ fun SplitCarSelectOverlay(
                     text = "${config.playerCount}P · ${if (config.category == CarCategoryId.BRAZUKA) "BR" else "CLASSE ${config.category.id}"}",
                     color = categoryAccent,
                     fontFamily = OrbitronFamily,
-                    fontSize = 9.sp,
+                    fontSize = 8.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp
+                    letterSpacing = 1.sp
                 )
                 Text(
-                    text = selectedTrack.name,
-                    color = CombatColors.SlateText,
+                    text = selectedTrack.name.uppercase(),
+                    color = Color(0xFFF8FAFC),
                     fontFamily = RajdhaniFamily,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.widthIn(max = 150.dp)
                 )
             }
 
-            Button(
-                onClick = onStartSplitRace,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = CombatColors.AmberGold,
-                    contentColor = CombatColors.DeepSpace
-                ),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-                shape = RoundedCornerShape(22.dp),
+            Row(
                 modifier = Modifier
                     .height(48.dp)
-                    .testTag("split_start_race_button")
+                    .background(Color(0xFFF1F5F9), RoundedCornerShape(2.dp))
+                    .clickable(onClick = onStartSplitRace)
+                    .testTag("split_start_race_button"),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = "CORRER [A]",
-                    fontFamily = RajdhaniFamily,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontStyle = FontStyle.Italic,
-                    letterSpacing = 0.6.sp
+                Box(
+                    modifier = Modifier
+                        .width(4.dp)
+                        .fillMaxHeight()
+                        .background(CombatColors.AmberGold)
                 )
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "CORRER",
+                        color = Color(0xFF070B11),
+                        fontFamily = RajdhaniFamily,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.8.sp
+                    )
+                    Icon(
+                        imageVector = Icons.Filled.PlayArrow,
+                        contentDescription = null,
+                        tint = Color(0xFF070B11),
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
             }
         }
 
-        // ===== SLEEK BOTTOM GAMEPAD HINT PILL =====
+        // ===== SLEEK BOTTOM GAMEPAD HINT BAR =====
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 .padding(bottom = 2.dp)
-                .background(Color(0xE0050911), RoundedCornerShape(10.dp))
-                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(10.dp))
+                .background(Color(0xE005080F), RoundedCornerShape(2.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(2.dp))
                 .padding(horizontal = 12.dp, vertical = 3.dp)
         ) {
             Text(
@@ -605,15 +608,13 @@ private fun MiniCarStatBar(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(if (compact) 3.dp else 4.dp)
-                .clip(RoundedCornerShape(2.dp))
+                .height(3.dp)
                 .background(Color.White.copy(alpha = 0.14f))
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(fraction)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(2.dp))
                     .background(color)
             )
         }

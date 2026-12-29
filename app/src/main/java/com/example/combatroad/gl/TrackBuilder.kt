@@ -210,7 +210,7 @@ class TrackBuilder(private val textures: TextureManager) {
         studioBannerMesh = MeshBuilder.merge(
             listOf(
                 MeshBuilder.transformMesh(MeshBuilder.createPlaneXY(7.4f, 3.6f), ty = 4.60f, tz = -13.48f, ry = 0f),
-                MeshBuilder.transformMesh(MeshBuilder.createPlaneXY(5.8f, 2.8f), tx = 13.48f, ty = 4.60f, tz = -4.0f, ry = -PI.toFloat() * 0.5f)
+                MeshBuilder.transformMesh(MeshBuilder.createPlaneXY(5.8f, 2.8f), tx = 0f, ty = 4.60f, tz = 13.48f, ry = PI.toFloat())
             )
         ).toMesh()
 
@@ -272,40 +272,40 @@ class TrackBuilder(private val textures: TextureManager) {
         }
         addBox(28.4f, 0.35f, 28.4f, y = 8.55f, hex = 0xFF0A0F18.toInt())
 
-        // Framed backing boards behind wall banners
+        // Framed backing boards behind wall banners (North & South walls)
         addBox(7.68f, 3.88f, 0.14f, x = 0f, y = 4.60f, z = -13.56f, hex = 0xFF0F172A.toInt())
-        addBox(0.14f, 3.04f, 6.04f, x = 13.56f, y = 4.60f, z = -4.0f, hex = 0xFF0F172A.toInt())
+        addBox(6.04f, 3.04f, 0.14f, x = 0f, y = 4.60f, z = 13.56f, hex = 0xFF0F172A.toInt())
 
-        // Steel I-beam columns & roof trusses (skip South center column so the garage doorway is unobstructed)
+        // Steel I-beam columns & roof trusses (skip middle East wall columns so the garage doorway is unobstructed)
         for (p in floatArrayOf(-13.45f, -6.8f, 0f, 6.8f, 13.45f)) {
             addBox(0.36f, 8.4f, 0.38f, x = p, y = 4.2f, z = -13.45f, hex = 0xFF334155.toInt())
-            if (p != 0f) {
-                addBox(0.36f, 8.4f, 0.38f, x = p, y = 4.2f, z = 13.45f, hex = 0xFF334155.toInt())
-            }
+            addBox(0.36f, 8.4f, 0.38f, x = p, y = 4.2f, z = 13.45f, hex = 0xFF334155.toInt())
         }
         for (pz in floatArrayOf(-8.5f, -2.8f, 2.8f, 8.5f)) {
             addBox(0.38f, 8.4f, 0.36f, x = -13.45f, y = 4.2f, z = pz, hex = 0xFF334155.toInt())
-            addBox(0.38f, 8.4f, 0.36f, x = 13.45f, y = 4.2f, z = pz, hex = 0xFF334155.toInt())
+            if (abs(pz) > 4.6f) {
+                addBox(0.38f, 8.4f, 0.36f, x = 13.45f, y = 4.2f, z = pz, hex = 0xFF334155.toInt())
+            }
             addBox(27.2f, 0.34f, 0.28f, y = 7.75f, z = pz, hex = 0xFF1E293B.toInt())
             addBox(27.2f, 0.08f, 0.14f, y = 7.54f, z = pz, hex = 0xFF475569.toInt())
         }
 
-        // Animated corrugated rolling steel garage door on South wall (z = +13.52)
-        // Dark interior recess behind the door so lifting it reveals an open exit bay
-        addBox(8.6f, 5.1f, 0.12f, y = 2.55f, z = 13.68f, hex = 0xFF04060A.toInt())
+        // Animated corrugated rolling steel garage door on East wall (x = +13.52, visible right of hero car)
+        // Dark interior recess behind the door so lifting it reveals an open side bay
+        addBox(0.12f, 5.1f, 8.6f, x = 13.68f, y = 2.55f, z = 0f, hex = 0xFF04060A.toInt())
         doorParts += MeshBuilder.colorize(
-            MeshBuilder.transformMesh(MeshBuilder.createBox(8.6f, 5.1f, 0.22f), tx = 0f, ty = 2.55f, tz = 13.52f),
+            MeshBuilder.transformMesh(MeshBuilder.createBox(0.22f, 5.1f, 8.6f), tx = 13.52f, ty = 2.55f, tz = 0f),
             0xFF283446.toInt()
         )
         for (slat in 0 until 8) {
             doorParts += MeshBuilder.colorize(
-                MeshBuilder.transformMesh(MeshBuilder.createBox(8.2f, 0.13f, 0.28f), tx = 0f, ty = 0.45f + slat * 0.62f, tz = 13.44f),
+                MeshBuilder.transformMesh(MeshBuilder.createBox(0.28f, 0.13f, 8.2f), tx = 13.44f, ty = 0.45f + slat * 0.62f, tz = 0f),
                 0xFF475569.toInt()
             )
         }
-        addBox(0.24f, 5.3f, 0.34f, x = -4.42f, y = 2.65f, z = 13.42f, hex = 0xFFD97706.toInt())
-        addBox(0.24f, 5.3f, 0.34f, x = 4.42f, y = 2.65f, z = 13.42f, hex = 0xFFD97706.toInt())
-        addBox(9.08f, 0.28f, 0.34f, y = 5.25f, z = 13.42f, hex = 0xFFD97706.toInt())
+        addBox(0.34f, 5.3f, 0.24f, x = 13.42f, y = 2.65f, z = -4.42f, hex = 0xFFD97706.toInt())
+        addBox(0.34f, 5.3f, 0.24f, x = 13.42f, y = 2.65f, z = 4.42f, hex = 0xFFD97706.toInt())
+        addBox(0.34f, 0.28f, 9.08f, x = 13.42f, y = 5.25f, z = 0f, hex = 0xFFD97706.toInt())
 
         // Frosted architectural clerestory windows on West wall (East wall keeps space clean for banner)
         for (side in floatArrayOf(-1f, 1f)) {
@@ -386,10 +386,10 @@ class TrackBuilder(private val textures: TextureManager) {
             addBox(0.14f, 0.05f, 0.10f, x = jx, y = 0.43f, z = -6.8f, hex = 0xFF334155.toInt())
         }
 
-        // Side workbench & rolling tool chest on East wall
-        addBox(1.2f, 1.02f, 4.2f, x = 12.65f, y = 0.52f, z = 0f, hex = 0xFF1E293B.toInt())
-        addBox(1.3f, 0.12f, 4.3f, x = 12.65f, y = 1.08f, z = 0f, hex = 0xFF92400E.toInt())
-        addBox(1.05f, 1.48f, 2.1f, x = 12.65f, y = 0.78f, z = 3.8f, hex = 0xFFB91C1C.toInt())
+        // Side workbench & rolling tool chest relocated to South wall to keep East exit bay clear
+        addBox(4.2f, 1.02f, 1.2f, x = 0f, y = 0.52f, z = 12.65f, hex = 0xFF1E293B.toInt())
+        addBox(4.3f, 0.12f, 1.3f, x = 0f, y = 1.08f, z = 12.65f, hex = 0xFF92400E.toInt())
+        addBox(2.1f, 1.48f, 1.05f, x = 3.8f, y = 0.78f, z = 12.65f, hex = 0xFFB91C1C.toInt())
 
         // 5. Tire racks with mounted spare wheel + tire assemblies (along outer perimeter)
         fun addTireRack(rx: Float, rz: Float, rotY: Float) {
