@@ -226,7 +226,24 @@ class TrackBuilder(private val textures: TextureManager) {
             forceColors = true
         ).toMesh()
         studioPedestalTopMesh = MeshBuilder.transformMesh(MeshBuilder.createDiscXZ(3.22f, 48), ty = 0.146f).toMesh()
-        studioPedestalGlowMesh = MeshBuilder.transformMesh(MeshBuilder.createTorus(3.38f, 0.045f, 10, 48), rx = PI.toFloat() * 0.5f, ty = 0.115f).toMesh()
+        val glowRingParts = mutableListOf(
+            MeshBuilder.transformMesh(MeshBuilder.createTorus(3.38f, 0.048f, 10, 48), rx = PI.toFloat() * 0.5f, ty = 0.115f)
+        )
+        // Outer dashed amber/accent radial floor markers framing the turntable (matches industrial showroom floor!)
+        val tickCount = 12
+        for (ti in 0 until tickCount) {
+            val ang = ti * (PI.toFloat() * 2f / tickCount)
+            val rad = 4.18f
+            val tx = sin(ang) * rad
+            val tz = cos(ang) * rad
+            glowRingParts.add(
+                MeshBuilder.transformMesh(
+                    MeshBuilder.createBox(0.92f, 0.016f, 0.068f),
+                    tx = tx, ty = 0.004f, tz = tz, ry = ang
+                )
+            )
+        }
+        studioPedestalGlowMesh = MeshBuilder.merge(glowRingParts).toMesh()
     }
 
     private fun buildStudioWorkshopMeshes(): Triple<Mesh, Mesh, Mesh> {
@@ -1715,7 +1732,7 @@ class TrackBuilder(private val textures: TextureManager) {
         drawLit(
             lit, studioPedestalGlowMesh, ped, viewProj,
             useVertexColor = false, baseR = r, baseG = g, baseB = b,
-            emissiveX = r * 0.48f, emissiveY = g * 0.48f, emissiveZ = b * 0.48f
+            emissiveX = r * 0.72f, emissiveY = g * 0.72f, emissiveZ = b * 0.72f
         )
     }
 

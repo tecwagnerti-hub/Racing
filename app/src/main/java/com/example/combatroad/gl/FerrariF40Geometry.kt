@@ -20,7 +20,8 @@ object FerrariF40Geometry {
     private const val FRONT_AXLE_Z = 1.44f
     private const val REAR_AXLE_Z = -1.42f
     private const val WHEEL_RADIUS = 0.35f
-    private const val WHEEL_WIDTH = 0.30f
+    private const val WHEEL_WIDTH = 0.29f
+    private const val REAR_WHEEL_WIDTH = 0.36f
     private const val WHEEL_TRACK_X = 0.99f
     private const val ROOF_Y = 1.12f
 
@@ -142,9 +143,17 @@ object FerrariF40Geometry {
             // Classic Scuderia fender badge
             c.addBody(MeshBuilder.createBox(0.016f, 0.056f, 0.044f), ferrariYellow, tx = side * 1.01f, ty = 0.62f, tz = 0.78f)
 
-            // Iconic F40 angular wing mirrors on twin stalks
+            // Slim door shut lines + recessed handle pocket
+            c.addTrim(MeshBuilder.createBox(0.012f, 0.38f, 0.010f), carbonDark, tx = side * 0.998f, ty = 0.56f, tz = 0.62f)
+            c.addTrim(MeshBuilder.createBox(0.012f, 0.38f, 0.010f), carbonDark, tx = side * 0.998f, ty = 0.56f, tz = -0.24f)
+            c.addTrim(MeshBuilder.createBox(0.018f, 0.042f, 0.11f), 0xFF0A0D14.toInt(), tx = side * 0.995f, ty = 0.66f, tz = -0.08f)
+            c.addBody(MeshBuilder.createBox(0.016f, 0.016f, 0.084f), carbonDark, tx = side * 1.005f, ty = 0.66f, tz = -0.08f)
+
+            // Iconic F40 angular wing mirrors on twin stalks + reflective mirror glass face
             c.addTrim(MeshBuilder.createBox(0.085f, 0.030f, 0.042f), carbonDark, tx = side * 0.93f, ty = 0.78f, tz = 0.50f, rz = -side * 0.20f)
             c.addBody(MeshBuilder.createTaperedBox(0.165f, 0.072f, 0.10f, 0.80f, 0.76f), p, tx = side * 1.04f, ty = 0.81f, tz = 0.48f, ry = side * 0.10f)
+            c.addTrim(MeshBuilder.createBox(0.132f, 0.052f, 0.012f), 0xFF1E293B.toInt(), tx = side * 1.04f, ty = 0.81f, tz = 0.428f, ry = side * 0.10f)
+            c.addGlass(MeshBuilder.createBox(0.116f, 0.040f, 0.010f), 0xFF94A3B8.toInt(), tx = side * 1.04f, ty = 0.81f, tz = 0.422f, ry = side * 0.10f)
         }
 
         // 4. Crisp Classic Wedge Cabin Canopy
@@ -251,9 +260,10 @@ object FerrariF40Geometry {
             c.addTail(MeshBuilder.createCylinder(0.068f, 0.068f, 0.058f, 16), redTail, tx = side * 0.50f, ty = 0.62f, tz = -2.182f, rx = PI.toFloat() * 0.5f)
             c.addAmber(MeshBuilder.createCylinder(0.032f, 0.032f, 0.060f, 12), amber, tx = side * 0.50f, ty = 0.62f, tz = -2.188f, rx = PI.toFloat() * 0.5f)
         }
-        // Iconic F40 center triple-exit exhaust cluster!
+        // Iconic F40 center triple-exit exhaust cluster with rolled chrome lips!
         for (exX in floatArrayOf(-0.11f, 0f, 0.11f)) {
             c.addChrome(MeshBuilder.createCylinder(0.044f, 0.044f, 0.18f, 14), chrome, tx = exX, ty = 0.27f, tz = -2.18f, rx = PI.toFloat() * 0.5f)
+            c.addChrome(MeshBuilder.createTorus(0.042f, 0.008f, 8, 16), chrome, tx = exX, ty = 0.27f, tz = -2.27f)
             c.addTrim(MeshBuilder.createCylinder(0.032f, 0.032f, 0.195f, 12), 0xFF06080C.toInt(), tx = exX, ty = 0.27f, tz = -2.185f, rx = PI.toFloat() * 0.5f)
         }
         // Subtle lower diffuser fins (more aggressive on LBWK)
@@ -282,7 +292,8 @@ object FerrariF40Geometry {
             rearAxleZ = REAR_AXLE_Z,
             roofY = ROOF_Y,
             hoodY = 0.70f,
-            lengthZ = 4.42f
+            lengthZ = 4.42f,
+            rearWheelWidth = REAR_WHEEL_WIDTH
         )
     }
 
@@ -381,7 +392,7 @@ object FerrariF40Geometry {
             grid[4].add(floatArrayOf(side * (hw + 0.006f), botY + span * 0.88f, z))
             grid[5].add(floatArrayOf(side * (hw - 0.024f), beltY, z))
         }
-        return MeshBuilder.createSmoothGrid(grid.toList(), outX = side, outY = 0.08f, outZ = 0f, creaseRow = -1)
+        return MeshBuilder.createSmoothGrid(grid.toList(), outX = side, outY = 0.08f, outZ = 0f, creaseRow = 3)
     }
 
     private fun buildWheelArchLip(side: Float, isFront: Boolean, flare: Float): MeshData {

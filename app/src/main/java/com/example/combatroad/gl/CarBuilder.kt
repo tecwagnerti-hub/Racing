@@ -29,7 +29,9 @@ data class CarVisualTemplate(
     val roofY: Float = 1.38f,
     val hoodY: Float = 0.86f,
     val rearWheelWidth: Float = wheelWidth,
-    val isRatRod: Boolean = false
+    val isRatRod: Boolean = false,
+    val bodyStyle: CarBodyStyle = CarBodyStyle.POPULAR,
+    val disableCullFace: Boolean = false
 ) {
     fun dispose() {
         bodyMesh.dispose()
@@ -66,29 +68,28 @@ class CarBuilder(private val textures: TextureManager) {
     val shadowQuadMesh: Mesh = MeshBuilder.createPlaneXZ(2.9f, 5.4f).toMesh()
     val headlightPoolMesh: Mesh by lazyMesh { MeshBuilder.createPlaneXZ(7.4f, 22.0f).toMesh() }
     val tailGlowPoolMesh: Mesh by lazyMesh { MeshBuilder.createPlaneXZ(3.4f, 3.0f).toMesh() }
-    val brakeCaliperMesh: Mesh by lazyMesh {
-        val calRed = 0xFFDC2626.toInt()
+    private fun buildBrakeCaliperMesh(calColor: Int): Mesh {
         val calSilver = 0xFFE2E8F0.toInt()
         val calBracket = 0xFF1E293B.toInt()
-        MeshBuilder.merge(
+        return MeshBuilder.merge(
             listOf(
                 // Inner steel mounting bracket
                 MeshBuilder.colorize(
                     MeshBuilder.transformMesh(MeshBuilder.createBox(0.098f, 0.064f, 0.052f), ty = 0.072f, tz = -0.098f, rx = -0.62f),
                     calBracket
                 ),
-                // Curved 6-piston red caliper body segments hugging rotor arc
+                // Curved 6-piston caliper body segments hugging rotor arc
                 MeshBuilder.colorize(
                     MeshBuilder.transformMesh(MeshBuilder.createTaperedBox(0.108f, 0.056f, 0.064f, 0.90f, 0.85f), ty = 0.128f, tz = -0.082f, rx = -0.52f),
-                    calRed
+                    calColor
                 ),
                 MeshBuilder.colorize(
                     MeshBuilder.transformMesh(MeshBuilder.createBox(0.112f, 0.060f, 0.074f), ty = 0.096f, tz = -0.118f, rx = -0.82f),
-                    calRed
+                    calColor
                 ),
                 MeshBuilder.colorize(
                     MeshBuilder.transformMesh(MeshBuilder.createTaperedBox(0.108f, 0.054f, 0.062f, 0.90f, 0.85f), ty = 0.054f, tz = -0.144f, rx = -1.12f),
-                    calRed
+                    calColor
                 ),
                 // Silver cooling bridge ribs & bleed valve
                 MeshBuilder.colorize(
@@ -107,6 +108,9 @@ class CarBuilder(private val textures: TextureManager) {
             forceColors = true
         ).toMesh()
     }
+    val brakeCaliperMesh: Mesh by lazyMesh { buildBrakeCaliperMesh(0xFFDC2626.toInt()) }
+    val brakeCaliperYellowMesh: Mesh by lazyMesh { buildBrakeCaliperMesh(0xFFFACC15.toInt()) }
+    val brakeCaliperAmberMesh: Mesh by lazyMesh { buildBrakeCaliperMesh(0xFFF97316.toInt()) }
     val shieldSphereMesh: Mesh by lazyMesh { MeshBuilder.createSphere(1.0f, 18, 12).toMesh() }
     val shieldRingMesh: Mesh by lazyMesh {
         MeshBuilder.transformMesh(
@@ -400,7 +404,9 @@ class CarBuilder(private val textures: TextureManager) {
             roofY = bp.roofY,
             hoodY = bp.hoodY,
             rearWheelWidth = bp.rearWheelWidth,
-            isRatRod = isBeetle && beetleSkin == BeetleSkin.RAT_ROD
+            isRatRod = isBeetle && beetleSkin == BeetleSkin.RAT_ROD,
+            bodyStyle = bp.style,
+            disableCullFace = bp.disableCullFace
         )
     }
 
@@ -573,6 +579,9 @@ class CarBuilder(private val textures: TextureManager) {
             Matrix.scaleM(chassisMat, 0, carScale, carScale, carScale)
 
             // Rich clearcoat automotive paint (or matte textured rusted steel for Rat Rod!), rubber trim, glass & chrome
+            if (tmpl.disableCullFace) {
+                GLES30.glDisable(GLES30.GL_CULL_FACE)
+            }
             if (tmpl.isRatRod) {
                 GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures.rustPatinaTexId)
@@ -589,37 +598,40 @@ class CarBuilder(private val textures: TextureManager) {
                     uvScaleX = 2.4f, uvScaleY = 2.4f
                 )
             } else {
-                drawLitMesh(lit, tmpl.bodyMesh, chassisMat, viewProj, roughness = 0.16f, metalness = 0.34f, hitFlash = hitFlash, carPaintBoost = 1.0f)
-                drawLitMesh(lit, tmpl.trimMesh, chassisMat, viewProj, roughness = 0.84f, metalness = 0.05f, hitFlash = hitFlash)
+                drawLitMesh(lit, tmpl.bodyMesh, chassisMat, viewProj, roughness = 0.12f, metalness = 0.44f, hitFlash = hitFlash, carPaintBoost = 1.0f)
+                drawLitMesh(lit, tmpl.trimMesh, chassisMat, viewProj, roughness = 0.78f, metalness = 0.08f, hitFlash = hitFlash)
             }
             tmpl.glassMesh?.let { gm ->
-                drawLitMesh(lit, gm, chassisMat, viewProj, roughness = 0.05f, metalness = 0.60f, hitFlash = hitFlash, carPaintBoost = 1.0f)
+                drawLitMesh(lit, gm, chassisMat, viewProj, roughness = 0.03f, metalness = 0.18f, hitFlash = hitFlash, carPaintBoost = 1.25f)
             }
             tmpl.chromeMesh?.let { cm ->
                 if (tmpl.isRatRod) {
-                    drawLitMesh(lit, cm, chassisMat, viewProj, roughness = 0.34f, metalness = 0.72f, hitFlash = hitFlash, carPaintBoost = 0.35f)
+                    drawLitMesh(lit, cm, chassisMat, viewProj, roughness = 0.32f, metalness = 0.74f, hitFlash = hitFlash, carPaintBoost = 0.42f)
                 } else {
-                    drawLitMesh(lit, cm, chassisMat, viewProj, roughness = 0.08f, metalness = 0.92f, hitFlash = hitFlash, carPaintBoost = 1.0f)
+                    drawLitMesh(lit, cm, chassisMat, viewProj, roughness = 0.05f, metalness = 0.96f, hitFlash = hitFlash, carPaintBoost = 1.12f)
                 }
             }
-            val headGlow = max(if (isInTunnelOrNight) 1.32f else 0.52f, headlightFlash * 2.1f)
+            val headGlow = max(if (isInTunnelOrNight) 1.38f else 0.62f, headlightFlash * 2.1f)
             drawLitMesh(
                 lit, tmpl.headEmissiveMesh, chassisMat, viewProj,
-                emissiveX = headGlow, emissiveY = headGlow * 0.94f, emissiveZ = headGlow * 0.82f,
-                roughness = 0.14f, metalness = 0.20f, hitFlash = hitFlash
+                emissiveX = headGlow, emissiveY = headGlow * 0.95f, emissiveZ = headGlow * 0.85f,
+                roughness = 0.08f, metalness = 0.22f, hitFlash = hitFlash
             )
-            val tailBoost = if (isBraking) 2.35f else if (isInTunnelOrNight) 1.35f else 1.02f
+            val tailBoost = if (isBraking) 2.40f else if (isInTunnelOrNight) 1.40f else 1.08f
             drawLitMesh(
                 lit, tmpl.tailEmissiveMesh, chassisMat, viewProj,
-                emissiveX = tailBoost, emissiveY = 0.11f, emissiveZ = 0.07f,
-                roughness = 0.14f, metalness = 0.14f, hitFlash = hitFlash
+                emissiveX = tailBoost, emissiveY = 0.10f, emissiveZ = 0.06f,
+                roughness = 0.10f, metalness = 0.16f, hitFlash = hitFlash
             )
             tmpl.amberEmissiveMesh?.let { am ->
                 drawLitMesh(
                     lit, am, chassisMat, viewProj,
-                    emissiveX = 0.24f, emissiveY = 0.13f, emissiveZ = 0.01f,
-                    roughness = 0.20f, metalness = 0.12f, hitFlash = hitFlash
+                    emissiveX = 0.30f, emissiveY = 0.16f, emissiveZ = 0.02f,
+                    roughness = 0.14f, metalness = 0.12f, hitFlash = hitFlash
                 )
+            }
+            if (tmpl.disableCullFace) {
+                GLES30.glEnable(GLES30.GL_CULL_FACE)
             }
 
             // Optional roof/hood/door/plate decals
@@ -672,7 +684,7 @@ class CarBuilder(private val textures: TextureManager) {
                 GLES30.glDepthMask(false)
                 drawLitMesh(
                     lit, tgMesh, chassisMat, viewProj,
-                    roughness = 0.16f, metalness = 0.18f, hitFlash = hitFlash, opacity = 0.54f
+                    roughness = 0.04f, metalness = 0.18f, hitFlash = hitFlash, opacity = 0.56f, carPaintBoost = 1.22f
                 )
                 GLES30.glDepthMask(true)
                 GLES30.glDisable(GLES30.GL_BLEND)
@@ -684,7 +696,7 @@ class CarBuilder(private val textures: TextureManager) {
                 GLES30.glDepthMask(false)
                 drawLitMesh(
                     lit, clMesh, chassisMat, viewProj,
-                    roughness = 0.04f, metalness = 0.65f, hitFlash = hitFlash, opacity = 0.28f
+                    roughness = 0.025f, metalness = 0.22f, hitFlash = hitFlash, opacity = 0.30f, carPaintBoost = 1.24f
                 )
                 GLES30.glDepthMask(true)
                 GLES30.glDisable(GLES30.GL_BLEND)
@@ -730,7 +742,7 @@ class CarBuilder(private val textures: TextureManager) {
                 drawLitMesh(
                     lit, activeTireMesh, wMat, viewProj,
                     useTexture = true, useVertexColor = true,
-                    roughness = 0.95f, metalness = 0.0f, hitFlash = hitFlash,
+                    roughness = 0.96f, metalness = 0.0f, hitFlash = hitFlash,
                     uvScaleX = 3.2f, uvScaleY = 2.2f
                 )
 
@@ -747,8 +759,8 @@ class CarBuilder(private val textures: TextureManager) {
                     drawLitMesh(
                         lit, activeRimMesh, wMat, viewProj,
                         useTexture = false, useVertexColor = true,
-                        roughness = 0.16f, metalness = 0.88f, hitFlash = hitFlash,
-                        carPaintBoost = 0.78f
+                        roughness = 0.11f, metalness = 0.92f, hitFlash = hitFlash,
+                        carPaintBoost = 0.96f
                     )
                 }
 
@@ -764,7 +776,12 @@ class CarBuilder(private val textures: TextureManager) {
                         Matrix.rotateM(cMat, 0, 180f, 0f, 1f, 0f)
                     }
                     Matrix.scaleM(cMat, 0, wWidthScale, wRadiusScale, wRadiusScale)
-                    drawLitMesh(lit, brakeCaliperMesh, cMat, viewProj, roughness = 0.28f, metalness = 0.45f, hitFlash = hitFlash)
+                    val activeCaliperMesh = when (tmpl.bodyStyle) {
+                        CarBodyStyle.FORDGT, CarBodyStyle.SPORT, CarBodyStyle.GT, CarBodyStyle.TRACKCAR -> brakeCaliperYellowMesh
+                        CarBodyStyle.WINGCAR, CarBodyStyle.CAMARORAT, CarBodyStyle.MUSCLE, CarBodyStyle.MUSTANG60 -> brakeCaliperAmberMesh
+                        else -> brakeCaliperMesh
+                    }
+                    drawLitMesh(lit, activeCaliperMesh, cMat, viewProj, roughness = 0.22f, metalness = 0.54f, hitFlash = hitFlash, carPaintBoost = 0.78f)
                 }
             }
 

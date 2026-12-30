@@ -367,26 +367,34 @@ object BrazukaShared {
         rubStripY: Float = 0.45f
     ) {
         for (side in floatArrayOf(-1f, 1f)) {
+            val mx = side * (halfW + 0.075f)
             c.addTrim(
-                MeshBuilder.createBox(0.055f, 0.032f, 0.042f),
-                darkTrim, tx = side * (halfW - 0.03f), ty = yMirror - 0.02f, tz = zMirror + 0.02f
+                MeshBuilder.createTaperedBox(0.058f, 0.028f, 0.040f, 0.76f, 0.85f),
+                darkTrim, tx = side * (halfW - 0.028f), ty = yMirror - 0.020f, tz = zMirror + 0.018f, rz = -side * 0.22f
             )
             c.addBody(
-                MeshBuilder.createTaperedBox(0.145f, 0.082f, 0.095f, 0.84f, 0.82f),
-                mirrorColor, tx = side * (halfW + 0.075f), ty = yMirror, tz = zMirror, ry = side * 0.12f
+                MeshBuilder.createTaperedBox(0.148f, 0.080f, 0.096f, 0.80f, 0.78f),
+                mirrorColor, tx = mx, ty = yMirror, tz = zMirror, ry = side * 0.14f
             )
-            // Door shut lines
-            c.addTrim(MeshBuilder.createBox(0.016f, 0.50f, 0.012f), darkTrim, tx = side * (halfW + 0.018f), ty = 0.56f, tz = zMirror + 0.06f)
+            c.addChrome(
+                MeshBuilder.createBox(0.118f, 0.054f, 0.010f),
+                0xFF9FB4CC.toInt(), tx = mx, ty = yMirror + 0.002f, tz = zMirror - 0.045f, ry = side * 0.14f
+            )
+            // Crisp slim door shut lines & recessed handle cups
+            c.addTrim(MeshBuilder.createBox(0.010f, 0.50f, 0.008f), darkTrim, tx = side * (halfW + 0.019f), ty = 0.56f, tz = zMirror + 0.06f)
             val rearShutZ = if (isFourDoor) -0.18f else -0.44f
-            c.addTrim(MeshBuilder.createBox(0.016f, 0.50f, 0.012f), darkTrim, tx = side * (halfW + 0.018f), ty = 0.56f, tz = rearShutZ)
-            c.addTrim(MeshBuilder.createBox(0.026f, 0.028f, 0.125f), handleCol, tx = side * (halfW + 0.024f), ty = 0.74f, tz = if (isFourDoor) -0.02f else -0.26f)
+            c.addTrim(MeshBuilder.createBox(0.010f, 0.50f, 0.008f), darkTrim, tx = side * (halfW + 0.019f), ty = 0.56f, tz = rearShutZ)
+            val frontHandleZ = if (isFourDoor) -0.02f else -0.26f
+            c.addTrim(MeshBuilder.createBox(0.010f, 0.044f, 0.140f), 0xFF0A0D12.toInt(), tx = side * (halfW + 0.020f), ty = 0.74f, tz = frontHandleZ)
+            c.addTrim(MeshBuilder.createTaperedBox(0.022f, 0.022f, 0.120f, 0.86f, 0.90f), handleCol, tx = side * (halfW + 0.026f), ty = 0.74f, tz = frontHandleZ)
             if (isFourDoor) {
-                c.addTrim(MeshBuilder.createBox(0.016f, 0.46f, 0.012f), darkTrim, tx = side * (halfW + 0.018f), ty = 0.57f, tz = -0.84f)
-                c.addTrim(MeshBuilder.createBox(0.026f, 0.028f, 0.125f), handleCol, tx = side * (halfW + 0.024f), ty = 0.74f, tz = -0.68f)
+                c.addTrim(MeshBuilder.createBox(0.010f, 0.46f, 0.008f), darkTrim, tx = side * (halfW + 0.019f), ty = 0.57f, tz = -0.84f)
+                c.addTrim(MeshBuilder.createBox(0.010f, 0.044f, 0.140f), 0xFF0A0D12.toInt(), tx = side * (halfW + 0.020f), ty = 0.74f, tz = -0.68f)
+                c.addTrim(MeshBuilder.createTaperedBox(0.022f, 0.022f, 0.120f, 0.86f, 0.90f), handleCol, tx = side * (halfW + 0.026f), ty = 0.74f, tz = -0.68f)
             }
             if (rubStripCol != null) {
                 c.addTrim(
-                    MeshBuilder.createBox(0.026f, 0.048f, 1.56f),
+                    MeshBuilder.createTaperedBox(0.024f, 0.044f, 1.56f, 0.98f, 0.92f),
                     rubStripCol, tx = side * (halfW + 0.020f), ty = rubStripY, tz = -0.02f
                 )
             }
@@ -414,8 +422,9 @@ object BrazukaShared {
     }
 
     fun addExhaust(c: CarMeshCollector, x: Float, y: Float, z: Float, radius: Float = 0.042f, chromeCol: Int = 0xFFDCE4EE.toInt()) {
-        c.addChrome(MeshBuilder.createCylinder(radius, radius, 0.22f, 10), chromeCol, tx = x, ty = y, tz = z, rx = PI.toFloat() * 0.5f)
-        c.addTrim(MeshBuilder.createCylinder(radius * 0.72f, radius * 0.72f, 0.225f, 10), 0xFF0A0D12.toInt(), tx = x, ty = y, tz = z - 0.005f, rx = PI.toFloat() * 0.5f)
+        c.addChrome(MeshBuilder.createCylinder(radius, radius, 0.22f, 14), chromeCol, tx = x, ty = y, tz = z, rx = PI.toFloat() * 0.5f)
+        c.addChrome(MeshBuilder.createTorus(radius * 0.86f, radius * 0.16f, 6, 14), chromeCol, tx = x, ty = y, tz = z - 0.11f)
+        c.addTrim(MeshBuilder.createCylinder(radius * 0.72f, radius * 0.72f, 0.225f, 12), 0xFF06080C.toInt(), tx = x, ty = y, tz = z - 0.005f, rx = PI.toFloat() * 0.5f)
     }
 
     fun addBowtieBadge(c: CarMeshCollector, y: Float, z: Float, scale: Float = 1f, chromeCol: Int = 0xFFDCE4EE.toInt(), goldCol: Int = 0xFFFACC15.toInt(), ry: Float = 0f) {

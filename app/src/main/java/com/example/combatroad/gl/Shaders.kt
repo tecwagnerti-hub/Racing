@@ -149,17 +149,61 @@ float sampleSunShadow(highp vec4 shadowCoord, float ndl) {
 }
 
 vec3 sampleEnvSky(vec3 dir, vec3 sunDir) {
-    float h = clamp(dir.y * 1.25, 0.0, 1.0);
-    vec3 skyCol = mix(uSkyHorizonColor, uSkyTopColor, smoothstep(0.0, 0.72, h));
-    // Ground bounce tint below the horizon line
-    vec3 gndCol = uHemiGroundColor * 0.75 + uSkyHorizonColor * 0.16;
-    vec3 env = mix(gndCol, skyCol, smoothstep(-0.14, 0.04, dir.y));
-    // Signature Horizon Chase crisp luminous horizon ribbon wrapping around glossy car panels
-    float ribbon = exp(-abs(dir.y - 0.04) * 14.0);
-    env += mix(uSkyHorizonColor, uSunColor, 0.45) * (ribbon * 0.62);
-    // Sun corona & tight solar disc reflection
+    float h = clamp(dir.y * 1.18, 0.0, 1.0);
+    vec3 skyCol = mix(uSkyHorizonColor, uSkyTopColor, smoothstep(0.0, 0.68, h));
+    // Rich dark ground reflection valley below the horizon so car doors show crisp sculptural contrast
+    vec3 gndCol = uHemiGroundColor * 0.42 + uSkyHorizonColor * 0.08;
+    vec3 env = mix(gndCol, skyCol, smoothstep(-0.10, 0.05, dir.y));
+    // Crisp luminous horizon reflection ribbon wrapping across fenders, doors & bumpers
+    float ribbon = exp(-abs(dir.y - 0.03) * 18.0);
+    env += mix(uSkyHorizonColor, uSunColor, 0.42) * (ribbon * 0.85);
+    // Subtle secondary overhead sky strip catching hood & roof arcs
+    float overheadArc = smoothstep(0.42, 0.86, dir.y) * (0.65 + 0.35 * cos(dir.x * 3.1));
+    env += mix(uSkyTopColor, vec3(0.92, 0.96, 1.0), 0.32) * (overheadArc * 0.24);
+    // Sun corona & sharp liquid solar glint reflection
     float sunDot = max(dot(dir, sunDir), 0.0001);
-    env += uSunColor * (pow(sunDot, 14.0) * 0.35 + pow(sunDot, 96.0) * 1.15);
+    env += uSunColor * (pow(sunDot, 18.0) * 0.38 + pow(sunDot, 140.0) * 1.65);
+    return env;
+}
+
+vec3 sampleStudioEnv(vec3 R) {
+    // Deep neutral studio cyclorama ground-to-ceiling base for dramatic dark-to-light automotive curves
+    float upGrad = smoothstep(-0.22, 0.78, R.y);
+    vec3 darkFloor = vec3(0.025, 0.030, 0.042);
+    vec3 midWall = vec3(0.11, 0.135, 0.18);
+    vec3 ceiling = vec3(0.18, 0.21, 0.27);
+    vec3 env = mix(darkFloor, midWall, smoothstep(-0.20, 0.08, R.y));
+    env = mix(env, ceiling, upGrad);
+
+    // High-contrast dark horizon valley separating upper sky strip from lower floor bounce
+    float darkValley = exp(-abs(R.y + 0.05) * 14.0);
+    env *= (1.0 - 0.52 * darkValley);
+
+    // Razor-sharp studio horizon cove light ribbon wrapping smoothly around wheel arches & flanks
+    float hRibbon = exp(-abs(R.y - 0.06) * 20.0);
+    env += vec3(0.68, 0.76, 0.88) * (hRibbon * 0.52);
+
+    // Dual parallel overhead automotive LED light bars (signature showroom ribbons across hood, roof & glass!)
+    float ceilMask = smoothstep(0.30, 0.54, R.y);
+    float lenMask = 1.0 - smoothstep(0.58, 0.88, abs(R.z));
+    float bar1 = exp(-pow(abs(R.x - 0.28) * 11.5, 2.0));
+    float bar2 = exp(-pow(abs(R.x + 0.28) * 11.5, 2.0));
+    float centerDiff = smoothstep(0.44, 0.78, R.y) * (1.0 - smoothstep(0.42, 0.74, abs(R.x))) * lenMask;
+    env += vec3(1.0, 0.99, 0.96) * ((bar1 + bar2) * ceilMask * lenMask * 1.48);
+    env += vec3(0.86, 0.92, 1.0) * (centerDiff * 0.36);
+
+    // Asymmetric side bounce cards: warm key strip right-front, cool fill strip left-rear
+    float warmSide = smoothstep(0.42, 0.86, R.x) * smoothstep(-0.14, 0.36, R.z)
+        * exp(-abs(R.y - 0.22) * 5.8);
+    float coolSide = smoothstep(0.42, 0.86, -R.x) * smoothstep(-0.18, 0.38, -R.z)
+        * exp(-abs(R.y - 0.20) * 5.2);
+    env += vec3(1.0, 0.92, 0.80) * (warmSide * 0.62);
+    env += vec3(0.56, 0.74, 1.0) * (coolSide * 0.54);
+
+    // Subtle crisp front accent bar catching bumper splitters & headlight glass lenses
+    float frontStrip = smoothstep(0.60, 0.92, R.z) * exp(-abs(R.y - 0.14) * 11.0);
+    env += vec3(0.95, 0.97, 1.0) * (frontStrip * 0.38);
+
     return env;
 }
 
@@ -180,25 +224,31 @@ void main() {
     // Real-time directional shadow factor (1.0 = sunlit, lower = cast shadow)
     float shadowFactor = (uStudioMode > 0.5 || uShadowEnabled != 1) ? 1.0 : sampleSunShadow(vShadowCoord, rawNdl);
 
-    // Horizon Chase warm-key / cool-shadow hemisphere ambient
-    float hemi = smoothstep(-0.35, 0.85, N.y);
-    vec3 coolSkyTint = mix(uHemiSkyColor, vec3(0.32, 0.44, 0.78), (uStudioMode > 0.5) ? 0.05 : 0.24);
-    vec3 shadowLift = mix(vec3(1.0), mix(coolSkyTint * 1.18 + vec3(0.08, 0.10, 0.20), vec3(1.0), 0.52), 1.0 - shadowFactor);
-    vec3 ambient = mix(uHemiGroundColor, coolSkyTint, hemi) * (uAmbientIntensity * 0.96) * shadowLift;
+    bool isCarMaterial = (uCarPaintBoost > 0.05);
+    bool isGlassOrLens = (uCarPaintBoost > 1.16 && uMetalness < 0.35);
+    bool isChromeMat = (uMetalness > 0.82 && uRoughness < 0.16);
 
-    // Stylized wrapped + crisp arcade two-tone diffuse lighting (attenuated by real cast shadows)
-    float wrapNdl = max((rawNdl + 0.28) / 1.28, 0.0);
+    // Warm-key / cool-shadow hemisphere ambient
+    float hemi = smoothstep(-0.38, 0.88, N.y);
+    vec3 coolSkyTint = mix(uHemiSkyColor, vec3(0.34, 0.46, 0.78), (uStudioMode > 0.5) ? 0.08 : 0.22);
+    vec3 shadowLift = mix(vec3(1.0), mix(coolSkyTint * 1.16 + vec3(0.06, 0.09, 0.18), vec3(1.0), 0.55), 1.0 - shadowFactor);
+    float ambientMult = (uStudioMode > 0.5 && isCarMaterial) ? 0.82 : 0.96;
+    vec3 ambient = mix(uHemiGroundColor, coolSkyTint, hemi) * (uAmbientIntensity * ambientMult) * shadowLift;
+
+    // Smooth curved automotive shading for cars vs punchy two-tone stylized shading for world scenery
+    float wrapNdl = max((rawNdl + (isCarMaterial ? 0.22 : 0.28)) / (isCarMaterial ? 1.22 : 1.28), 0.0);
     float twoTone = smoothstep(0.06, 0.22, wrapNdl) * 0.42 + smoothstep(0.46, 0.66, wrapNdl) * 0.58;
     float stepped = mix(
         wrapNdl,
         twoTone,
-        (uStudioMode > 0.5) ? 0.14 : ((uCarPaintBoost > 0.5) ? 0.46 : 0.40)
+        (uStudioMode > 0.5) ? (isCarMaterial ? 0.0 : 0.14) : (isCarMaterial ? 0.06 : 0.40)
     );
     float directMask = mix(0.24, 1.0, shadowFactor);
-    vec3 diffuse = uSunColor * stepped * directMask * (1.0 - 0.28 * uMetalness);
+    // Keep dielectric automotive paint rich under direct light while real chrome/metals reflect environment
+    vec3 diffuse = uSunColor * stepped * directMask * (1.0 - (isChromeMat ? 0.86 : (0.36 * uMetalness)));
 
     // Effective wetness makes asphalt/curbs sleek and reflective during rain, storm, sunset, or neon night
-    float effRoughness = (uCarPaintBoost > 0.5 || uStudioMode > 0.5)
+    float effRoughness = (isCarMaterial || uStudioMode > 0.5)
         ? uRoughness
         : clamp(uRoughness - uWetness * (1.0 - smoothstep(0.76, 0.94, uRoughness)) * 0.42, 0.06, 1.0);
 
@@ -207,69 +257,85 @@ void main() {
     float ndv = max(dot(N, V), 0.0);
     float f1 = 1.0 - ndv;
     float f2 = f1 * f1;
-    float fresnelBase = f2 * f2;
+    float fresnelBase = f2 * f2 * f1; // true Schlick^5 falloff for crisp grazing automotive reflections
+    float fresnelCoat = mix(0.045, 0.98, fresnelBase); // dielectric clearcoat Fresnel (F0 ~ 4.5%)
 
     vec3 specular = vec3(0.0);
     vec3 rim = vec3(0.0);
     vec3 envRefl = vec3(0.0);
-    float specIntensity = mix(0.10, 0.66, 1.0 - effRoughness) * mix(0.58, 1.08, uMetalness) * matteKill;
-    vec3 specTint = mix(vec3(1.0), base.rgb * 0.72 + vec3(0.28), uMetalness * 0.68);
+    float specIntensity = mix(0.10, 0.72, 1.0 - effRoughness) * mix(0.62, 1.12, uMetalness) * matteKill;
+    vec3 specTint = mix(vec3(1.0), base.rgb * 0.76 + vec3(0.24), uMetalness * 0.72);
 
     if (matteKill > 0.005) {
-        // Dual-lobe automotive clearcoat specular (broad satin coat + crisp stylized glossy sun streak)
+        // Dual-lobe automotive metallic basecoat + razor-sharp colorless clearcoat specular
         vec3 H = safeNorm(L + V, N);
         float ndh = max(dot(N, H), 0.0001);
-        float shininess = mix(128.0, 14.0, clamp(effRoughness, 0.04, 1.0));
+        float shininess = mix(156.0, 14.0, clamp(effRoughness, 0.03, 1.0));
         float specRaw = pow(ndh, shininess);
-        float clearcoatLobe = (uCarPaintBoost > 0.1 || uWetness > 0.15)
-            ? pow(ndh, 192.0) * (1.0 - smoothstep(0.05, 0.34, effRoughness)) * 1.08
+        float baseFlake = isCarMaterial ? pow(ndh, 24.0) * (1.0 - smoothstep(0.10, 0.56, effRoughness)) * mix(0.08, 0.28, uMetalness) : 0.0;
+        float clearcoatLobe = (isCarMaterial || uWetness > 0.15)
+            ? pow(ndh, isGlassOrLens ? 340.0 : 256.0) * (1.0 - smoothstep(0.03, 0.34, effRoughness)) * (isGlassOrLens ? 1.85 : 1.38)
             : 0.0;
-        float glossyBand = (uDetailedLighting == 1)
-            ? smoothstep(0.40, 0.70, specRaw) * (1.0 - smoothstep(0.20, 0.48, effRoughness)) * (uCarPaintBoost > 0.5 ? 0.30 : 0.16)
+        float glossyBand = (uDetailedLighting == 1 && !isCarMaterial)
+            ? smoothstep(0.40, 0.70, specRaw) * (1.0 - smoothstep(0.20, 0.48, effRoughness)) * 0.16
             : 0.0;
-        specular = uSunColor * specTint * (specRaw * specIntensity + glossyBand + clearcoatLobe) * directMask;
+        vec3 whiteCoat = uSunColor * (clearcoatLobe * directMask);
+        specular = (uSunColor * specTint * (specRaw * specIntensity + baseFlake + glossyBand) * directMask) + whiteCoat;
 
         if (uDetailedLighting == 1) {
-            // Crisp arcade silhouette rim catchlight so cars pop cleanly off the slate asphalt
-            float fresnelRim = fresnelBase * (1.0 - effRoughness * 0.82) * mix(0.14, 0.50, max(uMetalness, uCarPaintBoost));
-            vec3 rimColor = mix(uSkyHorizonColor, vec3(1.0, 0.99, 0.96), 0.58);
+            // Subtle grazing rim catchlight emphasizing fender arches & rooflines against asphalt/garage
+            float rimGain = isCarMaterial ? mix(0.16, 0.38, max(uMetalness, 0.5)) : 0.14;
+            float fresnelRim = fresnelBase * (1.0 - effRoughness * 0.85) * rimGain;
+            vec3 rimColor = mix(uSkyHorizonColor, vec3(0.96, 0.98, 1.0), 0.68);
             rim = rimColor * fresnelRim * mix(0.65, 1.0, shadowFactor);
         }
     }
 
-    // Showroom Softbox Reflections (garage) OR Real-Time World Sky/Horizon Reflections (racing!)
+    // Showroom Multi-Strip Studio Reflections (garage) OR Real-Time World Sky/Horizon Reflections (racing!)
     if (uStudioMode > 0.5 && matteKill > 0.005) {
         vec3 R = reflect(-V, N);
-        float softboxBars = smoothstep(0.28, 0.64, R.y)
-            * clamp(1.22 - R.x * R.x * 0.82, 0.25, 1.0)
-            * clamp(1.16 - R.z * R.z * 0.72, 0.30, 1.0);
-        float hBand = max(0.0, 1.0 - abs(R.y - 0.05) * 4.5);
-        float horizonRing = (hBand * hBand) * 0.28;
-        float skyBounce = smoothstep(-0.08, 0.72, R.y) * 0.16;
+        vec3 studioCol = sampleStudioEnv(R);
         float g1 = max(1.0 - effRoughness, 0.0);
-        float glossMask = g1 * (0.55 + 0.45 * g1);
-        float studioFres = mix(0.05, 0.88, fresnelBase) * glossMask;
-        float reflEnergy = (softboxBars * 0.85 + horizonRing + skyBounce) * mix(0.32, 1.15, max(glossMask, uMetalness));
-        vec3 reflCol = mix(vec3(0.92, 0.96, 1.0), base.rgb * 0.82 + vec3(0.18), uMetalness * 0.75);
-        envRefl = reflCol * reflEnergy * (0.30 + studioFres * 1.38) * matteKill;
+        float glossMask = g1 * (0.50 + 0.50 * g1);
+        if (isGlassOrLens) {
+            // Deep obsidian smoked automotive glass with mirror-crisp overhead LED strip reflections
+            float glassFres = mix(0.14, 1.0, fresnelBase);
+            envRefl = studioCol * (glassFres * 1.38) * matteKill;
+        } else if (isChromeMat) {
+            // Liquid mirror chrome tinted strictly by metal albedo
+            vec3 chromeTint = mix(vec3(0.92, 0.95, 1.0), base.rgb * 0.90 + vec3(0.10), 0.65);
+            envRefl = studioCol * chromeTint * (mix(0.62, 1.28, fresnelBase) * glossMask) * matteKill;
+        } else {
+            // Metallic clearcoat paint: tinted metal reflection + crisp colorless outer clearcoat ribbon
+            vec3 metalReflTint = mix(vec3(1.0), base.rgb * 0.82 + vec3(0.18), uMetalness * 0.82);
+            float coatStrength = (0.14 + fresnelCoat * 1.36) * glossMask * (isCarMaterial ? 1.08 : 0.55);
+            envRefl = studioCol * mix(metalReflTint, vec3(1.0), fresnelCoat * 0.72) * coatStrength * matteKill;
+        }
     } else if (uDetailedLighting == 1 && matteKill > 0.005) {
         vec3 R = reflect(-V, N);
         float g1 = max(1.0 - effRoughness, 0.0);
-        float glossMask = g1 * (0.45 + 0.55 * g1);
-        float fresnelEnv = mix(0.04, 0.92, fresnelBase);
-        if (uCarPaintBoost > 0.05) {
+        float glossMask = g1 * (0.46 + 0.54 * g1);
+        if (isCarMaterial) {
             vec3 skyReflCol = sampleEnvSky(R, L);
-            // Vivid lacquered Horizon Chase car body, glass & chrome reflections
-            float paintMix = mix(0.28, 0.95, uMetalness);
-            vec3 tint = mix(vec3(1.0), base.rgb * 0.55 + vec3(0.45), uMetalness * 0.55);
-            float strength = (0.18 + fresnelEnv * 0.95) * glossMask * mix(0.55, 1.0, paintMix) * uCarPaintBoost;
-            envRefl = skyReflCol * tint * strength * mix(0.55, 1.0, shadowFactor);
+            if (isGlassOrLens) {
+                float glassFres = mix(0.16, 1.0, fresnelBase);
+                envRefl = skyReflCol * glassFres * 1.25 * mix(0.62, 1.0, shadowFactor);
+            } else if (isChromeMat) {
+                vec3 chromeTint = mix(vec3(0.94, 0.96, 1.0), base.rgb * 0.88 + vec3(0.12), 0.60);
+                envRefl = skyReflCol * chromeTint * mix(0.56, 1.18, fresnelBase) * glossMask * mix(0.62, 1.0, shadowFactor);
+            } else {
+                vec3 paintTint = mix(vec3(1.0), base.rgb * 0.66 + vec3(0.34), uMetalness * 0.72);
+                vec3 reflTint = mix(paintTint, vec3(1.0), fresnelCoat * 0.68);
+                float strength = (0.16 + fresnelCoat * 1.18) * glossMask * min(uCarPaintBoost, 1.12);
+                envRefl = skyReflCol * reflTint * strength * mix(0.56, 1.0, shadowFactor);
+            }
         } else {
             // Fast smooth sky/horizon reflection for asphalt / water / glass facades without heavy exponential ribbon
             float h = clamp(R.y * 1.25, 0.0, 1.0);
             vec3 skyCol = mix(uSkyHorizonColor, uSkyTopColor, smoothstep(0.0, 0.72, h));
             vec3 gndCol = uHemiGroundColor * 0.75 + uSkyHorizonColor * 0.16;
             vec3 envFast = mix(gndCol, skyCol, smoothstep(-0.14, 0.04, R.y));
+            float fresnelEnv = mix(0.04, 0.92, fresnelBase);
             float envGain = mix(0.10, 0.58, max(uWetness * 0.85, uMetalness * 0.75));
             float strength = envGain * glossMask * (0.20 + fresnelEnv * 0.80);
             envRefl = envFast * strength * mix(0.60, 1.0, shadowFactor);
@@ -319,7 +385,7 @@ void main() {
     vec3 tunnelDiffuse = vec3(0.0);
     vec3 tunnelSpec = vec3(0.0);
     if (uTunnelLightCount > 0) {
-        float specBoost = (uStudioMode > 0.5) ? 5.2 : (1.3 + uWetness * 2.1);
+        float specBoost = (uStudioMode > 0.5) ? 4.4 : (1.3 + uWetness * 2.1);
         for (int i = 0; i < 6; i++) {
             if (i >= uTunnelLightCount) break;
             vec3 lVec = uTunnelLights[i] - vWorldPos;
@@ -334,7 +400,7 @@ void main() {
                 tunnelDiffuse += uTunnelLightColor * (atten * radialFill * 3.1);
                 if (uDetailedLighting == 1 && matteKill > 0.005) {
                     vec3 hT = safeNorm(lDir + V, N);
-                    float specT = pow(max(dot(N, hT), 0.0001), mix(72.0, 12.0, clamp(effRoughness, 0.05, 1.0)));
+                    float specT = pow(max(dot(N, hT), 0.0001), mix(92.0, 12.0, clamp(effRoughness, 0.04, 1.0)));
                     tunnelSpec += uTunnelLightColor * specTint * (specT * atten * specIntensity * specBoost);
                 }
             }
@@ -345,18 +411,19 @@ void main() {
         + specular + headlightSpec + tunnelSpec + rim + envRefl + uEmissiveColor;
 
     if (uStudioMode > 0.5) {
-        // Hue-preserving soft-knee highlight compression so car paint never clips or oversaturates
+        // Filmic hue-preserving highlight rolloff keeping deep dark blacks and crisp gleaming softbox ribbons
         float luma = dot(litRgb, vec3(0.299, 0.587, 0.114));
-        litRgb = mix(vec3(luma), litRgb, 0.98);
+        litRgb = max(mix(vec3(luma), litRgb, 1.06), vec3(0.0));
+        litRgb = (litRgb * (1.04 + litRgb * 0.22)) / (1.0 + litRgb * 0.28);
         float maxC = max(litRgb.r, max(litRgb.g, litRgb.b));
-        if (maxC > 0.78) {
-            float targetMax = 0.78 + (maxC - 0.78) / (1.0 + (maxC - 0.78) * 1.65);
+        if (maxC > 0.86) {
+            float targetMax = 0.86 + (maxC - 0.86) / (1.0 + (maxC - 0.86) * 1.45);
             litRgb *= (targetMax / maxC);
         }
     } else {
-        // Punchy vibrant arcade color response matching crisp low-poly daylight style
+        // Punchy vibrant arcade color response with crisp automotive highlight retention
         float luma = dot(litRgb, vec3(0.299, 0.587, 0.114));
-        litRgb = max(mix(vec3(luma), litRgb, 1.24), vec3(0.0));
+        litRgb = max(mix(vec3(luma), litRgb, isCarMaterial ? 1.16 : 1.24), vec3(0.0));
         litRgb = (litRgb * (1.05 + litRgb * 0.24)) / (1.0 + litRgb * 0.30);
     }
 

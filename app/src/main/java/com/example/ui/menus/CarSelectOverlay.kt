@@ -30,7 +30,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -218,6 +222,7 @@ fun CarSelectOverlay(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
+                modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -278,12 +283,14 @@ fun CarSelectOverlay(
                             .height(48.dp)
                             .background(Color(0x99070B12), RoundedCornerShape(2.dp))
                             .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(2.dp))
+                            .horizontalScroll(rememberScrollState())
                             .padding(2.dp),
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         categories.forEach { cat ->
                             val active = cat == selectedCategory
+                            val accentColor = Color(cat.accentHex)
                             Box(
                                 modifier = Modifier
                                     .defaultMinSize(minWidth = 48.dp)
@@ -292,26 +299,28 @@ fun CarSelectOverlay(
                                         if (active) Color(0xFFF1F5F9) else Color.Transparent,
                                         RoundedCornerShape(1.dp)
                                     )
+                                    .drawBehind {
+                                        if (active) {
+                                            val barH = 2.dp.toPx()
+                                            drawRect(
+                                                color = accentColor,
+                                                topLeft = Offset(0f, size.height - barH),
+                                                size = Size(size.width, barH)
+                                            )
+                                        }
+                                    }
                                     .clickable { onSelectCategory(cat) }
                                     .padding(horizontal = 10.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (active) {
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.BottomCenter)
-                                            .fillMaxWidth()
-                                            .height(2.dp)
-                                            .background(Color(cat.accentHex))
-                                    )
-                                }
                                 Text(
                                     text = if (cat == CarCategoryId.BRAZUKA) "BR" else cat.id,
                                     color = if (active) Color(0xFF070B11) else Color(0xFFCBD5E1),
                                     fontFamily = RajdhaniFamily,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.2.sp
+                                    letterSpacing = 1.2.sp,
+                                    maxLines = 1
                                 )
                             }
                         }

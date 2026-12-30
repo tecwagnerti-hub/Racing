@@ -197,12 +197,22 @@ object Camaro69Geometry {
                 addChrome(MeshBuilder.createBox(0.18f, 0.075f, 0.18f), chrome, tx = side * 0.62f, ty = 0.24f, tz = -2.27f)
             }
         } else {
-            // Classic Camaro dual/quad chrome exhaust tips
+            // Classic Camaro dual/quad chrome exhaust tips with rolled lips & dark inner bores
             for (ex in floatArrayOf(-0.56f, -0.44f, 0.44f, 0.56f)) {
                 addChrome(
-                    MeshBuilder.createCylinder(0.046f, 0.046f, 0.24f, 10),
+                    MeshBuilder.createCylinder(0.046f, 0.046f, 0.24f, 12),
                     chrome,
                     tx = ex, ty = 0.245f, tz = -2.26f, rx = PI.toFloat() * 0.5f
+                )
+                addChrome(
+                    MeshBuilder.createTorus(0.044f, 0.008f, 8, 16),
+                    chrome,
+                    tx = ex, ty = 0.245f, tz = -2.38f
+                )
+                addTrim(
+                    MeshBuilder.createCylinder(0.034f, 0.034f, 0.255f, 10),
+                    0xFF06080C.toInt(),
+                    tx = ex, ty = 0.245f, tz = -2.265f, rx = PI.toFloat() * 0.5f
                 )
             }
         }
@@ -244,9 +254,11 @@ object Camaro69Geometry {
             addBody(buildDoorShoulderStrip(side), p)
             addBody(buildFastbackSailPanel(side), p)
 
-            // Classic Camaro side mirror on angled stalk
+            // Classic Camaro side mirror on angled stalk + reflective glass face
             addChrome(MeshBuilder.createBox(0.032f, 0.095f, 0.045f), brightTrim, tx = side * 0.945f, ty = 0.875f, tz = 0.46f, rz = -side * 0.32f)
             addChrome(MeshBuilder.createTaperedBox(0.145f, 0.088f, 0.11f, 0.82f, 0.82f), brightTrim, tx = side * 0.99f, ty = 0.925f, tz = 0.45f)
+            addTrim(MeshBuilder.createBox(0.118f, 0.066f, 0.012f), 0xFF1E293B.toInt(), tx = side * 0.99f, ty = 0.925f, tz = 0.394f)
+            collector.addGlass(MeshBuilder.createBox(0.102f, 0.052f, 0.010f), 0xFF94A3B8.toInt(), tx = side * 0.99f, ty = 0.925f, tz = 0.388f)
         }
 
         // 6. Front Fascia: V-Recessed Grille, SS Round Headlights or RS Slotted Doors, V-Bumper, Fog Lamps & Chin Spoiler

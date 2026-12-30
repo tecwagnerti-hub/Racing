@@ -121,16 +121,19 @@ object StreetClassicGeometry {
             c.addBody(buildWheelArchLip(side, isFront = true, flare = archFlare, hl = hl, halfW = halfW, frontAz = frontAz, rearAz = rearAz, wheelR = wheelR), p)
             c.addBody(buildWheelArchLip(side, isFront = false, flare = archFlare + 0.008f, hl = hl, halfW = halfW, frontAz = frontAz, rearAz = rearAz, wheelR = wheelR), p)
 
-            // Side protective rub molding / accent stripe & crisp door shut lines
-            c.addTrim(MeshBuilder.createBox(0.020f, 0.042f, len * 0.48f), if (isBoxyBrazuka) darkTrim else a, tx = side * (halfW + bulge * 0.6f), ty = 0.44f, tz = 0f)
-            c.addTrim(MeshBuilder.createBox(0.014f, 0.48f, 0.012f), darkTrim, tx = side * (halfW + bulge * 0.8f), ty = 0.56f, tz = hoodStartZ - 0.18f)
-            c.addTrim(MeshBuilder.createBox(0.014f, 0.48f, 0.012f), darkTrim, tx = side * (halfW + bulge * 0.8f), ty = 0.56f, tz = -0.34f)
-            c.addTrim(MeshBuilder.createBox(0.024f, 0.026f, 0.14f), darkTrim, tx = side * (halfW + bulge * 0.9f), ty = 0.72f, tz = -0.18f)
+            // Side protective rub molding / accent stripe & crisp slim door shut lines
+            c.addTrim(MeshBuilder.createTaperedBox(0.020f, 0.040f, len * 0.48f, 0.98f, 0.92f), if (isBoxyBrazuka) darkTrim else a, tx = side * (halfW + bulge * 0.6f), ty = 0.44f, tz = 0f)
+            c.addTrim(MeshBuilder.createBox(0.010f, 0.48f, 0.008f), darkTrim, tx = side * (halfW + bulge * 0.8f), ty = 0.56f, tz = hoodStartZ - 0.18f)
+            c.addTrim(MeshBuilder.createBox(0.010f, 0.48f, 0.008f), darkTrim, tx = side * (halfW + bulge * 0.8f), ty = 0.56f, tz = -0.34f)
+            c.addTrim(MeshBuilder.createBox(0.009f, 0.042f, 0.150f), 0xFF090C11.toInt(), tx = side * (halfW + bulge * 0.82f), ty = 0.72f, tz = -0.18f)
+            c.addTrim(MeshBuilder.createTaperedBox(0.022f, 0.022f, 0.130f, 0.86f, 0.90f), darkTrim, tx = side * (halfW + bulge * 0.92f), ty = 0.72f, tz = -0.18f)
 
-            // Dual aerodynamic side mirrors
+            // Dual aerodynamic side mirrors w/ reflective glass face
             val mirrorCol = if (isBoxyBrazuka) darkTrim else p
-            c.addTrim(MeshBuilder.createBox(0.070f, 0.030f, 0.040f), darkTrim, tx = side * (halfW - 0.02f), ty = beltMidY + 0.02f, tz = hoodStartZ - 0.24f, rz = -side * 0.18f)
-            c.addBody(MeshBuilder.createTaperedBox(0.15f, 0.075f, 0.092f, 0.80f, 0.78f), mirrorCol, tx = side * (halfW + 0.075f), ty = beltMidY + 0.05f, tz = hoodStartZ - 0.26f, ry = side * 0.10f)
+            val mx = side * (halfW + 0.075f)
+            c.addTrim(MeshBuilder.createTaperedBox(0.068f, 0.028f, 0.038f, 0.78f, 0.85f), darkTrim, tx = side * (halfW - 0.02f), ty = beltMidY + 0.02f, tz = hoodStartZ - 0.24f, rz = -side * 0.18f)
+            c.addBody(MeshBuilder.createTaperedBox(0.15f, 0.075f, 0.092f, 0.80f, 0.78f), mirrorCol, tx = mx, ty = beltMidY + 0.05f, tz = hoodStartZ - 0.26f, ry = side * 0.12f)
+            c.addChrome(MeshBuilder.createBox(0.118f, 0.050f, 0.010f), 0xFF9FB4CC.toInt(), tx = mx, ty = beltMidY + 0.052f, tz = hoodStartZ - 0.304f, ry = side * 0.12f)
         }
 
         // 4. Sculpted Greenhouse Cabin via CabinBuilder

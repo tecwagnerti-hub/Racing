@@ -156,11 +156,13 @@ object PorscheGeometry {
                 c.addBody(MeshBuilder.createSmoothGrid(lg, outX = side, outY = 0.14f, outZ = 0f, creaseRow = -1), p)
             }
 
-            // Crisp rocker skirt & door handle & mirrors
+            // Crisp rocker skirt, recessed door handle & mirrors w/ reflective glass face
             c.addTrim(MeshBuilder.createBox(0.11f, 0.052f, 1.82f), darkTrim, tx = side * 0.96f, ty = 0.195f, tz = 0.02f)
-            c.addBody(MeshBuilder.createBox(0.032f, 0.030f, 0.14f), p, tx = side * 0.975f, ty = 0.72f, tz = -0.22f)
-            c.addTrim(MeshBuilder.createBox(0.055f, 0.06f, 0.055f), darkTrim, tx = side * 0.91f, ty = 0.84f, tz = 0.46f, rz = -side * 0.22f)
+            c.addTrim(MeshBuilder.createBox(0.010f, 0.042f, 0.155f), 0xFF090C11.toInt(), tx = side * 0.966f, ty = 0.72f, tz = -0.22f)
+            c.addBody(MeshBuilder.createTaperedBox(0.026f, 0.024f, 0.135f, 0.86f, 0.90f), p, tx = side * 0.978f, ty = 0.72f, tz = -0.22f)
+            c.addTrim(MeshBuilder.createTaperedBox(0.055f, 0.055f, 0.050f, 0.78f, 0.86f), darkTrim, tx = side * 0.91f, ty = 0.84f, tz = 0.46f, rz = -side * 0.22f)
             c.addBody(MeshBuilder.createTaperedBox(0.175f, 0.088f, 0.12f, 0.80f, 0.78f), p, tx = side * 1.005f, ty = 0.875f, tz = 0.44f, ry = side * 0.12f)
+            c.addChrome(MeshBuilder.createBox(0.132f, 0.058f, 0.010f), 0xFF9FB4CC.toInt(), tx = side * 1.005f, ty = 0.877f, tz = 0.382f, ry = side * 0.12f)
         }
 
         // Iconic smooth curving Porsche 992 fastback cabin + black sunroof glass! (images 12 & 13)
@@ -237,7 +239,8 @@ object PorscheGeometry {
             c.addTrim(MeshBuilder.createBox(0.028f, 0.20f, 0.18f), darkTrim, tx = fx, ty = 0.27f, tz = -2.12f)
         }
         for (side in floatArrayOf(-1f, 1f)) {
-            c.addChrome(MeshBuilder.createCylinder(0.068f, 0.068f, 0.22f, 16), chrome, tx = side * 0.14f, ty = 0.29f, tz = -2.14f, rx = PI.toFloat() * 0.5f)
+            c.addChrome(MeshBuilder.createCylinder(0.068f, 0.068f, 0.22f, 18), chrome, tx = side * 0.14f, ty = 0.29f, tz = -2.14f, rx = PI.toFloat() * 0.5f)
+            c.addChrome(MeshBuilder.createTorus(0.060f, 0.009f, 6, 18), chrome, tx = side * 0.14f, ty = 0.29f, tz = -2.25f)
             c.addTrim(MeshBuilder.createCylinder(0.052f, 0.052f, 0.232f, 14), 0xFF06080C.toInt(), tx = side * 0.14f, ty = 0.29f, tz = -2.145f, rx = PI.toFloat() * 0.5f)
         }
         c.addTrim(MeshBuilder.createBox(0.46f, 0.14f, 0.04f), darkTrim, ty = 0.52f, tz = -2.12f)

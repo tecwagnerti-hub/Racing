@@ -104,14 +104,16 @@ object SkylineR34Geometry {
             // Iconic vertical bumper corner duct behind front wheel / ahead of front wheel (image 7)
             c.addTrim(MeshBuilder.createBox(0.055f, 0.24f, 0.095f), grilleDark, tx = side * 0.90f, ty = 0.38f, tz = 1.86f)
 
-            // Crisp door shut-lines & flush body handles
-            c.addTrim(MeshBuilder.createBox(0.016f, 0.50f, 0.012f), darkTrim, tx = side * 0.925f, ty = 0.56f, tz = 0.66f)
-            c.addTrim(MeshBuilder.createBox(0.016f, 0.50f, 0.012f), darkTrim, tx = side * 0.925f, ty = 0.56f, tz = -0.48f)
-            c.addBody(MeshBuilder.createBox(0.028f, 0.034f, 0.14f), p, tx = side * 0.932f, ty = 0.77f, tz = -0.32f)
+            // Crisp slim door shut-lines, recessed pocket & flush body handles
+            c.addTrim(MeshBuilder.createBox(0.010f, 0.50f, 0.008f), darkTrim, tx = side * 0.925f, ty = 0.56f, tz = 0.66f)
+            c.addTrim(MeshBuilder.createBox(0.010f, 0.50f, 0.008f), darkTrim, tx = side * 0.925f, ty = 0.56f, tz = -0.48f)
+            c.addTrim(MeshBuilder.createBox(0.010f, 0.044f, 0.155f), 0xFF090C11.toInt(), tx = side * 0.924f, ty = 0.77f, tz = -0.32f)
+            c.addBody(MeshBuilder.createTaperedBox(0.024f, 0.026f, 0.135f, 0.86f, 0.90f), p, tx = side * 0.934f, ty = 0.77f, tz = -0.32f)
 
-            // Sculpted R34 aero side mirrors
-            c.addTrim(MeshBuilder.createBox(0.05f, 0.055f, 0.06f), darkTrim, tx = side * 0.89f, ty = 0.865f, tz = 0.56f)
+            // Sculpted R34 aero side mirrors w/ reflective glass face
+            c.addTrim(MeshBuilder.createTaperedBox(0.05f, 0.048f, 0.055f, 0.80f, 0.86f), darkTrim, tx = side * 0.89f, ty = 0.865f, tz = 0.56f)
             c.addBody(MeshBuilder.createTaperedBox(0.18f, 0.092f, 0.125f, 0.84f, 0.84f), p, tx = side * 0.98f, ty = 0.89f, tz = 0.55f)
+            c.addChrome(MeshBuilder.createBox(0.138f, 0.062f, 0.010f), 0xFF9FB4CC.toInt(), tx = side * 0.98f, ty = 0.892f, tz = 0.490f)
         }
 
         // 4. Crisp Tall-Pillar R34 Coupe Cabin + Rear Wiper (image 9!)
@@ -215,7 +217,8 @@ object SkylineR34Geometry {
         for (fx in floatArrayOf(-0.62f, -0.22f, 0.22f, 0.62f)) {
             c.addTrim(MeshBuilder.createBox(0.032f, 0.16f, 0.22f), darkTrim, tx = fx, ty = 0.24f, tz = -2.13f)
         }
-        c.addChrome(MeshBuilder.createCylinder(0.088f, 0.088f, 0.28f, 16), chrome, tx = -0.46f, ty = 0.27f, tz = -2.16f, rx = PI.toFloat() * 0.5f)
+        c.addChrome(MeshBuilder.createCylinder(0.088f, 0.088f, 0.28f, 18), chrome, tx = -0.46f, ty = 0.27f, tz = -2.16f, rx = PI.toFloat() * 0.5f)
+        c.addChrome(MeshBuilder.createTorus(0.078f, 0.011f, 6, 18), chrome, tx = -0.46f, ty = 0.27f, tz = -2.30f)
         c.addTrim(MeshBuilder.createCylinder(0.068f, 0.068f, 0.295f, 14), 0xFF07090D.toInt(), tx = -0.46f, ty = 0.27f, tz = -2.165f, rx = PI.toFloat() * 0.5f)
 
         val wStyle = if (s == 0xFFF8FAFC.toInt() || p == 0xFFF8FAFC.toInt()) WheelStyle.TWIN_5_MACHINED else WheelStyle.TE37_CONCAVE_BRONZE

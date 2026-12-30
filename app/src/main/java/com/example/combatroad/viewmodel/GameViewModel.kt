@@ -627,7 +627,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 carUnlockFeedback = null
             )
         }
-        syncShowcaseToSelectedCar()
+        syncShowcaseToSelectedCar(animate = false)
     }
 
     fun selectCar(carId: String) {
@@ -640,7 +640,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 carUnlockFeedback = null
             )
         }
-        syncShowcaseToSelectedCar()
+        syncShowcaseToSelectedCar(animate = false)
     }
 
     fun selectCarPalette(carId: String, paletteId: String) {

@@ -1020,13 +1020,13 @@ class CombatRoadRenderer(
         if (engine.showcaseMode) {
             if (quality == GraphicsQuality.LOW) {
                 litShader.setInt("uTunnelLightCount", 1)
-                litShader.setVec3("uTunnelLightColor", 0.30f, 0.31f, 0.34f)
-                litShader.setVec3("uTunnelLights[0]", 0.0f, 6.2f, 4.2f)
+                litShader.setVec3("uTunnelLightColor", 0.36f, 0.36f, 0.38f)
+                litShader.setVec3("uTunnelLights[0]", 2.8f, 6.2f, 4.4f)
             } else {
                 litShader.setInt("uTunnelLightCount", 2)
-                litShader.setVec3("uTunnelLightColor", 0.21f, 0.22f, 0.245f)
-                litShader.setVec3("uTunnelLights[0]", 0.0f, 6.2f, 4.2f)
-                litShader.setVec3("uTunnelLights[1]", -4.0f, 3.2f, -4.4f)
+                litShader.setVec3("uTunnelLightColor", 0.28f, 0.30f, 0.35f)
+                litShader.setVec3("uTunnelLights[0]", 3.4f, 6.4f, 4.8f)
+                litShader.setVec3("uTunnelLights[1]", -4.6f, 3.4f, -4.6f)
             }
         } else {
             val maxLights = quality.maxTunnelLights.coerceIn(0, 6)
@@ -1153,15 +1153,15 @@ class CombatRoadRenderer(
                 GLES30.glClearColor(0f, 0f, 0f, 0f)
                 GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
 
-                // Bright crisp three-point showroom studio lighting
+                // Bright crisp three-point showroom studio lighting matching live garage
                 litShader.use()
-                litShader.setVec3("uSunDir", 0.48f, 0.72f, 0.52f)
-                litShader.setVec3Color("uSunColor", 0xFFFFF8EC.toInt(), 1.38f)
-                litShader.setVec3Color("uHemiSkyColor", 0xFFB8D4F8.toInt())
-                litShader.setVec3Color("uHemiGroundColor", 0xFF283244.toInt())
+                litShader.setVec3("uSunDir", 0.52f, 0.70f, 0.50f)
+                litShader.setVec3Color("uSunColor", 0xFFFFFAF0.toInt(), 1.48f)
+                litShader.setVec3Color("uHemiSkyColor", 0xFFC2DCFC.toInt())
+                litShader.setVec3Color("uHemiGroundColor", 0xFF1F2838.toInt())
                 litShader.setVec3Color("uSkyTopColor", 0xFF0A1424.toInt())
-                litShader.setVec3Color("uSkyHorizonColor", 0xFF1F2F48.toInt())
-                litShader.setFloat("uAmbientIntensity", 0.78f)
+                litShader.setVec3Color("uSkyHorizonColor", 0xFF233552.toInt())
+                litShader.setFloat("uAmbientIntensity", 0.72f)
                 litShader.setFloat("uWetness", 0f)
                 litShader.setInt("uShadowEnabled", 0)
                 litShader.setFloat("uShadowStrength", 0f)
@@ -1176,9 +1176,9 @@ class CombatRoadRenderer(
                 litShader.setFloat("uSilhouette", 0.0f)
                 litShader.setInt("uDetailedLighting", 1)
                 litShader.setInt("uTunnelLightCount", 2)
-                litShader.setVec3("uTunnelLightColor", 0.34f, 0.37f, 0.42f)
-                litShader.setVec3("uTunnelLights[0]", 3.8f, 4.8f, 4.4f)
-                litShader.setVec3("uTunnelLights[1]", -4.2f, 3.0f, -3.8f)
+                litShader.setVec3("uTunnelLightColor", 0.36f, 0.39f, 0.46f)
+                litShader.setVec3("uTunnelLights[0]", 4.0f, 5.2f, 4.6f)
+                litShader.setVec3("uTunnelLights[1]", -4.6f, 3.2f, -4.2f)
 
                 val fakeRacer = RacerState(
                     id = "snap_${req.key}",

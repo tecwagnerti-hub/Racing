@@ -24,7 +24,8 @@ data class CarBlueprint(
     val roofY: Float,
     val hoodY: Float,
     val lengthZ: Float,
-    val rearWheelWidth: Float = wheelWidth
+    val rearWheelWidth: Float = wheelWidth,
+    val disableCullFace: Boolean = false
 )
 
 data class SplitWheelMesh(
@@ -53,7 +54,7 @@ object CarBodyParts {
         val darkMetal = 0xFF232C3B.toInt()
         val rotorSteel = 0xFF9AA7B8.toInt()
 
-        val radialSegs = 32
+        val radialSegs = 36
         val rimR = when (style) {
             WheelStyle.DEEP_DISH, WheelStyle.BBS_GOLD_MESH -> 0.252f
             WheelStyle.BABY_MOON, WheelStyle.STEELIE -> 0.216f
@@ -173,6 +174,34 @@ object CarBodyParts {
                     stripeCol
                 )
             )
+        } else if (style == WheelStyle.FORGED_SPOKE ||
+            style == WheelStyle.TWIN_5_MACHINED ||
+            style == WheelStyle.AERO_TURBINE_SPORT ||
+            style == WheelStyle.BBS_GOLD_MESH ||
+            style == WheelStyle.TE37_CONCAVE_BRONZE ||
+            style == WheelStyle.RACING_ALLOY ||
+            style == WheelStyle.F40_STAR ||
+            style == WheelStyle.MUSCLE_5SPOKE_BRONZE ||
+            style == WheelStyle.OZ_RALLY_WHITE ||
+            style == WheelStyle.MULTI_SPOKE_EURO
+        ) {
+            // Subtle crisp motorsport sidewall lettering arcs flush on matte rubber
+            val stencilCol = if (style == WheelStyle.BBS_GOLD_MESH || style == WheelStyle.MUSCLE_5SPOKE_BRONZE) {
+                0xFFE5C07B.toInt()
+            } else {
+                0xFFDDE3EC.toInt()
+            }
+            val letterTick = MeshBuilder.transformMesh(
+                MeshBuilder.createBox(0.004f, 0.015f, 0.019f),
+                ty = sidewallMidR
+            )
+            for (arcStart in floatArrayOf(0.32f, 3.46f)) {
+                for (j in 0 until 6) {
+                    val rxAng = arcStart + j * 0.128f
+                    tireParts.add(MeshBuilder.colorize(MeshBuilder.transformMesh(letterTick, tx = 0.1418f, rx = rxAng), stencilCol))
+                    tireParts.add(MeshBuilder.colorize(MeshBuilder.transformMesh(letterTick, tx = -0.1418f, rx = -rxAng, ry = PI.toFloat()), stencilCol))
+                }
+            }
         }
 
         // 2. Stepped metallic outer rim lip + deep recessed inner barrel
@@ -282,6 +311,25 @@ object CarBodyParts {
                     0xFF1E2634.toInt()
                 )
             )
+            // 8 floating steel rotor bobbins around the hat perimeter
+            val bobbin = MeshBuilder.createBox(0.014f, 0.016f, 0.016f)
+            for (bIdx in 0 until 8) {
+                val ang = bIdx * (PI.toFloat() * 2f / 8f)
+                val by = sin(ang) * 0.095f
+                val bz = cos(ang) * 0.095f
+                parts.add(
+                    MeshBuilder.colorize(
+                        MeshBuilder.transformMesh(bobbin, tx = 0.048f, ty = by, tz = bz),
+                        0xFFD2D9E2.toInt()
+                    )
+                )
+                parts.add(
+                    MeshBuilder.colorize(
+                        MeshBuilder.transformMesh(bobbin, tx = -0.048f, ty = by, tz = bz),
+                        0xFFD2D9E2.toInt()
+                    )
+                )
+            }
         }
 
         // Helper to place symmetrical left/right 3D wheel face details strictly within +/-0.136m
@@ -982,8 +1030,10 @@ object CarBodyParts {
         fun addDualExhausts(y: Float, z: Float, spanX: Float, twinPerSide: Boolean = false) {
             val xs = if (twinPerSide) floatArrayOf(-spanX, -spanX + 0.14f, spanX - 0.14f, spanX) else floatArrayOf(-spanX, spanX)
             for (ex in xs) {
-                addChrome(MeshBuilder.createCylinder(0.056f, 0.056f, 0.22f, 12), chrome, tx = ex, ty = y, tz = z, rx = PI.toFloat() * 0.5f)
-                addTrim(MeshBuilder.createCylinder(0.039f, 0.039f, 0.232f, 10), 0xFF07090D.toInt(), tx = ex, ty = y, tz = z - 0.004f, rx = PI.toFloat() * 0.5f)
+                addChrome(MeshBuilder.createCylinder(0.056f, 0.056f, 0.22f, 14), chrome, tx = ex, ty = y, tz = z, rx = PI.toFloat() * 0.5f)
+                // Machined rolled chrome tip lip at pipe exit
+                addChrome(MeshBuilder.createTorus(0.048f, 0.009f, 6, 14), chrome, tx = ex, ty = y, tz = z - 0.11f)
+                addTrim(MeshBuilder.createCylinder(0.039f, 0.039f, 0.232f, 12), 0xFF06080C.toInt(), tx = ex, ty = y, tz = z - 0.004f, rx = PI.toFloat() * 0.5f)
             }
         }
 
@@ -1003,12 +1053,14 @@ object CarBodyParts {
             useChromeHandles: Boolean = false
         ) {
             for (side in floatArrayOf(-1f, 1f)) {
-                addTrim(MeshBuilder.createBox(0.014f, 0.36f, 0.012f), 0xFF0B0E14.toInt(), tx = side * (halfX - 0.002f), ty = yMid, tz = zFrontShut)
-                addTrim(MeshBuilder.createBox(0.014f, 0.36f, 0.012f), 0xFF0B0E14.toInt(), tx = side * (halfX - 0.002f), ty = yMid, tz = zRearShut)
+                addTrim(MeshBuilder.createBox(0.009f, 0.38f, 0.008f), 0xFF090C11.toInt(), tx = side * (halfX - 0.001f), ty = yMid, tz = zFrontShut)
+                addTrim(MeshBuilder.createBox(0.009f, 0.38f, 0.008f), 0xFF090C11.toInt(), tx = side * (halfX - 0.001f), ty = yMid, tz = zRearShut)
+                // Recessed handle backing cup for realistic door shadow depth
+                addTrim(MeshBuilder.createBox(0.008f, 0.044f, 0.15f), 0xFF090C11.toInt(), tx = side * (halfX + 0.001f), ty = handleY, tz = handleZ)
                 if (useChromeHandles) {
-                    addChrome(MeshBuilder.createBox(0.024f, 0.024f, 0.13f), chrome, tx = side * (halfX + 0.004f), ty = handleY, tz = handleZ)
+                    addChrome(MeshBuilder.createTaperedBox(0.022f, 0.020f, 0.125f, 0.85f, 0.90f), chrome, tx = side * (halfX + 0.008f), ty = handleY, tz = handleZ)
                 } else {
-                    addTrim(MeshBuilder.createBox(0.022f, 0.024f, 0.13f), darkTrim, tx = side * (halfX + 0.004f), ty = handleY, tz = handleZ)
+                    addTrim(MeshBuilder.createTaperedBox(0.020f, 0.020f, 0.125f, 0.85f, 0.90f), darkTrim, tx = side * (halfX + 0.008f), ty = handleY, tz = handleZ)
                 }
             }
         }
@@ -1028,8 +1080,13 @@ object CarBodyParts {
 
         fun addSideMirrors(wHalf: Float, y: Float, z: Float, col: Int = p) {
             for (side in floatArrayOf(-1f, 1f)) {
-                addTrim(MeshBuilder.createBox(0.055f, 0.048f, 0.055f), darkTrim, tx = side * (wHalf - 0.01f), ty = y - 0.025f, tz = z + 0.01f, rz = -side * 0.25f)
-                addBody(MeshBuilder.createTaperedBox(0.165f, 0.086f, 0.12f, 0.78f, 0.76f), col, tx = side * (wHalf + 0.068f), ty = y, tz = z, ry = side * 0.12f)
+                val mx = side * (wHalf + 0.070f)
+                // Sleek angled triangular mount stalk + dark lower housing bezel
+                addTrim(MeshBuilder.createTaperedBox(0.068f, 0.034f, 0.052f, 0.72f, 0.85f), darkTrim, tx = side * (wHalf - 0.004f), ty = y - 0.024f, tz = z + 0.012f, rz = -side * 0.28f)
+                addBody(MeshBuilder.createTaperedBox(0.168f, 0.082f, 0.118f, 0.76f, 0.74f), col, tx = mx, ty = y, tz = z, ry = side * 0.14f)
+                addTrim(MeshBuilder.createTaperedBox(0.156f, 0.022f, 0.104f, 0.80f, 0.78f), darkTrim, tx = mx, ty = y - 0.032f, tz = z, ry = side * 0.14f)
+                // Reflective rear mirror glass face
+                addChrome(MeshBuilder.createBox(0.132f, 0.058f, 0.010f), 0xFF9FB4CC.toInt(), tx = mx, ty = y + 0.002f, tz = z - 0.056f, ry = side * 0.14f)
             }
         }
 

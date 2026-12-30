@@ -39,7 +39,7 @@ data class CabinSpec(
     val bPillarColor: Int = 0xFF151922.toInt(),
     val trimColor: Int = 0xFF151922.toInt(),
     val chromeColor: Int = 0xFFD8E2EC.toInt(),
-    val glassColor: Int = 0xFF132032.toInt(),
+    val glassColor: Int = 0xFF0C1522.toInt(),
     val useChromeBeltTrim: Boolean = false,
     val skylightOffsetsZ: List<Float> = emptyList(),
     val skylightLengthZ: Float = 0.52f
@@ -115,6 +115,29 @@ object CabinBuilder {
             })
         }
         c.addOpaqueGlass(MeshBuilder.createSmoothGrid(frontGrid, outX = 0f, outY = 0.65f, outZ = 0.75f), spec.glassColor)
+        // Subtle ceramic blackout frit bands along windshield top/bottom for crisp modern glazing depth
+        val wsFritTop = (0..1).map { ri ->
+            val t = 0.90f + 0.10f * ri
+            val zBase = spec.zFrontBot + (spec.zFrontTop - spec.zFrontBot) * t - 0.014f
+            val yBase = spec.yFrontBot + (spec.yFrontTop - spec.yFrontBot) * t - 0.018f * (1f - t)
+            val wBase = (spec.wFrontBot + (spec.wFrontTop - spec.wFrontBot) * t) - glassInset - 0.004f
+            xsNorm.map { xn ->
+                val bow = (1f - xn * xn)
+                floatArrayOf(xn * wBase, yBase + spec.roofCrownY * 0.45f * bow * t + 0.001f, zBase + spec.windshieldCrownZ * bow + 0.001f)
+            }
+        }
+        val wsFritBot = (0..1).map { ri ->
+            val t = 0.08f * ri
+            val zBase = spec.zFrontBot + (spec.zFrontTop - spec.zFrontBot) * t - 0.014f
+            val yBase = spec.yFrontBot + (spec.yFrontTop - spec.yFrontBot) * t - 0.018f * (1f - t)
+            val wBase = (spec.wFrontBot + (spec.wFrontTop - spec.wFrontBot) * t) - glassInset - 0.004f
+            xsNorm.map { xn ->
+                val bow = (1f - xn * xn)
+                floatArrayOf(xn * wBase, yBase + spec.roofCrownY * 0.45f * bow * t + 0.001f, zBase + spec.windshieldCrownZ * bow + 0.001f)
+            }
+        }
+        c.addTrim(MeshBuilder.createSmoothGrid(wsFritTop, outX = 0f, outY = 0.65f, outZ = 0.75f), 0xFF0A0D12.toInt())
+        c.addTrim(MeshBuilder.createSmoothGrid(wsFritBot, outX = 0f, outY = 0.65f, outZ = 0.75f), 0xFF0A0D12.toInt())
 
         // 2. Rear Window (recessed cleanly behind C-pillars & rear roof header, tucked into rear deck)
         if (includeRearGlass) {
@@ -132,6 +155,17 @@ object CabinBuilder {
                 })
             }
             c.addOpaqueGlass(MeshBuilder.createSmoothGrid(rearGrid, outX = 0f, outY = 0.65f, outZ = -0.75f), spec.glassColor)
+            val rgFritTop = (0..1).map { ri ->
+                val t = 0.90f + 0.10f * ri
+                val zBase = spec.zRearBot + (spec.zRearTop - spec.zRearBot) * t + 0.014f
+                val yBase = spec.yRearBot + (spec.yRearTop - spec.yRearBot) * t - 0.018f * (1f - t)
+                val wBase = (spec.wRearBot + (spec.wRearTop - spec.wRearBot) * t) - glassInset - 0.004f
+                xsNorm.map { xn ->
+                    val bow = (1f - xn * xn)
+                    floatArrayOf(xn * wBase, yBase + spec.roofCrownY * 0.45f * bow * t + 0.001f, zBase - spec.rearGlassCrownZ * bow - 0.001f)
+                }
+            }
+            c.addTrim(MeshBuilder.createSmoothGrid(rgFritTop, outX = 0f, outY = 0.65f, outZ = -0.75f), 0xFF0A0D12.toInt())
         }
 
         // 3. Left & Right Recessed Side Glass (strictly enclosed inside windshield/rear/roof bounds)
@@ -194,7 +228,11 @@ object CabinBuilder {
                 innerRearTopZ to innerTopY,
                 innerRearBotZ to innerBotY
             )
-            c.addTrim(MeshBuilder.createExtrudedProfile(linerPoly, innerBotW, bevel = 0f, topTaperX = taperX), 0xFF0B111C.toInt())
+            c.addTrim(MeshBuilder.createExtrudedProfile(linerPoly, innerBotW, bevel = 0f, topTaperX = taperX), 0xFF080C14.toInt())
+            // Subtle interior rearview mirror silhouette tucked just behind upper windshield center
+            val rvY = spec.yFrontTop - 0.075f
+            val rvZ = spec.zFrontTop - 0.01f
+            c.addTrim(MeshBuilder.createBox(0.18f, 0.045f, 0.032f), 0xFF06090E.toInt(), ty = rvY, tz = rvZ)
         }
 
         // 5. Painted Arched Roof Panel + Crisp Sheet-Metal Thickness Rim

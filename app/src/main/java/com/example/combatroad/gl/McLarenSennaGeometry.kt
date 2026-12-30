@@ -115,9 +115,10 @@ object McLarenSennaGeometry {
                 darkCarbon, tx = side * 1.005f, ty = 0.54f, tz = -1.94f, rx = 0.14f
             )
 
-            // Curved aerodynamic carbon wing mirrors on floating door stalks
-            c.addTrim(MeshBuilder.createBox(0.095f, 0.035f, 0.052f), darkCarbon, tx = side * 0.95f, ty = 0.80f, tz = 0.48f, rz = -side * 0.24f)
+            // Curved aerodynamic carbon wing mirrors on floating door stalks + reflective mirror glass
+            c.addTrim(MeshBuilder.createTaperedBox(0.095f, 0.032f, 0.048f, 0.78f, 0.85f), darkCarbon, tx = side * 0.95f, ty = 0.80f, tz = 0.48f, rz = -side * 0.24f)
             c.addBody(MeshBuilder.createTaperedBox(0.18f, 0.082f, 0.12f, 0.78f, 0.76f), darkCarbon, tx = side * 1.06f, ty = 0.825f, tz = 0.46f, ry = side * 0.14f)
+            c.addChrome(MeshBuilder.createBox(0.135f, 0.056f, 0.010f), 0xFF9FB4CC.toInt(), tx = side * 1.06f, ty = 0.827f, tz = 0.402f, ry = side * 0.14f)
         }
 
         // 4. Carbon Teardrop Canopy + Roof-Mounted Intake Snorkel (images 7, 8, 9!)
@@ -182,11 +183,13 @@ object McLarenSennaGeometry {
         // High center-mounted carbon exhaust surround with iconic triple exhaust outlets (image 9!)
         c.addTrim(MeshBuilder.createTaperedBox(0.42f, 0.16f, 0.18f, 0.80f, 0.86f), darkCarbon, ty = 0.88f, tz = -1.84f, rx = 0.28f)
         for (ex in floatArrayOf(-0.088f, 0.088f)) {
-            c.addChrome(MeshBuilder.createCylinder(0.046f, 0.046f, 0.14f, 12), chrome, tx = ex, ty = 0.91f, tz = -1.85f, rx = 1.15f)
-            c.addTrim(MeshBuilder.createCylinder(0.033f, 0.033f, 0.15f, 10), 0xFF06080C.toInt(), tx = ex, ty = 0.915f, tz = -1.855f, rx = 1.15f)
+            c.addChrome(MeshBuilder.createCylinder(0.046f, 0.046f, 0.14f, 14), chrome, tx = ex, ty = 0.91f, tz = -1.85f, rx = 1.15f)
+            c.addChrome(MeshBuilder.createTorus(0.040f, 0.007f, 6, 14), chrome, tx = ex, ty = 0.938f, tz = -1.914f, rx = -0.42f)
+            c.addTrim(MeshBuilder.createCylinder(0.033f, 0.033f, 0.15f, 12), 0xFF06080C.toInt(), tx = ex, ty = 0.915f, tz = -1.855f, rx = 1.15f)
         }
-        c.addChrome(MeshBuilder.createCylinder(0.046f, 0.046f, 0.14f, 12), chrome, tx = 0f, ty = 0.865f, tz = -1.89f, rx = 1.15f)
-        c.addTrim(MeshBuilder.createCylinder(0.033f, 0.033f, 0.15f, 10), 0xFF06080C.toInt(), tx = 0f, ty = 0.870f, tz = -1.895f, rx = 1.15f)
+        c.addChrome(MeshBuilder.createCylinder(0.046f, 0.046f, 0.14f, 14), chrome, tx = 0f, ty = 0.865f, tz = -1.89f, rx = 1.15f)
+        c.addChrome(MeshBuilder.createTorus(0.040f, 0.007f, 6, 14), chrome, tx = 0f, ty = 0.893f, tz = -1.954f, rx = -0.42f)
+        c.addTrim(MeshBuilder.createCylinder(0.033f, 0.033f, 0.15f, 12), 0xFF06080C.toInt(), tx = 0f, ty = 0.870f, tz = -1.895f, rx = 1.15f)
 
         // Wide honeycomb rear mesh bumper fascia + razor-thin horizontal LED taillight blades!
         c.addTrim(MeshBuilder.createBox(1.88f, 0.30f, 0.12f), grilleDark, ty = 0.56f, tz = -2.18f)
