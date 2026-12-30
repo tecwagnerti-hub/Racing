@@ -56,13 +56,17 @@ class OnlineP2pSessionManager(
     private var scanJob: Job? = null
     private var signalJob: Job? = null
     private var pingJob: Job? = null
+    private var heartbeatJob: Job? = null
+    private var connectTimeoutJob: Job? = null
 
     private val peerUidToSlot = ConcurrentHashMap<String, Int>()
     private val slotToPeerUid = ConcurrentHashMap<Int, String>()
     private val peerTokens = ConcurrentHashMap<Int, String>()
     private val peerPingMs = ConcurrentHashMap<Int, Int>()
-    private val handledOfferPeers = Collections.synchronizedSet(mutableSetOf<String>())
+    // Track handled offer SDP hash per peerUid so retries with a fresh offer are always answered
+    private val handledOfferHashByPeer = ConcurrentHashMap<String, Int>()
     private val localCandidatesByPeer = ConcurrentHashMap<String, MutableList<String>>()
+    private val candidateWriteReadyByPeer = ConcurrentHashMap<String, Boolean>()
 
     private val clientInputSeq = AtomicLong(0L)
     private var clientHostUid: String = ""
@@ -70,6 +74,7 @@ class OnlineP2pSessionManager(
     private var clientPendingCarId: String = ""
     private var clientPendingPaletteId: String? = null
     private var clientPendingPassword: String = ""
+    @Volatile private var clientAnswerReceived: Boolean = false
     private var hostPasswordSalt: String = ""
     private var hostPasswordHash: String = ""
     private var raceActive: Boolean = false
@@ -229,31 +234,60 @@ class OnlineP2pSessionManager(
             }
             _state.update { it.copy(statusMessage = null) }
             listenForIncomingPeers(roomId, uid)
+            startHeartbeatLoop(roomId)
             startPingLoop()
         }
+    }
+
+    private fun snapshotCandidates(peerUid: String): List<String> {
+        val list = localCandidatesByPeer[peerUid] ?: return emptyList()
+        return synchronized(list) { list.toList() }
     }
 
     private fun listenForIncomingPeers(roomId: String, hostUid: String) {
         signalJob?.cancel()
         signalJob = scope.launch {
             signaling.observeHostPeers(roomId, hostUid)
-                .catch { /* room likely closed */ }
+                .catch { err ->
+                    _state.update {
+                        it.copy(
+                            errorMessage = "Erro ao monitorar jogadores: ${err.localizedMessage ?: "falha na nuvem"}"
+                        )
+                    }
+                }
                 .collect { peerDocs ->
                     peerDocs.forEach { p ->
-                        if (p.peerUid == hostUid) return@forEach
-                        if (p.offerSdp.isNotBlank() && handledOfferPeers.add(p.peerUid)) {
-                            localCandidatesByPeer[p.peerUid] = mutableListOf()
+                        if (p.peerUid == hostUid || p.offerSdp.isBlank()) return@forEach
+                        val offerHash = p.offerSdp.hashCode()
+                        val prevHash = handledOfferHashByPeer.put(p.peerUid, offerHash)
+                        if (prevHash != offerHash) {
+                            candidateWriteReadyByPeer[p.peerUid] = false
+                            localCandidatesByPeer[p.peerUid] = Collections.synchronizedList(mutableListOf())
                             transport.acceptClientOfferAndCreateAnswer(
                                 peerUid = p.peerUid,
                                 offerSdp = p.offerSdp,
                                 onAnswerCreated = { answerSdp ->
                                     scope.launch {
-                                        val cands = localCandidatesByPeer[p.peerUid]?.toList().orEmpty()
-                                        signaling.writeHostAnswer(roomId, p.peerUid, answerSdp, cands)
+                                        val cands = snapshotCandidates(p.peerUid)
+                                        val ansRes = signaling.writeHostAnswer(roomId, p.peerUid, answerSdp, cands)
+                                        if (ansRes.isFailure) {
+                                            handledOfferHashByPeer.remove(p.peerUid, offerHash)
+                                            _state.update {
+                                                it.copy(
+                                                    errorMessage = "Erro ao responder jogador: ${ansRes.exceptionOrNull()?.localizedMessage ?: "tente novamente"}"
+                                                )
+                                            }
+                                        } else {
+                                            candidateWriteReadyByPeer[p.peerUid] = true
+                                            val latest = snapshotCandidates(p.peerUid)
+                                            if (latest.size > cands.size) {
+                                                signaling.updatePeerCandidates(roomId, p.peerUid, isHost = true, latest)
+                                            }
+                                        }
                                     }
                                 },
                                 onError = { err ->
-                                    handledOfferPeers.remove(p.peerUid)
+                                    handledOfferHashByPeer.remove(p.peerUid, offerHash)
                                     _state.update { it.copy(errorMessage = err) }
                                 }
                             )
@@ -347,7 +381,9 @@ class OnlineP2pSessionManager(
         clientPendingCarId = carId
         clientPendingPaletteId = paletteId
         clientPendingPassword = password
-        localCandidatesByPeer[hostUid] = mutableListOf()
+        clientAnswerReceived = false
+        candidateWriteReadyByPeer[hostUid] = false
+        localCandidatesByPeer[hostUid] = Collections.synchronizedList(mutableListOf())
 
         _state.update {
             it.copy(
@@ -357,32 +393,59 @@ class OnlineP2pSessionManager(
                 roomName = roomName,
                 playerName = clientPendingName,
                 errorMessage = null,
-                statusMessage = "Conectando via P2P direto..."
+                statusMessage = "Enviando convite para a sala..."
             )
         }
+        startClientConnectTimeout(roomId, myUid)
 
         transport.startClientOffer(
             hostUid = hostUid,
             onOfferCreated = { offerSdp ->
                 scope.launch {
-                    val cands = localCandidatesByPeer[hostUid]?.toList().orEmpty()
+                    if (_state.value.role != LanRole.CLIENT || _state.value.roomId != roomId) return@launch
+                    val cands = snapshotCandidates(hostUid)
                     val res = signaling.writePeerOffer(roomId, hostUid, clientPendingName, offerSdp, cands)
                     if (res.isFailure) {
-                        _state.update {
-                            it.copy(
-                                role = LanRole.NONE,
-                                statusMessage = null,
-                                errorMessage = "Erro ao enviar sinalização da sala."
-                            )
-                        }
+                        val detail = res.exceptionOrNull()?.localizedMessage?.take(120)
+                        failPendingConnect(
+                            roomId,
+                            myUid,
+                            "Erro ao enviar sinalização da sala: ${detail ?: "verifique sua conexão."}"
+                        )
                         return@launch
                     }
+                    candidateWriteReadyByPeer[hostUid] = true
+                    val latestAfterCreate = snapshotCandidates(hostUid)
+                    if (latestAfterCreate.size > cands.size) {
+                        signaling.updatePeerCandidates(roomId, myUid, isHost = false, latestAfterCreate)
+                    }
+                    _state.update {
+                        if (it.role == LanRole.CLIENT && it.phase == LanPhase.BROWSER) {
+                            it.copy(statusMessage = "Aguardando resposta do líder...")
+                        } else it
+                    }
+                    signalJob?.cancel()
                     signalJob = scope.launch {
                         signaling.observePeerDoc(roomId, myUid)
-                            .catch { }
+                            .catch { err ->
+                                failPendingConnect(
+                                    roomId,
+                                    myUid,
+                                    "Erro ao aguardar resposta da sala: ${err.localizedMessage ?: "verifique sua internet."}"
+                                )
+                            }
                             .collect { doc ->
                                 if (doc == null) return@collect
                                 if (doc.answerSdp.isNotBlank()) {
+                                    if (!clientAnswerReceived) {
+                                        clientAnswerReceived = true
+                                        _state.update {
+                                            if (it.role == LanRole.CLIENT && it.phase == LanPhase.BROWSER) {
+                                                it.copy(statusMessage = "Estabelecendo túnel P2P...")
+                                            } else it
+                                        }
+                                        startClientConnectTimeout(roomId, myUid, waitingForTunnel = true)
+                                    }
                                     transport.applyRemoteAnswer(hostUid, doc.answerSdp)
                                 }
                                 if (doc.answerCandidates.isNotEmpty()) {
@@ -393,28 +456,78 @@ class OnlineP2pSessionManager(
                 }
             },
             onError = { err ->
-                _state.update { it.copy(role = LanRole.NONE, statusMessage = null, errorMessage = err) }
+                failPendingConnect(roomId, myUid, err)
             }
         )
     }
 
+    private fun startClientConnectTimeout(roomId: String, myUid: String, waitingForTunnel: Boolean = false) {
+        connectTimeoutJob?.cancel()
+        connectTimeoutJob = scope.launch {
+            delay(if (waitingForTunnel) 14_000L else 12_000L)
+            val st = _state.value
+            if (st.role == LanRole.CLIENT && st.phase == LanPhase.BROWSER && st.roomId == roomId) {
+                val msg = if (waitingForTunnel) {
+                    "Não foi possível conectar direto entre os aparelhos (rede/NAT restritivo). Tente no mesmo Wi-Fi ou use Rede Local."
+                } else {
+                    "O líder da sala não respondeu. Ele pode ter saído ou fechado o app."
+                }
+                failPendingConnect(roomId, myUid, msg)
+            }
+        }
+    }
+
+    private fun failPendingConnect(roomId: String, myUid: String, reason: String) {
+        connectTimeoutJob?.cancel(); connectTimeoutJob = null
+        signalJob?.cancel(); signalJob = null
+        if (roomId.isNotBlank() && myUid.isNotBlank()) {
+            scope.launch { signaling.deletePeer(roomId, myUid) }
+        }
+        stopAll()
+        _state.update { it.copy(errorMessage = reason, statusMessage = null) }
+        startScanning()
+    }
+
+    fun cancelPendingConnect() {
+        val st = _state.value
+        val roomId = st.roomId
+        val myUid = signaling.currentUserId()
+        if (st.role == LanRole.CLIENT && st.phase == LanPhase.BROWSER && roomId.isNotBlank() && !myUid.isNullOrBlank()) {
+            scope.launch { signaling.deletePeer(roomId, myUid) }
+        }
+        stopAll()
+        _state.update { it.copy(statusMessage = null) }
+        startScanning()
+    }
+
     private fun handleLocalCandidate(peerUid: String, serialized: String) {
         val list = localCandidatesByPeer.getOrPut(peerUid) { Collections.synchronizedList(mutableListOf()) }
-        if (list.size >= 30) return
-        list.add(serialized)
+        val snapshot = synchronized(list) {
+            if (list.size >= 30) return
+            list.add(serialized)
+            list.toList()
+        }
+        // Wait until offer/answer doc exists in Firestore before patching candidates to avoid NOT_FOUND races
+        if (candidateWriteReadyByPeer[peerUid] != true) return
         val roomId = _state.value.roomId
         val myUid = signaling.currentUserId() ?: return
         if (roomId.isBlank()) return
         val isHost = _state.value.isHost
         val targetPeerDoc = if (isHost) peerUid else myUid
         scope.launch {
-            signaling.updatePeerCandidates(roomId, targetPeerDoc, isHost, list.toList())
+            signaling.updatePeerCandidates(roomId, targetPeerDoc, isHost, snapshot)
         }
     }
 
     private fun handlePeerConnected(peerUid: String) {
         val st = _state.value
         if (st.role == LanRole.CLIENT && peerUid == clientHostUid) {
+            connectTimeoutJob?.cancel(); connectTimeoutJob = null
+            _state.update {
+                if (it.role == LanRole.CLIENT && it.phase == LanPhase.BROWSER) {
+                    it.copy(statusMessage = "Entrando na sala...")
+                } else it
+            }
             val joinObj = JSONObject().apply {
                 put("t", "join")
                 put("name", clientPendingName)
@@ -434,7 +547,9 @@ class OnlineP2pSessionManager(
             slotToPeerUid.remove(slotIdx)
             peerTokens.remove(slotIdx)
             peerPingMs.remove(slotIdx)
-            handledOfferPeers.remove(peerUid)
+            handledOfferHashByPeer.remove(peerUid)
+            candidateWriteReadyByPeer.remove(peerUid)
+            localCandidatesByPeer.remove(peerUid)
             val removedName = st.players.firstOrNull { it.slotIndex == slotIdx }?.name ?: "Piloto"
             val updated = if (raceActive) {
                 st.players.map { if (it.slotIndex == slotIdx) it.copy(connected = false, isAiControlled = true) else it }
@@ -448,10 +563,15 @@ class OnlineP2pSessionManager(
         } else if (st.role == LanRole.CLIENT && peerUid == clientHostUid) {
             if (raceActive) {
                 onClientConnectionLost(reason)
+                stopAll()
+            } else if (st.phase == LanPhase.BROWSER) {
+                val myUid = signaling.currentUserId().orEmpty()
+                failPendingConnect(st.roomId, myUid, reason)
             } else {
                 onRoomClosed(reason)
+                stopAll()
+                _state.update { it.copy(errorMessage = reason) }
             }
-            stopAll()
         }
     }
 
@@ -764,13 +884,17 @@ class OnlineP2pSessionManager(
         stopScanning()
         signalJob?.cancel(); signalJob = null
         pingJob?.cancel(); pingJob = null
+        heartbeatJob?.cancel(); heartbeatJob = null
+        connectTimeoutJob?.cancel(); connectTimeoutJob = null
         transport.closeAll()
         peerUidToSlot.clear()
         slotToPeerUid.clear()
         peerTokens.clear()
         peerPingMs.clear()
-        handledOfferPeers.clear()
+        handledOfferHashByPeer.clear()
         localCandidatesByPeer.clear()
+        candidateWriteReadyByPeer.clear()
+        clientAnswerReceived = false
         raceActive = false
         hostPausedBy = null
         clientHostUid = ""
@@ -785,6 +909,18 @@ class OnlineP2pSessionManager(
                 statusMessage = null,
                 pingMs = -1
             )
+        }
+    }
+
+    private fun startHeartbeatLoop(roomId: String) {
+        heartbeatJob?.cancel()
+        heartbeatJob = scope.launch {
+            while (isActive) {
+                delay(25_000L)
+                val st = _state.value
+                if (!st.isHost || st.roomId != roomId) break
+                signaling.touchRoom(roomId)
+            }
         }
     }
 

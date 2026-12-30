@@ -85,10 +85,12 @@ class OnlineRoomSignaling(private val context: Context) {
                 close(err)
                 return@addSnapshotListener
             }
+            val nowSec = System.currentTimeMillis() / 1000L
             val list = snap?.documents.orEmpty().mapNotNull { doc ->
                 runCatching { parseRoom(doc) }.getOrNull()
-            }.filter { it.status == "lobby" }
-                .sortedByDescending { it.updatedAt?.seconds ?: Long.MAX_VALUE }
+            }.filter { room ->
+                room.status == "lobby" && !isRoomStale(room, nowSec)
+            }.sortedByDescending { it.updatedAt?.seconds ?: Long.MAX_VALUE }
             trySend(list)
         }
         awaitClose { reg.remove() }
@@ -106,8 +108,11 @@ class OnlineRoomSignaling(private val context: Context) {
                 .whereEqualTo("roomCode", clean)
                 .get()
                 .await()
+            val nowSec = System.currentTimeMillis() / 1000L
             val matches = snap.documents.mapNotNull { runCatching { parseRoom(it) }.getOrNull() }
-            val room = matches.firstOrNull { it.status == "lobby" } ?: matches.firstOrNull()
+            val room = matches.firstOrNull { it.status == "lobby" && !isRoomStale(it, nowSec) }
+                ?: matches.firstOrNull { !isRoomStale(it, nowSec) }
+                ?: matches.firstOrNull()
             Result.success(room)
         } catch (e: CancellationException) {
             throw e
@@ -178,6 +183,8 @@ class OnlineRoomSignaling(private val context: Context) {
         }
     }
 
+    suspend fun touchRoom(roomId: String): Result<Unit> = updateRoom(roomId)
+
     suspend fun deleteRoom(roomId: String): Result<Unit> {
         val db = getDb() ?: return Result.success(Unit)
         return try {
@@ -216,19 +223,9 @@ class OnlineRoomSignaling(private val context: Context) {
                 .document(roomId)
                 .collection(PEERS_SUBCOLLECTION)
                 .document(peerUid)
-            val existing = runCatching { docRef.get().await() }.getOrNull()
-            if (existing != null && existing.exists()) {
-                val updates = hashMapOf<String, Any>(
-                    "peerName" to peerName.trim().ifEmpty { "Piloto" }.take(30),
-                    "offerSdp" to offerSdp.take(32768),
-                    "offerCandidates" to offerCandidates.take(40),
-                    "state" to "offering",
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
-                docRef.update(updates).await()
-            } else {
-                docRef.set(payload).await()
-            }
+            // Always recreate the signaling doc so retries never inherit stale answerSdp/answerCandidates
+            runCatching { docRef.delete().await() }
+            docRef.set(payload).await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -394,8 +391,14 @@ class OnlineRoomSignaling(private val context: Context) {
         )
     }
 
+    private fun isRoomStale(room: OnlineRoomDoc, nowSec: Long): Boolean {
+        val updatedSec = room.updatedAt?.seconds ?: return false
+        return (nowSec - updatedSec) > STALE_ROOM_TIMEOUT_SEC
+    }
+
     companion object {
         const val ROOMS_COLLECTION = "online_rooms"
         const val PEERS_SUBCOLLECTION = "peers"
+        const val STALE_ROOM_TIMEOUT_SEC = 120L
     }
 }

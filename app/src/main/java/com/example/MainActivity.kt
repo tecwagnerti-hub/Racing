@@ -668,6 +668,7 @@ fun CombatRoadAppRoot(viewModel: GameViewModel) {
                                 onToggleReady = { viewModel.toggleLanReady() },
                                 onStartRace = { viewModel.startLanRace() },
                                 onDisbandOrLeave = { viewModel.disbandOrLeaveLanLobby() },
+                                onCancelConnect = { viewModel.cancelLanConnect() },
                                 onDismissError = { viewModel.dismissLanError() },
                                 onBack = { viewModel.exitLanBrowserToTitle() },
                                 menuGamepadActions = viewModel.menuGamepadActions

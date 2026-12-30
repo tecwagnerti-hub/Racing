@@ -13,6 +13,7 @@ import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
 import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets
+import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -28,7 +29,8 @@ class WebRtcP2pTransport(
     private val onPoseMessage: (peerUid: String, bytes: ByteArray) -> Unit,
     private val onPeerConnected: (peerUid: String) -> Unit,
     private val onPeerDisconnected: (peerUid: String, reason: String) -> Unit,
-    private val onIceCandidateLocal: (peerUid: String, serialized: String) -> Unit
+    private val onIceCandidateLocal: (peerUid: String, serialized: String) -> Unit,
+    private val onIceStateChanged: (peerUid: String, state: PeerConnection.IceConnectionState) -> Unit = { _, _ -> }
 ) {
     private val appContext = context.applicationContext
 
@@ -38,6 +40,8 @@ class WebRtcP2pTransport(
         @Volatile var controlChannel: DataChannel? = null,
         @Volatile var poseChannel: DataChannel? = null,
         val appliedCandidates: MutableSet<String> = ConcurrentHashMap.newKeySet(),
+        val pendingRemoteCandidates: MutableList<IceCandidate> = Collections.synchronizedList(mutableListOf()),
+        val remoteDescriptionSet: AtomicBoolean = AtomicBoolean(false),
         val notifiedConnected: AtomicBoolean = AtomicBoolean(false),
         val closed: AtomicBoolean = AtomicBoolean(false)
     )
@@ -61,8 +65,24 @@ class WebRtcP2pTransport(
     private fun buildIceServers(): List<PeerConnection.IceServer> = listOf(
         PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer(),
         PeerConnection.IceServer.builder("stun:stun1.l.google.com:19302").createIceServer(),
-        PeerConnection.IceServer.builder("stun:stun2.l.google.com:19302").createIceServer()
+        PeerConnection.IceServer.builder("stun:stun2.l.google.com:19302").createIceServer(),
+        PeerConnection.IceServer.builder("stun:stun.cloudflare.com:3478").createIceServer(),
+        PeerConnection.IceServer.builder("stun:stun.services.mozilla.com:3478").createIceServer(),
+        PeerConnection.IceServer.builder("stun:global.stun.twilio.com:3478").createIceServer()
     )
+
+    private fun flushPendingCandidates(slot: PeerSlot, pc: PeerConnection) {
+        val queued = synchronized(slot.pendingRemoteCandidates) {
+            if (slot.pendingRemoteCandidates.isEmpty()) return
+            val copy = slot.pendingRemoteCandidates.toList()
+            slot.pendingRemoteCandidates.clear()
+            copy
+        }
+        for (cand in queued) {
+            if (slot.closed.get()) break
+            runCatching { pc.addIceCandidate(cand) }
+        }
+    }
 
     private fun createConnection(slot: PeerSlot): PeerConnection? {
         val factory = ensureFactory()
@@ -74,14 +94,16 @@ class WebRtcP2pTransport(
         val observer = object : PeerConnection.Observer {
             override fun onIceCandidate(candidate: IceCandidate?) {
                 if (candidate == null || slot.closed.get()) return
-                val encoded = "${candidate.sdpMid}|${candidate.sdpMLineIndex}|${candidate.sdp}"
+                val mid = candidate.sdpMid ?: "0"
+                val encoded = "$mid|${candidate.sdpMLineIndex}|${candidate.sdp}"
                 onIceCandidateLocal(slot.peerUid, encoded)
             }
 
             override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>?) {}
 
             override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) {
-                if (slot.closed.get()) return
+                if (state == null || slot.closed.get()) return
+                onIceStateChanged(slot.peerUid, state)
                 when (state) {
                     PeerConnection.IceConnectionState.CONNECTED,
                     PeerConnection.IceConnectionState.COMPLETED -> {
@@ -92,12 +114,13 @@ class WebRtcP2pTransport(
                         }
                     }
                     PeerConnection.IceConnectionState.FAILED -> {
-                        closePeer(slot.peerUid, "Falha NAT/STUN (rede restritiva)")
+                        closePeer(slot.peerUid, "Falha NAT/STUN: rede restritiva impediu conexão direta.")
                     }
-                    PeerConnection.IceConnectionState.DISCONNECTED,
                     PeerConnection.IceConnectionState.CLOSED -> {
-                        closePeer(slot.peerUid, "Conexão P2P encerrada")
+                        closePeer(slot.peerUid, "Conexão P2P encerrada.")
                     }
+                    // DISCONNECTED is transient in WebRTC during ICE nomination or brief network jitter
+                    PeerConnection.IceConnectionState.DISCONNECTED -> Unit
                     else -> Unit
                 }
             }
@@ -135,7 +158,7 @@ class WebRtcP2pTransport(
                         onPeerConnected(slot.peerUid)
                     }
                 } else if (label == CHANNEL_CONTROL && dc.state() == DataChannel.State.CLOSED) {
-                    closePeer(slot.peerUid, "Canal de controle fechado")
+                    closePeer(slot.peerUid, "Canal de controle fechado.")
                 }
             }
 
@@ -152,6 +175,12 @@ class WebRtcP2pTransport(
                 }
             }
         })
+        // Guard race where DataChannel opens before registerObserver attaches
+        if (!slot.closed.get() && label == CHANNEL_CONTROL && dc.state() == DataChannel.State.OPEN) {
+            if (slot.notifiedConnected.compareAndSet(false, true)) {
+                onPeerConnected(slot.peerUid)
+            }
+        }
     }
 
     fun startClientOffer(
@@ -182,7 +211,7 @@ class WebRtcP2pTransport(
                 if (desc == null || slot.closed.get()) return
                 pc.setLocalDescription(object : SimpleSdpObserver() {
                     override fun onSetSuccess() {
-                        onOfferCreated(desc.description)
+                        if (!slot.closed.get()) onOfferCreated(desc.description)
                     }
                     override fun onSetFailure(error: String?) {
                         onError("Falha ao configurar SDP local: ${error ?: "erro"}")
@@ -215,12 +244,14 @@ class WebRtcP2pTransport(
         pc.setRemoteDescription(object : SimpleSdpObserver() {
             override fun onSetSuccess() {
                 if (slot.closed.get()) return
+                slot.remoteDescriptionSet.set(true)
+                flushPendingCandidates(slot, pc)
                 pc.createAnswer(object : SimpleSdpObserver() {
                     override fun onCreateSuccess(desc: SessionDescription?) {
                         if (desc == null || slot.closed.get()) return
                         pc.setLocalDescription(object : SimpleSdpObserver() {
                             override fun onSetSuccess() {
-                                onAnswerCreated(desc.description)
+                                if (!slot.closed.get()) onAnswerCreated(desc.description)
                             }
                             override fun onSetFailure(error: String?) {
                                 onError("Falha ao salvar resposta P2P: ${error ?: "erro"}")
@@ -244,6 +275,11 @@ class WebRtcP2pTransport(
         if (slot.closed.get() || pc.signalingState() != PeerConnection.SignalingState.HAVE_LOCAL_OFFER) return
         val remoteAnswer = SessionDescription(SessionDescription.Type.ANSWER, answerSdp)
         pc.setRemoteDescription(object : SimpleSdpObserver() {
+            override fun onSetSuccess() {
+                if (slot.closed.get()) return
+                slot.remoteDescriptionSet.set(true)
+                flushPendingCandidates(slot, pc)
+            }
             override fun onSetFailure(error: String?) {
                 Log.w("WebRtcP2p", "setRemoteDescription answer failed: $error")
             }
@@ -259,8 +295,11 @@ class WebRtcP2pTransport(
             val parts = raw.split("|", limit = 3)
             if (parts.size < 3) continue
             val lineIdx = parts[1].toIntOrNull() ?: continue
-            runCatching {
-                pc.addIceCandidate(IceCandidate(parts[0], lineIdx, parts[2]))
+            val cand = IceCandidate(parts[0], lineIdx, parts[2])
+            if (slot.remoteDescriptionSet.get()) {
+                runCatching { pc.addIceCandidate(cand) }
+            } else {
+                slot.pendingRemoteCandidates.add(cand)
             }
         }
     }

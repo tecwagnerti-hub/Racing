@@ -2861,6 +2861,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (isInternetMode()) onlineManager.clearError() else lanManager.clearError()
     }
 
+    fun cancelLanConnect() {
+        if (isInternetMode()) onlineManager.cancelPendingConnect()
+    }
+
     fun disbandOrLeaveLanLobby() {
         lanSyncJob?.cancel()
         lanSyncJob = null

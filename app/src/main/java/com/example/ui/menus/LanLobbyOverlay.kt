@@ -37,6 +37,7 @@ import com.example.combatroad.game.Catalog
 import com.example.combatroad.lan.LanDiscoveredRoom
 import com.example.combatroad.lan.LanPhase
 import com.example.combatroad.lan.LanPlayerSlot
+import com.example.combatroad.lan.LanRole
 import com.example.combatroad.lan.LanRoomConfig
 import com.example.combatroad.lan.LanUiState
 import com.example.combatroad.model.CarCategoryId
@@ -66,6 +67,7 @@ fun LanLobbyOverlay(
     onToggleTransportMode: () -> Unit = {},
     onJoinOnlineRoom: (LanDiscoveredRoom, String, String) -> Unit = { _, _, _ -> },
     onOpenCloudSignIn: () -> Unit = {},
+    onCancelConnect: () -> Unit = {},
     onDismissError: () -> Unit,
     onBack: () -> Unit,
     menuGamepadActions: SharedFlow<MenuGamepadAction>? = null,
@@ -113,6 +115,7 @@ fun LanLobbyOverlay(
                 onRefreshScan = onRefreshScan,
                 onToggleTransportMode = onToggleTransportMode,
                 onOpenCloudSignIn = onOpenCloudSignIn,
+                onCancelConnect = onCancelConnect,
                 onDismissError = onDismissError,
                 onBack = onBack
             )
@@ -131,6 +134,7 @@ private fun LanBrowserView(
     onRefreshScan: () -> Unit,
     onToggleTransportMode: () -> Unit,
     onOpenCloudSignIn: () -> Unit,
+    onCancelConnect: () -> Unit,
     onDismissError: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -508,7 +512,29 @@ private fun LanBrowserView(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = CombatColors.CyanNeon)
-                    Text(status, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        status,
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (lanState.role == LanRole.CLIENT && lanState.phase == LanPhase.BROWSER) {
+                        TextButton(
+                            onClick = onCancelConnect,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("lan_cancel_connect_button")
+                        ) {
+                            Text(
+                                "CANCELAR",
+                                color = CombatColors.AmberGold,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    }
                 }
             }
 
